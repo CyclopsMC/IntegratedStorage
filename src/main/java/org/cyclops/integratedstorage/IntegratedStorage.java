@@ -30,12 +30,6 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     }
 
     @Override
-    protected boolean hasDefaultCreativeModeTab() {
-        // No tab of our own: our entries belong in Integrated Dynamics' tab
-        return false;
-    }
-
-    @Override
     public void onConfigsRegister(ConfigHandler configHandler) {
         super.onConfigsRegister(configHandler);
 
