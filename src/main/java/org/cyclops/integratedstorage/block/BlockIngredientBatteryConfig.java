@@ -2,20 +2,13 @@ package org.cyclops.integratedstorage.block;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
-import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import org.cyclops.cyclopscore.config.extendedconfig.BlockConfig;
 import org.cyclops.cyclopscore.init.ModBase;
-import org.cyclops.integrateddynamics.IntegratedDynamics;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
-
-import java.util.Collection;
-import java.util.Collections;
 
 /**
  * Config for a battery of a battery type.
@@ -34,7 +27,6 @@ public class BlockIngredientBatteryConfig extends BlockConfig {
                         batteryType, creative, BlockEntityIngredientBatteryConfig.getHolder(mod, batteryType)),
                 (eConfig, block) -> new BlockItem(block, new Item.Properties())
         );
-        mod.getModEventBus().addListener(this::fillCreativeTab);
     }
 
     /**
@@ -54,16 +46,5 @@ public class BlockIngredientBatteryConfig extends BlockConfig {
      */
     public static ResourceLocation getId(ModBase<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
         return ResourceLocation.fromNamespaceAndPath(mod.getModId(), getName(batteryType, creative));
-    }
-
-    @Override
-    protected Collection<ItemStack> defaultCreativeTabEntries() {
-        return Collections.emptyList();
-    }
-
-    protected void fillCreativeTab(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTab() == IntegratedDynamics._instance.getDefaultCreativeTab()) {
-            event.accept(new ItemStack(getInstance()), CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
-        }
     }
 }

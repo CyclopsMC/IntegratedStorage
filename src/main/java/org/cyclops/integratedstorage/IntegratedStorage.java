@@ -1,5 +1,7 @@
 package org.cyclops.integratedstorage;
 
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.IEventBus;
@@ -75,9 +77,9 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     }
 
     @Override
-    protected boolean hasDefaultCreativeModeTab() {
-        // All blocks and items are in the creative tab of Integrated Dynamics
-        return false;
+    protected CreativeModeTab.Builder constructDefaultCreativeModeTab(CreativeModeTab.Builder builder) {
+        return super.constructDefaultCreativeModeTab(builder)
+                .icon(() -> new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
     }
 
     @Override
