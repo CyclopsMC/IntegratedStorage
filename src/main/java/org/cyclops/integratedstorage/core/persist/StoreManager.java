@@ -2,13 +2,16 @@ package org.cyclops.integratedstorage.core.persist;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.IntegratedStorage;
@@ -35,6 +38,10 @@ import java.util.UUID;
  * This happens automatically after {@link GeneralConfig#unusedStoreUnloadMinutes}, if that is positive.
  * A store must not be used after it was unloaded, as changes to it are lost.
  *
+ * The {@link StoreRegistry} keeps track of the owner of each store.
+ * Blocks that hold a store must claim it with {@link #claimForBlock(UUID, ResourceKey, BlockPos)},
+ * which gives them a copy if another loaded block still holds it, such as when a battery item was duplicated.
+ *
  * @author rubensworks
  */
 public class StoreManager {
@@ -50,6 +57,8 @@ public class StoreManager {
     private final Object2IntMap<UUID> references = new Object2IntOpenHashMap<>();
     private final Object2IntMap<UUID> unreferencedSince = new Object2IntOpenHashMap<>();
     private final Set<String> unloadedNames = new HashSet<>();
+    @Nullable
+    private StoreRegistry registry;
 
     public StoreManager(MinecraftServer server) {
         this.server = server;
@@ -93,6 +102,13 @@ public class StoreManager {
         return server.overworld().getDataStorage();
     }
 
+    public StoreRegistry getRegistry() {
+        if (registry == null) {
+            registry = getStorage().computeIfAbsent(StoreRegistry.FACTORY, StoreRegistry.NAME);
+        }
+        return registry;
+    }
+
     /**
      * Create a new empty store.
      * @param component The ingredient component.
@@ -102,16 +118,98 @@ public class StoreManager {
      * @param <M> The matching condition parameter.
      */
     public <T, M> UUID create(IngredientComponent<T, M> component, long capacity) {
-        return add(new PersistedStore<>(new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component)), List.of()));
+        return add(new PersistedStore<>(new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component)), List.of()), StoreOwner.NONE);
     }
 
-    protected UUID add(PersistedStore<?, ?> data) {
+    protected UUID add(PersistedStore<?, ?> data, StoreOwner owner) {
         UUID id = UUID.randomUUID();
         StoreSavedData savedData = new StoreSavedData(data);
         savedData.setDirty();
         getStorage().set(getName(id), savedData);
         onLoaded(id, savedData);
+        getRegistry().put(id, createMeta(data, owner));
         return id;
+    }
+
+    protected StoreMeta createMeta(PersistedStore<?, ?> data, StoreOwner owner) {
+        return new StoreMeta(data.store().getComponent().getName(), data.store().getCapacity(), owner);
+    }
+
+    /**
+     * @param id A store id.
+     * @return The registry information of the store, or null if it is not registered.
+     */
+    @Nullable
+    public StoreMeta getMeta(UUID id) {
+        return getRegistry().get(id);
+    }
+
+    /**
+     * Claim a store for the block at the given position, such as when a battery is placed or loaded.
+     * If another loaded block at a different position still holds the store, the store is copied to a new id.
+     * @param id A store id.
+     * @param dimension The dimension of the block.
+     * @param pos The position of the block.
+     * @return The id of the store that the block must use, or null if the store does not exist or failed to load.
+     */
+    @Nullable
+    public UUID claimForBlock(UUID id, ResourceKey<Level> dimension, BlockPos pos) {
+        StoreMeta meta = getMeta(id);
+        if (meta == null) {
+            // Re-register stores that are missing in the registry, such as after the registry failed to load
+            StoreSavedData data = getSavedData(id);
+            if (data == null) {
+                return null;
+            }
+            meta = createMeta(data.getData(), StoreOwner.NONE);
+        }
+        StoreOwner.Block claim = new StoreOwner.Block(dimension, pos);
+        if (meta.owner() instanceof StoreOwner.Block current && !current.equals(claim) && isActiveBlockOwner(id, current)) {
+            StoreSavedData source = getSavedData(id);
+            if (source == null) {
+                return null;
+            }
+            UUID copyId = add(source.getData().copy(), claim);
+            IntegratedStorage.clog("Store " + id + " is already held by the block at " + current.pos() + " in " + current.dimension().location()
+                    + ", so the block at " + pos + " in " + dimension.location() + " gets a copy with id " + copyId);
+            return copyId;
+        }
+        getRegistry().put(id, meta.withOwner(claim));
+        return id;
+    }
+
+    /**
+     * Mark a store as held by an item, such as when a battery is broken.
+     * @param id A store id.
+     */
+    public void releaseToItem(UUID id) {
+        setOwner(id, StoreOwner.ITEM);
+    }
+
+    /**
+     * Mark a store as not held by anything.
+     * @param id A store id.
+     */
+    public void release(UUID id) {
+        setOwner(id, StoreOwner.NONE);
+    }
+
+    protected void setOwner(UUID id, StoreOwner owner) {
+        StoreMeta meta = getMeta(id);
+        if (meta != null) {
+            getRegistry().put(id, meta.withOwner(owner));
+        }
+    }
+
+    /**
+     * @param id A store id.
+     * @param owner A block owner.
+     * @return If the owner's block is loaded and still holds the store.
+     */
+    protected boolean isActiveBlockOwner(UUID id, StoreOwner.Block owner) {
+        ServerLevel level = server.getLevel(owner.dimension());
+        return level != null && level.isLoaded(owner.pos())
+                && level.getBlockEntity(owner.pos()) instanceof IStoreHolder holder && holder.holdsStore(id);
     }
 
     /**
@@ -154,7 +252,7 @@ public class StoreManager {
                 onLoaded(id, data);
                 int unknown = data.getData().unknownEntries().size();
                 if (unknown > 0) {
-                    IntegratedStorage.clog(Level.WARN, "Store " + id + " has " + unknown + " entries that could not be loaded, "
+                    IntegratedStorage.clog(org.apache.logging.log4j.Level.WARN, "Store " + id + " has " + unknown + " entries that could not be loaded, "
                             + "such as items of removed mods. They are kept, and are loaded again when they become available.");
                 }
             }
@@ -193,7 +291,7 @@ public class StoreManager {
             return;
         }
         if (count == 0) {
-            IntegratedStorage.clog(Level.WARN, "Removed a reference to store " + id + " that has no references");
+            IntegratedStorage.clog(org.apache.logging.log4j.Level.WARN, "Removed a reference to store " + id + " that has no references");
         }
         references.removeInt(id);
         if (loaded.containsKey(id)) {
@@ -228,7 +326,7 @@ public class StoreManager {
         data.getData().store().setModificationListener(() -> {
             if (!warned[0]) {
                 warned[0] = true;
-                IntegratedStorage.clog(Level.ERROR, "Store " + id + " was modified after it was unloaded, so this change is lost");
+                IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Store " + id + " was modified after it was unloaded, so this change is lost");
             }
         });
         return true;
