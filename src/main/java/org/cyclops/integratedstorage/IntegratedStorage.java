@@ -10,13 +10,22 @@ import org.cyclops.cyclopscore.init.ModBaseVersionable;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
-import org.cyclops.integratedstorage.proxy.ClientProxy;
-import org.cyclops.integratedstorage.proxy.CommonProxy;
 import org.cyclops.integratedstorage.api.battery.BatteryTypes;
+import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
+import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
+import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
+import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
+import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
 import org.cyclops.integratedstorage.core.battery.FluidBatteryType;
 import org.cyclops.integratedstorage.core.battery.ItemBatteryType;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
+import org.cyclops.integratedstorage.proxy.ClientProxy;
+import org.cyclops.integratedstorage.proxy.CommonProxy;
 import net.neoforged.neoforge.common.NeoForge;
+
+import java.util.List;
 
 /**
  * The main mod class of this mod.
@@ -51,6 +60,24 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         super.onConfigsRegister(configHandler);
 
         configHandler.addConfigurable(new GeneralConfig());
+
+        configHandler.addConfigurable(new DataComponentStoreIdConfig());
+        configHandler.addConfigurable(new DataComponentCapacityConfig());
+        configHandler.addConfigurable(new DataComponentContentSummaryConfig());
+
+        configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
+
+        for (IBatteryType<?, ?> batteryType : List.of(ItemBatteryType.INSTANCE, FluidBatteryType.INSTANCE)) {
+            configHandler.addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, false));
+            configHandler.addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, true));
+            configHandler.addConfigurable(new BlockEntityIngredientBatteryConfig(this, batteryType));
+        }
+    }
+
+    @Override
+    protected boolean hasDefaultCreativeModeTab() {
+        // All blocks and items are in the creative tab of Integrated Dynamics
+        return false;
     }
 
     @Override

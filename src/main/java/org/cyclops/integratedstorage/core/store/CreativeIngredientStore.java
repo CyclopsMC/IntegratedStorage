@@ -1,0 +1,166 @@
+package org.cyclops.integratedstorage.core.store;
+
+import com.google.common.collect.Iterators;
+import com.google.common.collect.Lists;
+import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.commoncapabilities.api.ingredient.storage.DefaultIngredientComponentStorageChangeEmitter;
+
+import java.util.AbstractMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A store that offers an infinite quantity of every prototype that was ever inserted into it.
+ *
+ * Every known prototype is present with the component's maximum quantity, so that quantities fit in a single instance.
+ * Prototypes are remembered in a backing store with a count of one each, so that it can be persisted like any store.
+ * Inserted instances are accepted and voided, and extractions never reduce the contents.
+ *
+ * @param <T> The instance type.
+ * @param <M> The matching condition parameter.
+ * @author rubensworks
+ */
+public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
+
+    private final IIngredientStore<T, M> prototypes;
+    private final IIngredientMatcher<T, M> matcher;
+    private final M quantifierCondition;
+    private final M exactPrototypeCondition;
+    private final long quantity;
+    private final DefaultIngredientComponentStorageChangeEmitter<T, M> changeEmitter;
+
+    /**
+     * @param prototypes The backing store, which must have enough capacity for one unit of each prototype.
+     */
+    public CreativeIngredientStore(IIngredientStore<T, M> prototypes) {
+        IngredientComponent<T, M> component = prototypes.getComponent();
+        this.prototypes = prototypes;
+        this.matcher = component.getMatcher();
+        this.quantifierCondition = component.getPrimaryQuantifier().getMatchCondition();
+        this.exactPrototypeCondition = matcher.withoutCondition(matcher.getExactMatchCondition(), quantifierCondition);
+        this.quantity = matcher.getMaximumQuantity();
+        this.changeEmitter = new DefaultIngredientComponentStorageChangeEmitter<>(component);
+    }
+
+    public IIngredientStore<T, M> getPrototypes() {
+        return prototypes;
+    }
+
+    @Override
+    public IngredientComponent<T, M> getComponent() {
+        return prototypes.getComponent();
+    }
+
+    @Override
+    public long getCapacity() {
+        return Long.MAX_VALUE;
+    }
+
+    @Override
+    public long getUsed() {
+        return Long.MAX_VALUE;
+    }
+
+    @Override
+    public int getTypeCount() {
+        return prototypes.getTypeCount();
+    }
+
+    @Override
+    public T insert(T instance, boolean simulate) {
+        if (!simulate && !matcher.isEmpty(instance) && !prototypes.contains(instance, exactPrototypeCondition)) {
+            T prototype = matcher.withQuantity(instance, 1);
+            if (matcher.isEmpty(prototypes.insert(prototype, false))) {
+                changeEmitter.emitAddition(prototype, quantity);
+            }
+        }
+        return matcher.getEmptyInstance();
+    }
+
+    @Override
+    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
+        if (maxQuantity <= 0) {
+            return matcher.getEmptyInstance();
+        }
+        long extracted = Math.min(maxQuantity, quantity);
+        if (matcher.hasCondition(matchCondition, quantifierCondition) && extracted < maxQuantity) {
+            return matcher.getEmptyInstance();
+        }
+        T stored = prototypes.extract(prototype, matcher.withoutCondition(matchCondition, quantifierCondition), 1, true);
+        return matcher.isEmpty(stored) ? stored : matcher.withQuantity(stored, extracted);
+    }
+
+    @Override
+    public T extract(long maxQuantity, boolean simulate) {
+        if (maxQuantity <= 0 || prototypes.getTypeCount() == 0) {
+            return matcher.getEmptyInstance();
+        }
+        return matcher.withQuantity(prototypes.getSlotPrototype(0), Math.min(maxQuantity, quantity));
+    }
+
+    @Override
+    public Iterator<Map.Entry<T, Long>> iterate() {
+        return Iterators.transform(prototypes.iterate(), entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), quantity));
+    }
+
+    @Override
+    public T getSlotPrototype(int slot) {
+        return prototypes.getSlotPrototype(slot);
+    }
+
+    @Override
+    public long getSlotQuantity(int slot) {
+        prototypes.getSlotPrototype(slot);
+        return quantity;
+    }
+
+    @Override
+    public boolean contains(T prototype, M matchCondition) {
+        if (matcher.hasCondition(matchCondition, quantifierCondition) && matcher.getQuantity(prototype) > quantity) {
+            return false;
+        }
+        return prototypes.contains(prototype, matcher.withoutCondition(matchCondition, quantifierCondition));
+    }
+
+    @Override
+    public long getQuantity(T prototype, M matchCondition) {
+        return prototypes.contains(prototype, matcher.withoutCondition(matchCondition, quantifierCondition)) ? quantity : 0;
+    }
+
+    @Override
+    public void clear() {
+        List<T> removed = Lists.newArrayList(Iterators.transform(prototypes.iterate(), Map.Entry::getKey));
+        prototypes.clear();
+        changeEmitter.beginBatch();
+        try {
+            for (T prototype : removed) {
+                changeEmitter.emitDeletion(prototype, quantity);
+            }
+        } finally {
+            changeEmitter.endBatch();
+        }
+    }
+
+    @Override
+    public void beginBatch() {
+        changeEmitter.beginBatch();
+    }
+
+    @Override
+    public void endBatch() {
+        changeEmitter.endBatch();
+    }
+
+    @Override
+    public void addChangeListener(IChangeListener<T, M> listener) {
+        changeEmitter.addChangeListener(listener);
+    }
+
+    @Override
+    public void removeChangeListener(IChangeListener<T, M> listener) {
+        changeEmitter.removeChangeListener(listener);
+    }
+
+}
