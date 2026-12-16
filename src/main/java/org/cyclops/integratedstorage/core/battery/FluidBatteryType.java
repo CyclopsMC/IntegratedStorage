@@ -1,0 +1,49 @@
+package org.cyclops.integratedstorage.core.battery;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.fluids.FluidStack;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.integratedstorage.GeneralConfig;
+import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
+
+/**
+ * Batteries that store fluids, in mB.
+ * @author rubensworks
+ */
+public class FluidBatteryType implements IBatteryType<FluidStack, Integer> {
+
+    public static final FluidBatteryType INSTANCE = new FluidBatteryType();
+    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "fluid");
+
+    protected FluidBatteryType() {
+    }
+
+    @Override
+    public ResourceLocation getId() {
+        return ID;
+    }
+
+    @Override
+    public IngredientComponent<FluidStack, Integer> getIngredientComponent() {
+        return IngredientComponent.FLUIDSTACK;
+    }
+
+    @Override
+    public long getBaseCapacity() {
+        return GeneralConfig.fluidBatteryCapacity;
+    }
+
+    @Override
+    public IStoreCapacityPolicy<FluidStack> getCapacityPolicy() {
+        return GeneralConfig.getFluidBatteryCapacityPolicy();
+    }
+
+    @Override
+    public Component formatQuantity(long quantity) {
+        return Component.translatable("general.integratedstorage.fluid_amount", String.format("%,d", quantity));
+    }
+
+}

@@ -12,6 +12,9 @@ import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
+import org.cyclops.integratedstorage.api.battery.BatteryTypes;
+import org.cyclops.integratedstorage.core.battery.FluidBatteryType;
+import org.cyclops.integratedstorage.core.battery.ItemBatteryType;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -34,6 +37,9 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         super(Reference.MOD_ID, (instance) -> _instance = instance, modEventBus);
 
         registerWorldStorage(globalCounters = new GlobalCounters(this));
+
+        BatteryTypes.register(ItemBatteryType.INSTANCE);
+        BatteryTypes.register(FluidBatteryType.INSTANCE);
 
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);
