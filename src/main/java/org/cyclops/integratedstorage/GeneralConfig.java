@@ -3,7 +3,9 @@ package org.cyclops.integratedstorage;
 import net.neoforged.fml.config.ModConfig;
 import org.cyclops.cyclopscore.config.ConfigurableProperty;
 import org.cyclops.cyclopscore.config.extendedconfig.DummyConfig;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
+import org.cyclops.integratedstorage.core.store.StoreCapacityPolicyQuantity;
 
 /**
  * A config with general options for this mod.
@@ -18,8 +20,26 @@ public class GeneralConfig extends DummyConfig {
     @ConfigurableProperty(category = "general", comment = "The capacity (in mB) that each distinct fluid type takes up in fluid batteries, on top of fluid amount.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
     public static int fluidBatteryTypeOverhead = 0;
 
+    @ConfigurableProperty(category = "general", comment = "The number of minutes after which stores that are not used by any loaded battery are unloaded from memory. 0 disables unloading.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
+    public static int unusedStoreUnloadMinutes = 0;
+
     public GeneralConfig() {
         super(IntegratedStorage._instance, "general");
+    }
+
+    /**
+     * @param component An ingredient component.
+     * @return The capacity policy for stores of the given component.
+     * @param <T> The instance type.
+     */
+    public static <T> IStoreCapacityPolicy<T> getCapacityPolicy(IngredientComponent<T, ?> component) {
+        if (component == IngredientComponent.ITEMSTACK) {
+            return getItemBatteryCapacityPolicy();
+        }
+        if (component == IngredientComponent.FLUIDSTACK) {
+            return getFluidBatteryCapacityPolicy();
+        }
+        return StoreCapacityPolicyQuantity.getInstance();
     }
 
     public static <T> IStoreCapacityPolicy<T> getItemBatteryCapacityPolicy() {

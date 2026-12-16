@@ -11,6 +11,8 @@ import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
+import org.cyclops.integratedstorage.core.persist.StoreManager;
+import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * The main mod class of this mod.
@@ -27,6 +29,10 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
 
     public IntegratedStorage(IEventBus modEventBus) {
         super(Reference.MOD_ID, (instance) -> _instance = instance, modEventBus);
+
+        NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(StoreManager::onServerTick);
     }
 
     @Override
