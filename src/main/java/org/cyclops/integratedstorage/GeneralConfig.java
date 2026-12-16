@@ -4,7 +4,7 @@ import net.neoforged.fml.config.ModConfig;
 import org.cyclops.cyclopscore.config.ConfigurableProperty;
 import org.cyclops.cyclopscore.config.extendedconfig.DummyConfig;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
-import org.cyclops.integratedstorage.api.battery.BatteryTypes;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 import org.cyclops.integratedstorage.core.store.StoreCapacityPolicyQuantity;
@@ -41,7 +41,7 @@ public class GeneralConfig extends DummyConfig {
      * @param <T> The instance type.
      */
     public static <T, M> IStoreCapacityPolicy<T> getCapacityPolicy(IngredientComponent<T, M> component) {
-        IBatteryType<T, M> type = BatteryTypes.get(component);
+        IBatteryType<T, M> type = BatteryTypes.REGISTRY.getBatteryType(component);
         return type != null ? type.getCapacityPolicy() : StoreCapacityPolicyQuantity.getInstance();
     }
 

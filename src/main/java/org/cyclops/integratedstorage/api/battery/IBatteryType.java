@@ -8,7 +8,7 @@ import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 /**
  * A kind of battery, which stores ingredients of a single ingredient component.
  *
- * Types must be registered in {@link BatteryTypes}.
+ * Types must be registered in {@link IBatteryTypeRegistry}.
  * Blocks and items for a type are registered separately by the mod that owns the type.
  *
  * @param <T> The instance type.

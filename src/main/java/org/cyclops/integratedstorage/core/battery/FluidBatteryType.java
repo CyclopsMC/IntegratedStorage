@@ -15,7 +15,6 @@ import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
  */
 public class FluidBatteryType implements IBatteryType<FluidStack, Integer> {
 
-    public static final FluidBatteryType INSTANCE = new FluidBatteryType();
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "fluid");
 
     protected FluidBatteryType() {

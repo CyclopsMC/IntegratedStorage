@@ -12,15 +12,15 @@ import org.cyclops.cyclopscore.init.ModBaseVersionable;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
-import org.cyclops.integratedstorage.api.battery.BatteryTypes;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
 import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
 import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
-import org.cyclops.integratedstorage.core.battery.FluidBatteryType;
-import org.cyclops.integratedstorage.core.battery.ItemBatteryType;
+import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
@@ -49,8 +49,14 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
 
         registerWorldStorage(globalCounters = new GlobalCounters(this));
 
-        BatteryTypes.register(ItemBatteryType.INSTANCE);
-        BatteryTypes.register(FluidBatteryType.INSTANCE);
+        getRegistryManager().addRegistry(IBatteryTypeRegistry.class, BatteryTypeRegistry.getInstance());
+
+        // Battery types need the registry, so their blocks are registered here instead of in onConfigsRegister
+        for (IBatteryType<?, ?> batteryType : List.of(BatteryTypes.ITEM, BatteryTypes.FLUID)) {
+            getConfigHandler().addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, false));
+            getConfigHandler().addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, true));
+            getConfigHandler().addConfigurable(new BlockEntityIngredientBatteryConfig(this, batteryType));
+        }
 
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);
@@ -68,12 +74,6 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentContentSummaryConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
-
-        for (IBatteryType<?, ?> batteryType : List.of(ItemBatteryType.INSTANCE, FluidBatteryType.INSTANCE)) {
-            configHandler.addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, false));
-            configHandler.addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, true));
-            configHandler.addConfigurable(new BlockEntityIngredientBatteryConfig(this, batteryType));
-        }
     }
 
     @Override

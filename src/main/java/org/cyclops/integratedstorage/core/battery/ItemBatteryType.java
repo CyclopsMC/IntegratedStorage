@@ -15,7 +15,6 @@ import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
  */
 public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
 
-    public static final ItemBatteryType INSTANCE = new ItemBatteryType();
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "item");
 
     protected ItemBatteryType() {
