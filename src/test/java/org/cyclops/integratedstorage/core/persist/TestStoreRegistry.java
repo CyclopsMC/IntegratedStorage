@@ -10,7 +10,6 @@ import net.minecraft.world.level.Level;
 import org.junit.Test;
 
 import java.util.Map;
-import java.util.UUID;
 
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
@@ -59,8 +58,8 @@ public class TestStoreRegistry {
     @Test
     public void testRegistryRoundTrip() {
         StoreRegistry registry = new StoreRegistry();
-        UUID a = UUID.randomUUID();
-        UUID b = UUID.randomUUID();
+        int a = 0;
+        int b = 7;
         registry.put(a, new StoreMeta(ITEMS, 100, StoreOwner.ITEM));
         registry.put(b, new StoreMeta(ITEMS, 200, new StoreOwner.Block(NETHER, new BlockPos(1, 2, 3))));
         StoreRegistry loaded = StoreRegistry.load(registry.save(new CompoundTag(), null), null);
@@ -71,7 +70,7 @@ public class TestStoreRegistry {
     @Test
     public void testRegistryDirty() {
         StoreRegistry registry = new StoreRegistry();
-        UUID id = UUID.randomUUID();
+        int id = 3;
         assertThat(registry.isDirty(), is(false));
         registry.remove(id);
         assertThat(registry.isDirty(), is(false));
@@ -85,15 +84,18 @@ public class TestStoreRegistry {
 
     @Test
     public void testRegistrySkipsInvalidEntries() {
-        UUID id = UUID.randomUUID();
+        int id = 5;
         CompoundTag valid = new StoreMeta(ITEMS, 100, StoreOwner.NONE).serialize();
-        valid.putUUID(StoreRegistry.KEY_ID, id);
+        valid.putInt(StoreRegistry.KEY_ID, id);
         CompoundTag withoutId = new StoreMeta(ITEMS, 100, StoreOwner.NONE).serialize();
+        CompoundTag negativeId = new StoreMeta(ITEMS, 100, StoreOwner.NONE).serialize();
+        negativeId.putInt(StoreRegistry.KEY_ID, -1);
         CompoundTag withoutComponent = new CompoundTag();
-        withoutComponent.putUUID(StoreRegistry.KEY_ID, UUID.randomUUID());
+        withoutComponent.putInt(StoreRegistry.KEY_ID, 6);
         ListTag list = new ListTag();
         list.add(withoutId);
         list.add(valid);
+        list.add(negativeId);
         list.add(withoutComponent);
         CompoundTag tag = new CompoundTag();
         tag.put(StoreRegistry.KEY_STORES, list);

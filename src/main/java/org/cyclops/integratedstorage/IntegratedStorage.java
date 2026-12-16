@@ -7,6 +7,7 @@ import net.neoforged.fml.common.Mod;
 import org.apache.logging.log4j.Level;
 import org.cyclops.cyclopscore.config.ConfigHandler;
 import org.cyclops.cyclopscore.init.ModBaseVersionable;
+import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
@@ -27,8 +28,12 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
      */
     public static IntegratedStorage _instance;
 
+    public static GlobalCounters globalCounters = null;
+
     public IntegratedStorage(IEventBus modEventBus) {
         super(Reference.MOD_ID, (instance) -> _instance = instance, modEventBus);
+
+        registerWorldStorage(globalCounters = new GlobalCounters(this));
 
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);

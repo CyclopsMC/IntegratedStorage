@@ -6,8 +6,7 @@ import org.cyclops.integratedstorage.core.store.IngredientStore;
 import java.util.List;
 
 /**
- * A store, together with its saved entries that could not be loaded, such as entries of removed mods.
- * Those entries are kept as-is, so that they are written back unchanged.
+ * A store that can be persisted.
  * @param store The store.
  * @param unknownEntries The saved entries that could not be loaded.
  * @param <T> The instance type.

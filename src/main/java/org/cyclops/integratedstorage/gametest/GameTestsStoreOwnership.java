@@ -18,7 +18,6 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
 /**
  * Tests the store ownership in {@link StoreManager}.
@@ -44,7 +43,7 @@ public class GameTestsStoreOwnership {
         }
 
         @Override
-        protected boolean isActiveBlockOwner(UUID id, StoreOwner.Block owner) {
+        protected boolean isActiveBlockOwner(int id, StoreOwner.Block owner) {
             return active.contains(owner);
         }
     }
@@ -56,17 +55,17 @@ public class GameTestsStoreOwnership {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreateRegistersMeta(GameTestHelper helper) {
         StoreManager manager = new TestManager(helper);
-        UUID id = manager.create(IngredientComponent.FLUIDSTACK, 16000);
+        int id = manager.create(IngredientComponent.FLUIDSTACK, 16000);
         helper.assertValueEqual(manager.getMeta(id), new StoreMeta(IngredientComponent.FLUIDSTACK.getName(), 16000, StoreOwner.NONE), "meta");
         helper.assertTrue(manager.getRegistry().isDirty(), "registry dirty");
-        helper.assertTrue(manager.getMeta(UUID.randomUUID()) == null, "no meta for unknown stores");
+        helper.assertTrue(manager.getMeta(StoreManager.NO_STORE) == null, "no meta for unknown stores");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testClaimReleaseCycle(GameTestHelper helper) {
         StoreManager manager = new TestManager(helper);
-        UUID id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
 
         helper.assertValueEqual(manager.claimForBlock(id, Level.OVERWORLD, POS_A), id, "claim");
         helper.assertValueEqual(manager.getMeta(id).owner(), owner(POS_A), "owned by block A");
@@ -86,7 +85,7 @@ public class GameTestsStoreOwnership {
     public void testClaimFromInactiveBlockMovesStore(GameTestHelper helper) {
         // The real check: there is no store-holding block at the previous owner's position
         StoreManager manager = new StoreManager(helper.getLevel().getServer());
-        UUID id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
         manager.claimForBlock(id, Level.OVERWORLD, helper.absolutePos(BlockPos.ZERO));
         helper.assertValueEqual(manager.claimForBlock(id, Level.OVERWORLD, POS_B), id, "same store");
         helper.assertValueEqual(manager.getMeta(id).owner(), owner(POS_B), "owned by block B");
@@ -96,15 +95,15 @@ public class GameTestsStoreOwnership {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testConflictingClaimCopies(GameTestHelper helper) {
         TestManager manager = new TestManager(helper);
-        UUID id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
         IIngredientStore<ItemStack, Integer> store = manager.get(id, IngredientComponent.ITEMSTACK);
         store.insert(new ItemStack(Items.DIRT, 5), false);
         store.insert(new ItemStack(Items.STONE, 10), false);
         manager.claimForBlock(id, Level.OVERWORLD, POS_A);
         manager.active.add(owner(POS_A));
 
-        UUID copyId = manager.claimForBlock(id, Level.OVERWORLD, POS_B);
-        helper.assertTrue(copyId != null && !copyId.equals(id), "a copy with a new id");
+        int copyId = manager.claimForBlock(id, Level.OVERWORLD, POS_B);
+        helper.assertTrue(copyId != StoreManager.NO_STORE && copyId != id, "a copy with a new id");
         helper.assertValueEqual(manager.getMeta(id).owner(), owner(POS_A), "original stays with block A");
         helper.assertValueEqual(manager.getMeta(copyId), new StoreMeta(IngredientComponent.ITEMSTACK.getName(), 1000, owner(POS_B)), "copy meta");
 
@@ -130,14 +129,14 @@ public class GameTestsStoreOwnership {
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testClaimUnknownStore(GameTestHelper helper) {
-        helper.assertTrue(new TestManager(helper).claimForBlock(UUID.randomUUID(), Level.OVERWORLD, POS_A) == null, "no store");
+        helper.assertTrue(new TestManager(helper).claimForBlock(StoreManager.NO_STORE, Level.OVERWORLD, POS_A) == StoreManager.NO_STORE, "no store");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testClaimRecoversMissingMeta(GameTestHelper helper) {
         StoreManager manager = new TestManager(helper);
-        UUID id = manager.create(IngredientComponent.ITEMSTACK, 1234);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1234);
         manager.getRegistry().remove(id);
         helper.assertValueEqual(manager.claimForBlock(id, Level.OVERWORLD, POS_A), id, "claim");
         helper.assertValueEqual(manager.getMeta(id), new StoreMeta(IngredientComponent.ITEMSTACK.getName(), 1234, owner(POS_A)), "recovered meta");
