@@ -125,13 +125,14 @@ public class TestIngredientStoreIndex {
                 assertThat(context, store.insert(prototype, simulate), is(model.insert(prototype, simulate)));
             } else if (operation < 85) {
                 long quantity = random.nextInt(50);
-                assertThat(context, store.extract(prototype, condition, quantity, simulate), is(model.extract(prototype, condition, quantity, simulate)));
+                TestStack extracted = store.extract(prototype, condition, quantity, simulate);
+                assertThat(context, extracted, is(model.extract(prototype, condition, quantity, simulate, extracted)));
             } else if (operation < 95) {
                 assertThat(context, store.getQuantity(prototype, condition), is(model.getQuantity(prototype, condition)));
                 assertThat(context, store.contains(prototype, condition), is(model.contains(prototype, condition)));
             } else if (operation < 99) {
                 long quantity = random.nextInt(50);
-                assertThat(context, store.extract(quantity, simulate), is(model.extract(stack(STONE, 1), ANY, quantity, simulate)));
+                assertThat(context, store.extract(quantity, simulate), is(model.extract(stack(STONE, 1), ANY, quantity, simulate, COMPONENT.getMatcher().getEmptyInstance())));
             } else {
                 store.clear();
                 model.entries.clear();
@@ -139,6 +140,10 @@ public class TestIngredientStoreIndex {
             assertThat(context, contents(store), is(model.entries));
             assertThat(context, store.getUsed(), is(model.getUsed()));
             assertThat(context, store.getTypeCount(), is(model.entries.size()));
+            for (int slot = 0; slot < model.entries.size(); slot++) {
+                assertThat(context, store.getSlotPrototype(slot), is(model.entries.get(slot).withCount(1)));
+                assertThat(context, store.getSlotQuantity(slot), is(model.entries.get(slot).count()));
+            }
         }
     }
 
@@ -161,7 +166,7 @@ public class TestIngredientStoreIndex {
     }
 
     /**
-     * A straightforward list-based implementation of the store semantics.
+     * A straightforward list-based implementation of the store semantics, where list indexes are slots.
      */
     public static class NaiveStore {
 
@@ -198,24 +203,41 @@ public class TestIngredientStoreIndex {
             return accepted == instance.count() ? COMPONENT.getMatcher().getEmptyInstance() : instance.withCount(instance.count() - accepted);
         }
 
-        public TestStack extract(TestStack prototype, int condition, long maxQuantity, boolean simulate) {
+        /**
+         * Extract from the given preferred entry if it is a valid choice, and from the first valid entry otherwise.
+         */
+        public TestStack extract(TestStack prototype, int condition, long maxQuantity, boolean simulate, TestStack preferred) {
             boolean exact = (condition & QUANTITY) != 0;
+            int chosen = -1;
             for (int i = 0; i < entries.size(); i++) {
                 TestStack entry = entries.get(i);
                 if (maxQuantity > 0 && COMPONENT.getMatcher().matches(prototype, entry, condition & ~QUANTITY)
                         && (!exact || entry.count() >= maxQuantity)) {
-                    long quantity = Math.min(maxQuantity, entry.count());
-                    if (!simulate) {
-                        if (quantity == entry.count()) {
-                            entries.remove(i);
-                        } else {
-                            entries.set(i, entry.withCount(entry.count() - quantity));
-                        }
+                    if (chosen < 0) {
+                        chosen = i;
                     }
-                    return entry.withCount(quantity);
+                    if (COMPONENT.getMatcher().matches(preferred, entry, TYPE | DATA)) {
+                        chosen = i;
+                        break;
+                    }
                 }
             }
-            return COMPONENT.getMatcher().getEmptyInstance();
+            if (chosen < 0) {
+                return COMPONENT.getMatcher().getEmptyInstance();
+            }
+            TestStack entry = entries.get(chosen);
+            long quantity = Math.min(maxQuantity, entry.count());
+            if (!simulate) {
+                if (quantity == entry.count()) {
+                    TestStack last = entries.remove(entries.size() - 1);
+                    if (chosen < entries.size()) {
+                        entries.set(chosen, last);
+                    }
+                } else {
+                    entries.set(chosen, entry.withCount(entry.count() - quantity));
+                }
+            }
+            return entry.withCount(quantity);
         }
 
         public long getQuantity(TestStack prototype, int condition) {

@@ -72,9 +72,33 @@ public class GameTestsIngredientStore {
         helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.ITEM), 20L, "item quantity");
 
         assertStack(helper, store.extract(named(Items.STONE, "b", 1), ItemMatch.EXACT, 3, false), named(Items.STONE, "b", 3));
-        assertStack(helper, store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false), new ItemStack(Items.STONE, 10));
-        assertStack(helper, store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false), named(Items.STONE, "a", 7));
+        ItemStack first = store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false);
+        ItemStack second = store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false);
+        ItemStack plain = new ItemStack(Items.STONE, 10);
+        ItemStack named = named(Items.STONE, "a", 7);
+        helper.assertTrue(ItemStack.matches(first, plain) && ItemStack.matches(second, named)
+                || ItemStack.matches(first, named) && ItemStack.matches(second, plain), "Extracted " + first + " and " + second);
         helper.assertValueEqual(store.getTypeCount(), 0, "type count after extraction");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemStoreSlots(GameTestHelper helper) {
+        IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
+        store.insert(new ItemStack(Items.STONE, 10), false);
+        store.insert(named(Items.STONE, "a", 100), false);
+        store.insert(new ItemStack(Items.DIRT, 3), false);
+        assertStack(helper, store.getSlotPrototype(1), named(Items.STONE, "a", 1));
+        helper.assertValueEqual(store.getSlotQuantity(1), 100L, "quantity above stack size");
+
+        // Removing a type moves the last one into its slot
+        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA, 10, false);
+        helper.assertValueEqual(store.getTypeCount(), 2, "type count");
+        assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.DIRT));
+        assertStack(helper, store.getSlotPrototype(1), named(Items.STONE, "a", 1));
+
+        store.insert(new ItemStack(Items.STONE, 1), false);
+        assertStack(helper, store.getSlotPrototype(2), new ItemStack(Items.STONE));
         helper.succeed();
     }
 

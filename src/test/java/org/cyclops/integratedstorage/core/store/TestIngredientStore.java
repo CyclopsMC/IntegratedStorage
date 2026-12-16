@@ -8,6 +8,7 @@ import org.junit.Test;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
@@ -233,12 +234,14 @@ public class TestIngredientStore {
     }
 
     @Test
-    public void testExtractPartialMatchTakesFirstMatchingEntry() {
+    public void testExtractPartialMatchTakesOneMatchingEntry() {
         store.insert(stack(DIRT, 3), false);
         store.insert(stack(STONE, "b", 4), false);
         store.insert(stack(STONE, "a", 5), false);
-        assertThat(store.extract(stack(STONE, "z", 1), TYPE, 10, false), is(stack(STONE, "b", 4)));
-        assertThat(store.extract(stack(STONE, "z", 1), TYPE, 10, false), is(stack(STONE, "a", 5)));
+        TestStack first = store.extract(stack(STONE, "z", 1), TYPE, 10, false);
+        TestStack second = store.extract(stack(STONE, "z", 1), TYPE, 10, false);
+        assertThat(Set.of(first, second), is(Set.of(stack(STONE, "b", 4), stack(STONE, "a", 5))));
+        assertThat(store.extract(stack(STONE, "z", 1), TYPE, 10, false), is(EMPTY_STACK));
         assertThat(store.extract(stack(SAND, "a", 1), DATA, 10, false), is(EMPTY_STACK));
     }
 
@@ -291,27 +294,67 @@ public class TestIngredientStore {
     }
 
     @Test
-    public void testIterationOrder() {
+    public void testSlotOrder() {
         store.insert(stack(STONE, 10), false);
         store.insert(stack(DIRT, 10), false);
         store.insert(stack(SAND, 10), false);
         assertThat(contents(store), is(List.of(stack(STONE, 10), stack(DIRT, 10), stack(SAND, 10))));
 
-        // Merging and partial extraction keep the position
+        // Merging and partial extraction keep the slot
         store.insert(stack(STONE, 5), false);
         store.extract(stack(DIRT, 1), TYPE, 4, false);
         assertThat(contents(store), is(List.of(stack(STONE, 15), stack(DIRT, 6), stack(SAND, 10))));
 
-        // Full extraction removes the entry, and re-insertion appends it
+        // Full extraction moves the last entry into the freed slot, and re-insertion appends
         store.extract(stack(STONE, 1), TYPE, 15, false);
-        assertThat(contents(store), is(List.of(stack(DIRT, 6), stack(SAND, 10))));
+        assertThat(contents(store), is(List.of(stack(SAND, 10), stack(DIRT, 6))));
         store.insert(stack(STONE, 1), false);
-        assertThat(contents(store), is(List.of(stack(DIRT, 6), stack(SAND, 10), stack(STONE, 1))));
+        assertThat(contents(store), is(List.of(stack(SAND, 10), stack(DIRT, 6), stack(STONE, 1))));
 
         // Simulated operations do not affect the order
-        store.extract(stack(DIRT, 1), TYPE, 6, true);
-        store.insert(stack(DIRT, 1), true);
-        assertThat(contents(store), is(List.of(stack(DIRT, 6), stack(SAND, 10), stack(STONE, 1))));
+        store.extract(stack(SAND, 1), TYPE, 10, true);
+        store.insert(stack(SAND, "a", 1), true);
+        assertThat(contents(store), is(List.of(stack(SAND, 10), stack(DIRT, 6), stack(STONE, 1))));
+    }
+
+    @Test
+    public void testRemovingLastSlotMovesNothing() {
+        store.insert(stack(STONE, 10), false);
+        store.insert(stack(DIRT, 10), false);
+        store.extract(stack(DIRT, 1), TYPE, 10, false);
+        assertThat(contents(store), is(List.of(stack(STONE, 10))));
+        store.extract(stack(STONE, 1), TYPE, 10, false);
+        assertThat(contents(store), is(List.of()));
+        store.insert(stack(SAND, 1), false);
+        assertThat(contents(store), is(List.of(stack(SAND, 1))));
+    }
+
+    @Test
+    public void testSlotAccessors() {
+        store.insert(stack(STONE, 10), false);
+        store.insert(stack(STONE, "a", 5), false);
+        assertThat(store.getSlotPrototype(0), is(stack(STONE, 1)));
+        assertThat(store.getSlotQuantity(0), is(10L));
+        assertThat(store.getSlotPrototype(1), is(stack(STONE, "a", 1)));
+        assertThat(store.getSlotQuantity(1), is(5L));
+
+        store.extract(stack(STONE, 1), TYPE | DATA, 10, false);
+        assertThat(store.getSlotPrototype(0), is(stack(STONE, "a", 1)));
+        assertThat(store.getSlotQuantity(0), is(5L));
+        assertThrows(IndexOutOfBoundsException.class, () -> store.getSlotPrototype(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> store.getSlotQuantity(1));
+        assertThrows(IndexOutOfBoundsException.class, () -> store.getSlotPrototype(-1));
+    }
+
+    @Test
+    public void testSlotsAfterClear() {
+        store.insert(stack(STONE, 10), false);
+        store.insert(stack(DIRT, 10), false);
+        store.clear();
+        assertThrows(IndexOutOfBoundsException.class, () -> store.getSlotPrototype(0));
+        store.insert(stack(SAND, 3), false);
+        assertThat(store.getSlotPrototype(0), is(stack(SAND, 1)));
+        assertThat(store.getSlotQuantity(0), is(3L));
     }
 
     @Test

@@ -9,9 +9,10 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.DefaultIngredientCo
 
 import javax.annotation.Nullable;
 import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ import java.util.Set;
 /**
  * The default {@link IIngredientStore}.
  *
- * Entries are kept in an insertion-ordered map from prototype to count.
+ * Entries are kept in a map from prototype to entry, and in a list that defines their slots.
  * A secondary index groups entries by their key category,
  * which is the first non-quantifier category type of the component that can be compared by reference,
  * such as the item of an item stack or the fluid of a fluid stack.
@@ -42,7 +43,8 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     private final List<M> prototypeConditions;
     @Nullable
     private final IngredientComponentCategoryType<T, M, ?> keyCategory;
-    private final Map<IngredientInstanceWrapper<T, M>, Entry<T, M>> entries = new LinkedHashMap<>();
+    private final Map<IngredientInstanceWrapper<T, M>, Entry<T, M>> entries = new HashMap<>();
+    private final List<Entry<T, M>> slots = new ArrayList<>();
     private final Map<Object, Set<Entry<T, M>>> keyIndex = new IdentityHashMap<>();
     private final DefaultIngredientComponentStorageChangeEmitter<T, M> changeEmitter;
     private long used;
@@ -100,7 +102,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public int getTypeCount() {
-        return entries.size();
+        return slots.size();
     }
 
     @Override
@@ -120,8 +122,9 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
         if (accepted > 0 && !simulate) {
             if (entry == null) {
-                entry = new Entry<>(key, getKey(prototype));
+                entry = new Entry<>(key, getKey(prototype), slots.size());
                 entries.put(key, entry);
+                slots.add(entry);
                 if (keyCategory != null) {
                     keyIndex.computeIfAbsent(entry.categoryKey, k -> new LinkedHashSet<>()).add(entry);
                 }
@@ -153,17 +156,27 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public T extract(long maxQuantity, boolean simulate) {
-        if (maxQuantity <= 0 || entries.isEmpty()) {
+        if (maxQuantity <= 0 || slots.isEmpty()) {
             return matcher.getEmptyInstance();
         }
-        Entry<T, M> entry = entries.values().iterator().next();
+        Entry<T, M> entry = slots.get(0);
         return take(entry, Math.min(Math.min(maxQuantity, matcher.getMaximumQuantity()), entry.count), simulate);
     }
 
     @Override
     public Iterator<Map.Entry<T, Long>> iterate() {
-        return Iterators.unmodifiableIterator(Iterators.transform(entries.values().iterator(),
+        return Iterators.unmodifiableIterator(Iterators.transform(slots.iterator(),
                 entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getPrototype(), entry.count)));
+    }
+
+    @Override
+    public T getSlotPrototype(int slot) {
+        return slots.get(slot).getPrototype();
+    }
+
+    @Override
+    public long getSlotQuantity(int slot) {
+        return slots.get(slot).count;
     }
 
     @Override
@@ -193,11 +206,12 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public void clear() {
-        if (entries.isEmpty()) {
+        if (slots.isEmpty()) {
             return;
         }
-        Iterable<Entry<T, M>> removed = changeEmitter.hasChangeListeners() ? entries.values().stream().toList() : null;
+        Iterable<Entry<T, M>> removed = changeEmitter.hasChangeListeners() ? List.copyOf(slots) : null;
         entries.clear();
+        slots.clear();
         keyIndex.clear();
         used = 0;
         if (removed != null) {
@@ -272,7 +286,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
             Set<Entry<T, M>> bucket = keyIndex.get(getKey(prototype));
             return bucket == null ? Set.of() : bucket;
         }
-        return entries.values();
+        return slots;
     }
 
     @Nullable
@@ -296,6 +310,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
             used -= capacityPolicy.getUnitCost(prototype) * quantity;
             if (entry.count == 0) {
                 entries.remove(entry.key);
+                removeSlot(entry);
                 if (keyCategory != null) {
                     Set<Entry<T, M>> bucket = keyIndex.get(entry.categoryKey);
                     bucket.remove(entry);
@@ -310,15 +325,25 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         return matcher.withQuantity(prototype, quantity);
     }
 
+    protected void removeSlot(Entry<T, M> entry) {
+        Entry<T, M> last = slots.remove(slots.size() - 1);
+        if (last != entry) {
+            last.slot = entry.slot;
+            slots.set(entry.slot, last);
+        }
+    }
+
     protected static class Entry<T, M> {
         private final IngredientInstanceWrapper<T, M> key;
         @Nullable
         private final Object categoryKey;
+        private int slot;
         private long count;
 
-        protected Entry(IngredientInstanceWrapper<T, M> key, @Nullable Object categoryKey) {
+        protected Entry(IngredientInstanceWrapper<T, M> key, @Nullable Object categoryKey, int slot) {
             this.key = key;
             this.categoryKey = categoryKey;
+            this.slot = slot;
         }
 
         public T getPrototype() {

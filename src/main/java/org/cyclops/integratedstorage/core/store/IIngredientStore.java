@@ -7,9 +7,12 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * A slotless storage of ingredient instances of a single component type.
+ * A storage of ingredient instances of a single component type.
  *
  * Instances are stored per prototype, which is an instance with its quantity ignored, together with a long count.
+ * Each entry occupies one slot, from 0 to the type count minus one, which also defines the iteration order.
+ * A new entry takes the next slot. When an entry is removed, the entry in the last slot takes over its slot,
+ * so that no other slots change.
  * The total capacity is expressed in capacity units, as defined by the store's capacity policy.
  *
  * Match conditions follow the component's {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher}.
@@ -53,7 +56,9 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public T insert(T instance, boolean simulate);
 
     /**
-     * Extract from the first entry, in iteration order, that matches the given prototype.
+     * Extract from an entry that matches the given prototype.
+     * If multiple entries match, which one is used is unspecified,
+     * but it is deterministic for the same sequence of operations.
      * @param prototype A prototype, its quantity is ignored.
      * @param matchCondition The condition under which entries must match the prototype.
      *                       If it includes the primary quantifier, exactly maxQuantity is extracted or nothing.
@@ -65,7 +70,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate);
 
     /**
-     * Extract from the first entry in iteration order.
+     * Extract from the entry in the first slot.
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
      * @param simulate If the extraction should be simulated.
@@ -74,8 +79,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public T extract(long maxQuantity, boolean simulate);
 
     /**
-     * Iterate over all entries, in the order in which their prototypes were added to this store.
-     * An entry that is fully extracted and inserted again is moved to the end.
+     * Iterate over all entries in slot order.
      *
      * The keys are the stored prototypes, which must not be modified.
      * The store must not be modified during iteration.
@@ -83,6 +87,20 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @return An iterator over prototypes and their counts.
      */
     public Iterator<Map.Entry<T, Long>> iterate();
+
+    /**
+     * @param slot A slot, from 0 to the type count minus one.
+     * @return The prototype in the given slot, which must not be modified.
+     * @throws IndexOutOfBoundsException If the slot is out of bounds.
+     */
+    public T getSlotPrototype(int slot);
+
+    /**
+     * @param slot A slot, from 0 to the type count minus one.
+     * @return The count of the entry in the given slot.
+     * @throws IndexOutOfBoundsException If the slot is out of bounds.
+     */
+    public long getSlotQuantity(int slot);
 
     /**
      * @param prototype A prototype.
