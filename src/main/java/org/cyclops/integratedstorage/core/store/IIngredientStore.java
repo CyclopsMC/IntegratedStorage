@@ -1,0 +1,119 @@
+package org.cyclops.integratedstorage.core.store;
+
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
+
+import java.util.Iterator;
+import java.util.Map;
+
+/**
+ * A slotless storage of ingredient instances of a single component type.
+ *
+ * Instances are stored per prototype, which is an instance with its quantity ignored, together with a long count.
+ * The total capacity is expressed in capacity units, as defined by the store's capacity policy.
+ *
+ * Match conditions follow the component's {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher}.
+ * The quantity of a given prototype is always ignored when looking up entries.
+ * If a match condition includes the primary quantifier of the component,
+ * it means that the requested quantity must be available in a single entry.
+ *
+ * Every successful non-simulated mutation emits its changes to the change listeners.
+ *
+ * Stores are not thread-safe.
+ *
+ * @param <T> The instance type.
+ * @param <M> The matching condition parameter.
+ * @author rubensworks
+ */
+public interface IIngredientStore<T, M> extends IIngredientComponentStorageChangeEmitter<T, M> {
+
+    public IngredientComponent<T, M> getComponent();
+
+    /**
+     * @return The total capacity, in capacity units.
+     */
+    public long getCapacity();
+
+    /**
+     * @return The used capacity, in capacity units. This may exceed the capacity if the capacity policy has changed.
+     */
+    public long getUsed();
+
+    /**
+     * @return The number of distinct prototypes.
+     */
+    public int getTypeCount();
+
+    /**
+     * Insert the given instance.
+     * @param instance An instance.
+     * @param simulate If the insertion should be simulated.
+     * @return The remaining part of the instance that could not be inserted, or the empty instance.
+     */
+    public T insert(T instance, boolean simulate);
+
+    /**
+     * Extract from the first entry, in iteration order, that matches the given prototype.
+     * @param prototype A prototype, its quantity is ignored.
+     * @param matchCondition The condition under which entries must match the prototype.
+     *                       If it includes the primary quantifier, exactly maxQuantity is extracted or nothing.
+     * @param maxQuantity The maximum quantity to extract,
+     *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
+     * @param simulate If the extraction should be simulated.
+     * @return The extracted instance, or the empty instance.
+     */
+    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate);
+
+    /**
+     * Extract from the first entry in iteration order.
+     * @param maxQuantity The maximum quantity to extract,
+     *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
+     * @param simulate If the extraction should be simulated.
+     * @return The extracted instance, or the empty instance.
+     */
+    public T extract(long maxQuantity, boolean simulate);
+
+    /**
+     * Iterate over all entries, in the order in which their prototypes were added to this store.
+     * An entry that is fully extracted and inserted again is moved to the end.
+     *
+     * The keys are the stored prototypes, which must not be modified.
+     * The store must not be modified during iteration.
+     *
+     * @return An iterator over prototypes and their counts.
+     */
+    public Iterator<Map.Entry<T, Long>> iterate();
+
+    /**
+     * @param prototype A prototype.
+     * @param matchCondition The condition under which entries must match the prototype.
+     *                       If it includes the primary quantifier, a single entry must hold at least the prototype's quantity.
+     * @return If an entry matches.
+     */
+    public boolean contains(T prototype, M matchCondition);
+
+    /**
+     * @param prototype A prototype, its quantity is ignored.
+     * @param matchCondition The condition under which entries must match the prototype.
+     *                       The primary quantifier is ignored.
+     * @return The summed count of all entries that match.
+     */
+    public long getQuantity(T prototype, M matchCondition);
+
+    /**
+     * Remove all entries.
+     */
+    public void clear();
+
+    /**
+     * Start coalescing emitted changes until the matching {@link #endBatch()}.
+     * Batches may be nested. Callers should end batches in a finally block.
+     */
+    public void beginBatch();
+
+    /**
+     * End a batch started by {@link #beginBatch()}, and emit the coalesced changes if this is the outermost batch.
+     */
+    public void endBatch();
+
+}
