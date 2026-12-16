@@ -358,6 +358,61 @@ public class TestIngredientStore {
     }
 
     @Test
+    public void testRestoreIgnoresCapacity() {
+        store.insert(stack(STONE, 90), false);
+        store.restore(stack(DIRT, "a", 7), 50);
+        store.restore(stack(STONE, 3), 20);
+        assertThat(contents(store), is(List.of(stack(STONE, 110), stack(DIRT, "a", 50))));
+        assertThat(store.getUsed(), is(160L));
+        assertThat(store.getQuantity(stack(DIRT, 1), TYPE), is(50L));
+        assertThat(store.insert(stack(STONE, 1), false), is(stack(STONE, 1)));
+    }
+
+    @Test
+    public void testRestoreAppliesTypeOverhead() {
+        IngredientStore<TestStack, Integer> overheadStore = new IngredientStore<>(COMPONENT, 10, IStoreCapacityPolicy.ofTypeOverhead(4));
+        overheadStore.restore(stack(STONE, 1), 10);
+        overheadStore.restore(stack(STONE, 1), 1);
+        assertThat(overheadStore.getUsed(), is(15L));
+    }
+
+    @Test
+    public void testRestoreRejectsInvalidInput() {
+        assertThrows(IllegalArgumentException.class, () -> store.restore(stack(STONE, 1), 0));
+        assertThrows(IllegalArgumentException.class, () -> store.restore(stack(STONE, 1), -5));
+        assertThrows(IllegalArgumentException.class, () -> store.restore(stack(EMPTY, 1), 5));
+        assertThat(store.getTypeCount(), is(0));
+    }
+
+    @Test
+    public void testModificationListener() {
+        int[] calls = {0};
+        store.setModificationListener(() -> calls[0]++);
+
+        store.insert(stack(STONE, 10), true);
+        store.extract(stack(STONE, 1), TYPE, 5, true);
+        store.extract(stack(DIRT, 1), TYPE, 5, false);
+        store.insert(stack(EMPTY, 1), false);
+        assertThat(calls[0], is(0));
+
+        store.insert(stack(STONE, 10), false);
+        store.extract(stack(STONE, 1), TYPE, 5, false);
+        store.extract(1, false);
+        store.restore(stack(DIRT, 1), 5);
+        store.clear();
+        assertThat(calls[0], is(5));
+
+        store.clear();
+        store.insert(stack(STONE, 200), false);
+        store.insert(stack(STONE, 1), false);
+        assertThat(calls[0], is(6));
+
+        store.setModificationListener(null);
+        store.extract(1, false);
+        assertThat(calls[0], is(6));
+    }
+
+    @Test
     public void testIterateIsReadOnly() {
         store.insert(stack(STONE, 10), false);
         Iterator<Map.Entry<TestStack, Long>> it = store.iterate();

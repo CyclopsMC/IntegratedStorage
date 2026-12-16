@@ -47,6 +47,8 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     private final List<Entry<T, M>> slots = new ArrayList<>();
     private final Map<Object, Set<Entry<T, M>>> keyIndex = new IdentityHashMap<>();
     private final DefaultIngredientComponentStorageChangeEmitter<T, M> changeEmitter;
+    @Nullable
+    private Runnable modificationListener;
     private long used;
 
     /**
@@ -122,19 +124,46 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
         if (accepted > 0 && !simulate) {
             if (entry == null) {
-                entry = new Entry<>(key, getKey(prototype), slots.size());
-                entries.put(key, entry);
-                slots.add(entry);
-                if (keyCategory != null) {
-                    keyIndex.computeIfAbsent(entry.categoryKey, k -> new LinkedHashSet<>()).add(entry);
-                }
-                used += capacityPolicy.getTypeOverhead();
+                entry = createEntry(key, prototype);
             }
             entry.count += accepted;
             used += unitCost * accepted;
             changeEmitter.emitAddition(prototype, accepted);
+            onModified();
         }
         return accepted == quantity ? matcher.getEmptyInstance() : matcher.withQuantity(instance, quantity - accepted);
+    }
+
+    /**
+     * Add to this store without checking the capacity, such as when loading saved contents.
+     * @param prototype A non-empty prototype, its quantity is ignored.
+     * @param quantity A positive quantity.
+     */
+    public void restore(T prototype, long quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("The quantity to restore must be positive, got " + quantity);
+        }
+        if (matcher.isEmpty(prototype)) {
+            throw new IllegalArgumentException("Can not restore an empty prototype");
+        }
+        T normalized = matcher.withQuantity(prototype, 1);
+        IngredientInstanceWrapper<T, M> key = component.wrap(normalized);
+        Entry<T, M> entry = entries.get(key);
+        if (entry == null) {
+            entry = createEntry(key, normalized);
+        }
+        entry.count = Math.addExact(entry.count, quantity);
+        used += capacityPolicy.getUnitCost(normalized) * quantity;
+        changeEmitter.emitAddition(normalized, quantity);
+        onModified();
+    }
+
+    /**
+     * @param listener A listener that is called after every non-simulated modification, or null.
+     *                 Unlike change listeners, this does not allocate anything per modification.
+     */
+    public void setModificationListener(@Nullable Runnable listener) {
+        this.modificationListener = listener;
     }
 
     @Override
@@ -214,6 +243,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         slots.clear();
         keyIndex.clear();
         used = 0;
+        onModified();
         if (removed != null) {
             changeEmitter.beginBatch();
             try {
@@ -321,8 +351,26 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
                 used -= capacityPolicy.getTypeOverhead();
             }
             changeEmitter.emitDeletion(prototype, quantity);
+            onModified();
         }
         return matcher.withQuantity(prototype, quantity);
+    }
+
+    protected Entry<T, M> createEntry(IngredientInstanceWrapper<T, M> key, T prototype) {
+        Entry<T, M> entry = new Entry<>(key, getKey(prototype), slots.size());
+        entries.put(key, entry);
+        slots.add(entry);
+        if (keyCategory != null) {
+            keyIndex.computeIfAbsent(entry.categoryKey, k -> new LinkedHashSet<>()).add(entry);
+        }
+        used += capacityPolicy.getTypeOverhead();
+        return entry;
+    }
+
+    protected void onModified() {
+        if (modificationListener != null) {
+            modificationListener.run();
+        }
     }
 
     protected void removeSlot(Entry<T, M> entry) {
