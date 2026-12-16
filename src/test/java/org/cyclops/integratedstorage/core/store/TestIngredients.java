@@ -2,6 +2,7 @@ package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Lists;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -217,14 +218,29 @@ public class TestIngredients {
 
     public static class Serializer implements IIngredientSerializer<TestStack, Integer> {
 
+        // Types starting with "unserializable" fail to serialize, and types starting with "missing" fail to deserialize
         @Override
         public Tag serializeInstance(HolderLookup.Provider lookupProvider, TestStack instance) {
-            throw new UnsupportedOperationException();
+            if (instance.type().getName().startsWith("unserializable")) {
+                throw new IllegalStateException("Can not serialize " + instance);
+            }
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Type", instance.type().getName());
+            tag.putString("Data", instance.data());
+            tag.putLong("Count", instance.count());
+            return tag;
         }
 
         @Override
         public TestStack deserializeInstance(HolderLookup.Provider lookupProvider, Tag tag) throws IllegalArgumentException {
-            throw new UnsupportedOperationException();
+            if (!(tag instanceof CompoundTag compound)) {
+                throw new IllegalArgumentException("Expected a compound tag, got " + tag);
+            }
+            String type = compound.getString("Type");
+            if (type.startsWith("missing")) {
+                throw new IllegalArgumentException("Unknown type " + type);
+            }
+            return new TestStack(TestType.of(type), compound.getString("Data"), compound.getLong("Count"));
         }
 
         @Override
