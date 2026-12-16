@@ -11,8 +11,7 @@ import java.util.Map;
  *
  * Instances are stored per prototype, which is an instance with its quantity ignored, together with a long count.
  * Each entry occupies one slot, from 0 to the type count minus one, which also defines the iteration order.
- * A new entry takes the next slot. When an entry is removed, the entry in the last slot takes over its slot,
- * so that no other slots change.
+ * A new entry takes the next slot. When an entry is removed, the entry in the last slot takes over its slot.
  * The total capacity is expressed in capacity units, as defined by the store's capacity policy.
  *
  * Match conditions follow the component's {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher}.

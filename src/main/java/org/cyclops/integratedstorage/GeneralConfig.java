@@ -12,10 +12,10 @@ import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
  */
 public class GeneralConfig extends DummyConfig {
 
-    @ConfigurableProperty(category = "general", comment = "The capacity that each distinct item type takes up in item batteries, on top of its count. Changes apply to batteries that are loaded afterwards.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
+    @ConfigurableProperty(category = "general", comment = "The capacity that each distinct item type takes up in item batteries, on top of item count.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
     public static int itemBatteryTypeOverhead = 0;
 
-    @ConfigurableProperty(category = "general", comment = "The capacity (in mB) that each distinct fluid type takes up in fluid batteries, on top of its amount. Changes apply to batteries that are loaded afterwards.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
+    @ConfigurableProperty(category = "general", comment = "The capacity (in mB) that each distinct fluid type takes up in fluid batteries, on top of fluid amount.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
     public static int fluidBatteryTypeOverhead = 0;
 
     public GeneralConfig() {

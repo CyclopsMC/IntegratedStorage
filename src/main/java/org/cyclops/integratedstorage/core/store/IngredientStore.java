@@ -78,7 +78,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     public IngredientStore(IngredientComponent<T, M> component, long capacity) {
-        this(component, capacity, StoreCapacityPolicyQuantity.get());
+        this(component, capacity, StoreCapacityPolicyQuantity.getInstance());
     }
 
     @Override

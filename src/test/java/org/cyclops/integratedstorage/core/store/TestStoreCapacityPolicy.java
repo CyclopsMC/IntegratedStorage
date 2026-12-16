@@ -9,6 +9,7 @@ import static org.cyclops.integratedstorage.core.store.TestIngredientStore.conte
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.hamcrest.MatcherAssert.assertThat;
 
 /**
@@ -20,19 +21,19 @@ public class TestStoreCapacityPolicy {
 
     @Test
     public void testQuantityPolicy() {
-        IStoreCapacityPolicy<TestStack> policy = StoreCapacityPolicyQuantity.get();
+        IStoreCapacityPolicy<TestStack> policy = StoreCapacityPolicyQuantity.getInstance();
         assertThat(policy.getUnitCost(stack(STONE, 1)), is(1L));
         assertThat(policy.getTypeOverhead(), is(0L));
     }
 
     @Test
     public void testDefaultPolicyIsQuantity() {
-        assertThat(new IngredientStore<>(COMPONENT, 10).getCapacityPolicy(), instanceOf(StoreCapacityPolicyQuantity.class));
+        assertThat(new IngredientStore<>(COMPONENT, 10).getCapacityPolicy(), sameInstance(StoreCapacityPolicyQuantity.getInstance()));
     }
 
     @Test
     public void testOfTypeOverhead() {
-        assertThat(IStoreCapacityPolicy.ofTypeOverhead(0), instanceOf(StoreCapacityPolicyQuantity.class));
+        assertThat(IStoreCapacityPolicy.ofTypeOverhead(0), sameInstance(StoreCapacityPolicyQuantity.getInstance()));
         IStoreCapacityPolicy<TestStack> policy = IStoreCapacityPolicy.ofTypeOverhead(8);
         assertThat(policy, instanceOf(StoreCapacityPolicyTypeOverhead.class));
         assertThat(policy.getUnitCost(stack(STONE, 1)), is(1L));

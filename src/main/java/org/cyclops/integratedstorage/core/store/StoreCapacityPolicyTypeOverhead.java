@@ -6,7 +6,7 @@ package org.cyclops.integratedstorage.core.store;
  * @param <T> The instance type.
  * @author rubensworks
  */
-public class StoreCapacityPolicyTypeOverhead<T> implements IStoreCapacityPolicy<T> {
+public class StoreCapacityPolicyTypeOverhead<T> extends StoreCapacityPolicyQuantity<T> {
 
     private final long typeOverhead;
 
@@ -15,11 +15,6 @@ public class StoreCapacityPolicyTypeOverhead<T> implements IStoreCapacityPolicy<
             throw new IllegalArgumentException("The type overhead must be non-negative, got " + typeOverhead);
         }
         this.typeOverhead = typeOverhead;
-    }
-
-    @Override
-    public long getUnitCost(T prototype) {
-        return 1;
     }
 
     @Override

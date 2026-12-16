@@ -9,11 +9,11 @@ public class StoreCapacityPolicyQuantity<T> implements IStoreCapacityPolicy<T> {
 
     private static final StoreCapacityPolicyQuantity<?> INSTANCE = new StoreCapacityPolicyQuantity<>();
 
-    private StoreCapacityPolicyQuantity() {
+    protected StoreCapacityPolicyQuantity() {
     }
 
     @SuppressWarnings("unchecked")
-    public static <T> StoreCapacityPolicyQuantity<T> get() {
+    public static <T> StoreCapacityPolicyQuantity<T> getInstance() {
         return (StoreCapacityPolicyQuantity<T>) INSTANCE;
     }
 

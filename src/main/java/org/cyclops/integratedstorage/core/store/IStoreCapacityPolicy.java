@@ -26,7 +26,7 @@ public interface IStoreCapacityPolicy<T> {
      * @param <T> The instance type.
      */
     public static <T> IStoreCapacityPolicy<T> ofTypeOverhead(long typeOverhead) {
-        return typeOverhead == 0 ? StoreCapacityPolicyQuantity.get() : new StoreCapacityPolicyTypeOverhead<>(typeOverhead);
+        return typeOverhead == 0 ? StoreCapacityPolicyQuantity.getInstance() : new StoreCapacityPolicyTypeOverhead<>(typeOverhead);
     }
 
 }
