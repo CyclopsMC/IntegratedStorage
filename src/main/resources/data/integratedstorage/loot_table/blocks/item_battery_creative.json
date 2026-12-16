@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "function": "integratedstorage:copy_battery_data"
+            }
+          ],
+          "name": "integratedstorage:item_battery_creative"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "parent": "block/orientable",
+  "textures": {
+    "top": "integratedstorage:block/item_battery_up",
+    "front": "integratedstorage:block/item_battery_side",
+    "side": "integratedstorage:block/item_battery_side"
+  }
+}

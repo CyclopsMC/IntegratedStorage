@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "integratedstorage:item_battery",
+    "integratedstorage:item_battery_creative",
+    "integratedstorage:fluid_battery",
+    "integratedstorage:fluid_battery_creative"
+  ]
+}

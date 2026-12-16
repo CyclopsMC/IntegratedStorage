@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "integratedstorage:block/item_battery" }
+  }
+}
