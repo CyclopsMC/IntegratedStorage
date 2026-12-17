@@ -17,10 +17,10 @@
   "gui.integratedstorage.battery.channel": "Channel",
   "gui.integratedstorage.battery.channel.info": "The network channel on which the contents of this battery are available.",
   "gui.integratedstorage.battery.upgrade": "Upgrade",
-  "gui.integratedstorage.battery.upgrade.info": "Put batteries of this type here to add their capacity and contents to this battery.",
+  "gui.integratedstorage.battery.upgrade.info": "Insert compatible batteries to absorb them, which grows this battery by the given capacity and contents.",
   "gui.integratedstorage.battery.upgrade.max_capacity": "Maximum capacity reached",
-  "gui.integratedstorage.battery.upgrade.does_not_fit": "Its contents do not fit",
-  "gui.integratedstorage.battery.upgrade.in_use": "Its contents are in use",
+  "gui.integratedstorage.battery.upgrade.does_not_fit": "Contents do not fit",
+  "gui.integratedstorage.battery.upgrade.in_use": "The store is already in use",
   "gui.integratedstorage.battery.upgrade.invalid": "Can not be absorbed",
   "gui.integratedstorage.battery.upgrade.disabled": "Upgrading is disabled"
 }
