@@ -57,6 +57,35 @@ public class TestIngredientStore {
     }
 
     @Test
+    public void testSetCapacity() {
+        int[] modifications = {0};
+        store.setModificationListener(() -> modifications[0]++);
+        store.insert(stack(STONE, 80), false);
+        store.setCapacity(200);
+        assertThat(store.getCapacity(), is(200L));
+        assertThat(modifications[0], is(2));
+        assertThat(store.insert(stack(STONE, 150), false), is(stack(STONE, 30)));
+        assertThat(store.getUsed(), is(200L));
+    }
+
+    @Test
+    public void testSetCapacityBelowUsed() {
+        store.insert(stack(STONE, 80), false);
+        store.setCapacity(50);
+        assertThat(store.getCapacity(), is(50L));
+        assertThat(contents(store), is(List.of(stack(STONE, 80))));
+        assertThat(store.insert(stack(STONE, 1), false), is(stack(STONE, 1)));
+        assertThat(store.extract(stack(STONE, 1), ANY, 40, false), is(stack(STONE, 40)));
+        assertThat(store.getUsed(), is(40L));
+    }
+
+    @Test
+    public void testSetCapacityInvalid() {
+        assertThrows(IllegalArgumentException.class, () -> store.setCapacity(-1));
+        assertThat(store.getCapacity(), is(100L));
+    }
+
+    @Test
     public void testInsertNew() {
         assertThat(store.insert(stack(STONE, 10), false), is(EMPTY_STACK));
         assertThat(store.getUsed(), is(10L));

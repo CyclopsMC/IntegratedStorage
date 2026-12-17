@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.gametest;
 
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -11,9 +12,11 @@ import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -23,6 +26,9 @@ import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery.AbsorbResult;
+import org.cyclops.integratedstorage.core.persist.PersistedStore;
+import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.core.persist.StoreSavedData;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
@@ -32,6 +38,7 @@ import java.util.OptionalLong;
 
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.TEMPLATE_EMPTY;
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.manager;
+import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.addUnknownEntry;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.assertDeleted;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.batteryItem;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.count;
@@ -192,6 +199,57 @@ public class GameTestsBatteryAbsorb {
 
         BlockEntityIngredientBattery creative = GameTestsBattery.place(helper, POS_OTHER, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
         helper.assertValueEqual(creative.absorb(emptyItemBatteries(1)), AbsorbResult.INVALID, "into a creative battery");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testAbsorbRefusesOtherComponent(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
+        ItemStack fluidBattery = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 1000,
+                store -> store.insert(new FluidStack(Fluids.WATER, 100), false));
+        int fluidStoreId = fluidBattery.get(RegistryEntries.COMPONENT_STORE_ID);
+        ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 100);
+        item.set(RegistryEntries.COMPONENT_STORE_ID, fluidStoreId);
+
+        helper.assertValueEqual(battery.absorb(item), AbsorbResult.INVALID, "result");
+        helper.assertValueEqual(item.getCount(), 1, "item kept");
+        assertCapacity(helper, battery, BASE);
+        helper.assertTrue(manager().get(fluidStoreId, IngredientComponent.FLUIDSTACK) != null, "fluid store kept");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testAbsorbKeepsUnknownEntries(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS, new ItemStack(Items.STONE, 20));
+        ItemStack item = itemBattery(100, new ItemStack(Items.STONE, 3));
+        int sourceId = item.get(RegistryEntries.COMPONENT_STORE_ID);
+        PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, sourceId);
+
+        helper.assertValueEqual(battery.absorb(item), AbsorbResult.ABSORBED, "result");
+        StoreSavedData target = helper.getLevel().getServer().overworld().getDataStorage().get(StoreSavedData.FACTORY, StoreManager.getName(battery.getStoreId()));
+        helper.assertValueEqual(target.getData().unknownEntries(), withUnknown.unknownEntries(), "unknown entries are kept");
+        helper.assertTrue(target.getData().store() == battery.getStore(), "saves the store of the battery");
+        helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE)), 23L, "known entries");
+        assertDeleted(helper, sourceId);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testMergeIntoRequiresTarget(GameTestHelper helper) {
+        int missingStoreId = manager().create(IngredientComponent.ITEMSTACK, 10);
+        manager().delete(missingStoreId);
+        int fluidStoreId = manager().create(IngredientComponent.FLUIDSTACK, 1000);
+        int sourceId = itemBattery(100, new ItemStack(Items.STONE, 3)).get(RegistryEntries.COMPONENT_STORE_ID);
+
+        for (int targetId : new int[]{missingStoreId, fluidStoreId}) {
+            try {
+                manager().mergeInto(targetId, IntList.of(sourceId), IngredientComponent.ITEMSTACK, 200);
+                helper.fail("merged into store " + targetId);
+            } catch (IllegalArgumentException e) {
+                // Expected
+            }
+        }
+        helper.assertValueEqual(count(manager().get(sourceId, IngredientComponent.ITEMSTACK), new ItemStack(Items.STONE)), 3L, "source kept");
         helper.succeed();
     }
 
