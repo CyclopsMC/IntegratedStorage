@@ -6,6 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 
@@ -45,6 +46,14 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
     @Override
     public Component formatQuantity(long quantity) {
         return Component.literal(String.format(Locale.ROOT, "%,d", quantity));
+    }
+
+    /**
+     * Batteries that hold a store can not be stored in other batteries.
+     */
+    @Override
+    public boolean canStore(ItemStack instance) {
+        return !instance.has(RegistryEntries.COMPONENT_STORE_ID);
     }
 
 }
