@@ -6,6 +6,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.apache.logging.log4j.Level;
 import org.cyclops.cyclopscore.config.ConfigHandler;
 import org.cyclops.cyclopscore.init.ModBaseVersionable;
@@ -74,6 +75,12 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentContentSummaryConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
+    }
+
+    @Override
+    protected void setup(FMLCommonSetupEvent event) {
+        super.setup(event);
+        BatteryTypeRegistry.getInstance().indexComponents();
     }
 
     @Override

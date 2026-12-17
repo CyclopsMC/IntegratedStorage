@@ -9,6 +9,8 @@ import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 
+import java.util.Locale;
+
 /**
  * Batteries that store items.
  * @author rubensworks
@@ -42,7 +44,7 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
 
     @Override
     public Component formatQuantity(long quantity) {
-        return Component.literal(String.format("%,d", quantity));
+        return Component.literal(String.format(Locale.ROOT, "%,d", quantity));
     }
 
 }

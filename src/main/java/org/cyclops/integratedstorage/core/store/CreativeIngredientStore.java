@@ -14,8 +14,7 @@ import java.util.Map;
 /**
  * A store that offers an infinite quantity of every prototype that was ever inserted into it.
  *
- * Every known prototype is present with the component's maximum quantity, so that quantities fit in a single instance.
- * Prototypes are remembered in a backing store with a count of one each, so that it can be persisted like any store.
+ * Every known prototype is present with the component's maximum quantity.
  * Inserted instances are accepted and voided, and extractions never reduce the contents.
  *
  * @param <T> The instance type.

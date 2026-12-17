@@ -29,6 +29,7 @@ import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
@@ -102,6 +103,14 @@ public class GameTestsBattery {
 
     private static int countStone(IIngredientStore<ItemStack, Integer> store) {
         return (int) store.getQuantity(new ItemStack(Items.STONE), ItemMatch.ITEM);
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testBatteryTypesByComponent(GameTestHelper helper) {
+        helper.assertTrue(BatteryTypes.REGISTRY.getBatteryType(IngredientComponent.ITEMSTACK) == BatteryTypes.ITEM, "item type");
+        helper.assertTrue(BatteryTypes.REGISTRY.getBatteryType(IngredientComponent.FLUIDSTACK) == BatteryTypes.FLUID, "fluid type");
+        helper.assertTrue(BatteryTypes.REGISTRY.getBatteryType(IngredientComponent.ENERGY) == null, "no energy type");
+        helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)

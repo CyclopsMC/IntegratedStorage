@@ -9,6 +9,8 @@ import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 
+import java.util.Locale;
+
 /**
  * Batteries that store fluids, in mB.
  * @author rubensworks
@@ -42,7 +44,7 @@ public class FluidBatteryType implements IBatteryType<FluidStack, Integer> {
 
     @Override
     public Component formatQuantity(long quantity) {
-        return Component.translatable("general.integratedstorage.fluid_amount", String.format("%,d", quantity));
+        return Component.translatable("general.integratedstorage.fluid_amount", String.format(Locale.ROOT, "%,d", quantity));
     }
 
 }

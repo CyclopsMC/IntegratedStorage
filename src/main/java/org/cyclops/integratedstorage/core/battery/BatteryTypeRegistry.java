@@ -20,8 +20,11 @@ public final class BatteryTypeRegistry implements IBatteryTypeRegistry {
     private static BatteryTypeRegistry INSTANCE = new BatteryTypeRegistry();
 
     private final Map<ResourceLocation, IBatteryType<?, ?>> batteryTypes = Maps.newLinkedHashMap();
+    @Nullable
+    private Map<IngredientComponent<?, ?>, IBatteryType<?, ?>> batteryTypesByComponent = null;
 
-    private BatteryTypeRegistry() {
+    // Not private, so that tests can use a fresh registry
+    BatteryTypeRegistry() {
 
     }
 
@@ -39,8 +42,36 @@ public final class BatteryTypeRegistry implements IBatteryTypeRegistry {
                     "the registry already contained %s for that id.", batteryType, batteryType.getId(),
                     batteryTypes.get(batteryType.getId())));
         }
+        if (batteryTypesByComponent != null) {
+            IBatteryType<?, ?> existing = batteryTypesByComponent.putIfAbsent(batteryType.getIngredientComponent(), batteryType);
+            if (existing != null) {
+                throw new IllegalArgumentException(duplicateComponentMessage(existing, batteryType));
+            }
+        }
         batteryTypes.put(batteryType.getId(), batteryType);
         return batteryType;
+    }
+
+    /**
+     * Index all registered types by their ingredient component.
+     * This is called during common setup, as ingredient components are not available during mod construction.
+     * Types that are registered afterwards are checked immediately.
+     * @throws IllegalStateException If multiple types were registered for the same ingredient component.
+     */
+    public synchronized void indexComponents() throws IllegalStateException {
+        Map<IngredientComponent<?, ?>, IBatteryType<?, ?>> index = Maps.newIdentityHashMap();
+        for (IBatteryType<?, ?> batteryType : batteryTypes.values()) {
+            IBatteryType<?, ?> existing = index.putIfAbsent(batteryType.getIngredientComponent(), batteryType);
+            if (existing != null) {
+                throw new IllegalStateException(duplicateComponentMessage(existing, batteryType));
+            }
+        }
+        batteryTypesByComponent = index;
+    }
+
+    private static String duplicateComponentMessage(IBatteryType<?, ?> existing, IBatteryType<?, ?> batteryType) {
+        return String.format("Both battery types %s and %s were registered for the ingredient component %s.",
+                existing.getId(), batteryType.getId(), batteryType.getIngredientComponent().getName());
     }
 
     @Override
@@ -58,17 +89,10 @@ public final class BatteryTypeRegistry implements IBatteryTypeRegistry {
     @Override
     @SuppressWarnings("unchecked")
     public synchronized <T, M> IBatteryType<T, M> getBatteryType(IngredientComponent<T, M> component) throws IllegalStateException {
-        IBatteryType<?, ?> found = null;
-        for (IBatteryType<?, ?> batteryType : batteryTypes.values()) {
-            if (batteryType.getIngredientComponent() == component) {
-                if (found != null) {
-                    throw new IllegalStateException("Both battery types " + found.getId() + " and " + batteryType.getId()
-                            + " were registered for " + component.getName());
-                }
-                found = batteryType;
-            }
+        if (batteryTypesByComponent == null) {
+            indexComponents();
         }
-        return (IBatteryType<T, M>) found;
+        return (IBatteryType<T, M>) batteryTypesByComponent.get(component);
     }
 
 }

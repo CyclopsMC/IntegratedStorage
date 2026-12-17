@@ -30,8 +30,6 @@ import javax.annotation.Nullable;
  * A battery that holds a store from {@link StoreManager}.
  *
  * Only the store id and the capacity are saved in this block entity, the contents are saved in the store.
- * On the server, the store is claimed when this is loaded or first used,
- * and a new store is created if this has none yet.
  *
  * @author rubensworks
  */
