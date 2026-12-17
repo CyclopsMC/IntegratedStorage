@@ -78,7 +78,7 @@ public class GameTestsBattery {
     }
 
     @SuppressWarnings("unchecked")
-    private static IIngredientStore<ItemStack, Integer> itemStore(BlockEntityIngredientBattery battery) {
+    static IIngredientStore<ItemStack, Integer> itemStore(BlockEntityIngredientBattery battery) {
         return (IIngredientStore<ItemStack, Integer>) battery.getStore();
     }
 

@@ -5,12 +5,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
+import org.cyclops.integratedstorage.recipe.RecipeBatteryCombination;
+
+import java.util.List;
 
 /**
  * Referenced registry entries.
@@ -31,7 +35,10 @@ public class RegistryEntries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ContentSummary>> COMPONENT_CONTENT_SUMMARY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:content_summary"));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COMPONENT_PRIORITY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:priority"));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COMPONENT_CHANNEL = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:channel"));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<Integer>>> COMPONENT_PENDING_STORE_IDS = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:pending_store_ids"));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ContainerIngredientBattery>> CONTAINER_BATTERY = DeferredHolder.create(Registries.MENU, ResourceLocation.parse("integratedstorage:battery"));
+
+    public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<RecipeBatteryCombination>> RECIPESERIALIZER_BATTERY_COMBINATION = DeferredHolder.create(Registries.RECIPE_SERIALIZER, ResourceLocation.parse("integratedstorage:crafting_special_battery_combination"));
 
 }

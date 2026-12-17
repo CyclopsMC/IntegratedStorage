@@ -20,6 +20,7 @@ import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryCon
 import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
+import org.cyclops.integratedstorage.component.DataComponentPendingStoreIdsConfig;
 import org.cyclops.integratedstorage.component.DataComponentPriorityConfig;
 import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
 import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
@@ -29,6 +30,7 @@ import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBatt
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
+import org.cyclops.integratedstorage.recipe.RecipeBatteryCombinationConfig;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.List;
@@ -78,10 +80,13 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentContentSummaryConfig());
         configHandler.addConfigurable(new DataComponentPriorityConfig());
         configHandler.addConfigurable(new DataComponentChannelConfig());
+        configHandler.addConfigurable(new DataComponentPendingStoreIdsConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
 
         configHandler.addConfigurable(new ContainerIngredientBatteryConfig());
+
+        configHandler.addConfigurable(new RecipeBatteryCombinationConfig());
     }
 
     @Override

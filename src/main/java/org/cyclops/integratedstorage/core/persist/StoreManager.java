@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.core.persist;
 
+import com.google.common.math.LongMath;
 import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -7,6 +8,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -17,16 +19,21 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientInstanceWrapper;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -258,6 +265,113 @@ public class StoreManager {
         if (meta != null) {
             getRegistry().put(id, meta.withOwner(owner));
         }
+    }
+
+    /**
+     * @param id A store id.
+     * @return If a loaded block holds the store.
+     */
+    public boolean isHeldByBlock(int id) {
+        StoreMeta meta = getMeta(id);
+        return meta != null && meta.owner() instanceof StoreOwner.Block block && isActiveBlockOwner(id, block);
+    }
+
+    /**
+     * Check if {@link #merge(IntList, IngredientComponent, long)} can merge the given stores without losing contents.
+     * @param ids Store ids. Missing stores are ignored.
+     * @param component The ingredient component of the merged store.
+     * @param capacity The capacity of the merged store.
+     * @return If no store is held by a block, all stores have the given component, and their merged contents fit.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     */
+    @SuppressWarnings("unchecked")
+    public <T, M> boolean canMerge(IntList ids, IngredientComponent<T, M> component, long capacity) {
+        List<IIngredientStore<T, M>> stores = new ArrayList<>();
+        long used = 0;
+        for (int id : ids) {
+            if (isHeldByBlock(id)) {
+                return false;
+            }
+            IIngredientStore<?, ?> store = get(id);
+            if (store == null) {
+                continue;
+            }
+            if (store.getComponent() != component) {
+                return false;
+            }
+            stores.add((IIngredientStore<T, M>) store);
+            used = LongMath.saturatedAdd(used, store.getUsed());
+        }
+        // Types that are in multiple stores only have their overhead once, so the merged contents can only use less
+        return used <= capacity || getMergedUsed(component, stores) <= capacity;
+    }
+
+    protected <T, M> long getMergedUsed(IngredientComponent<T, M> component, List<IIngredientStore<T, M>> stores) {
+        IStoreCapacityPolicy<T> policy = GeneralConfig.getCapacityPolicy(component);
+        Set<IngredientInstanceWrapper<T, M>> types = new HashSet<>();
+        long used = 0;
+        for (IIngredientStore<T, M> store : stores) {
+            Iterator<Map.Entry<T, Long>> it = store.iterate();
+            while (it.hasNext()) {
+                Map.Entry<T, Long> entry = it.next();
+                used = LongMath.saturatedAdd(used, LongMath.saturatedMultiply(policy.getUnitCost(entry.getKey()), entry.getValue()));
+                if (types.add(component.wrap(entry.getKey()))) {
+                    used = LongMath.saturatedAdd(used, policy.getTypeOverhead());
+                }
+            }
+        }
+        return used;
+    }
+
+    /**
+     * Merge stores into a new store that is held by an item, and delete them.
+     * Stores that are missing, held by a block, or of another component are skipped and kept.
+     * Merged contents are not limited by the capacity, so check {@link #canMerge(IntList, IngredientComponent, long)} first.
+     * @param ids Store ids.
+     * @param component The ingredient component of the merged store.
+     * @param capacity The capacity of the merged store.
+     * @return The id of the merged store, or {@link #NO_STORE} if it would be empty.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     */
+    @SuppressWarnings("unchecked")
+    public <T, M> int merge(IntList ids, IngredientComponent<T, M> component, long capacity) {
+        IngredientStore<T, M> merged = new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component));
+        List<CompoundTag> unknownEntries = new ArrayList<>();
+        IntList mergedIds = new IntArrayList();
+        merged.beginBatch();
+        try {
+            for (int id : ids) {
+                if (isHeldByBlock(id)) {
+                    IntegratedStorage.clog(org.apache.logging.log4j.Level.WARN, "Store " + id + " is held by a block, so it is not merged");
+                    continue;
+                }
+                StoreSavedData data = getSavedData(id);
+                if (data == null || mergedIds.contains(id)) {
+                    continue;
+                }
+                if (data.getData().store().getComponent() != component) {
+                    IntegratedStorage.clog(org.apache.logging.log4j.Level.WARN, "Store " + id + " is of " + data.getData().store().getComponent().getName()
+                            + " instead of " + component.getName() + ", so it is not merged");
+                    continue;
+                }
+                PersistedStore<T, M> source = (PersistedStore<T, M>) data.getData();
+                for (int slot = 0; slot < source.store().getTypeCount(); slot++) {
+                    merged.restore(source.store().getSlotPrototype(slot), source.store().getSlotQuantity(slot));
+                }
+                source.unknownEntries().forEach(tag -> unknownEntries.add(tag.copy()));
+                mergedIds.add(id);
+            }
+        } finally {
+            merged.endBatch();
+        }
+        int mergedId = merged.getTypeCount() > 0 || !unknownEntries.isEmpty()
+                ? add(new PersistedStore<>(merged, unknownEntries), StoreOwner.ITEM) : NO_STORE;
+        for (int id : mergedIds) {
+            delete(id);
+        }
+        return mergedId;
     }
 
     /**
