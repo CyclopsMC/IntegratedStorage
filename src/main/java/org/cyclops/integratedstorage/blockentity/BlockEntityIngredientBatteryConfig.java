@@ -28,7 +28,7 @@ public class BlockEntityIngredientBatteryConfig extends BlockEntityConfig<BlockE
                         null
                 )
         );
-        mod.getModEventBus().addListener(new BlockEntityIngredientBattery.CapabilityRegistrar(this::getInstance)::register);
+        mod.getModEventBus().addListener(new BlockEntityIngredientBattery.CapabilityRegistrar(this::getInstance, batteryType)::register);
     }
 
     protected static Block getBlock(ModBase<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
