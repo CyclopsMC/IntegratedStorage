@@ -358,6 +358,30 @@ public class GameTestsBatteryCombination {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testMergeSkipsUnmergeableStores(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, POS_A, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
+        GameTestsBattery.itemStore(battery).insert(new ItemStack(Items.DIRT, 5), false);
+        int blockStore = battery.getStoreId();
+        int fluidStore = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 1000,
+                store -> store.insert(new FluidStack(Fluids.WATER, 100), false)).get(RegistryEntries.COMPONENT_STORE_ID);
+        int missingStore = manager().create(IngredientComponent.ITEMSTACK, 10);
+        manager().delete(missingStore);
+        int itemStore = itemBattery(100, new ItemStack(Items.STONE, 7)).get(RegistryEntries.COMPONENT_STORE_ID);
+
+        int mergedId = manager().merge(IntList.of(blockStore, fluidStore, missingStore, itemStore, itemStore), IngredientComponent.ITEMSTACK, 100);
+        IIngredientStore<ItemStack, Integer> merged = manager().get(mergedId, IngredientComponent.ITEMSTACK);
+        helper.assertValueEqual(count(merged, new ItemStack(Items.STONE)), 7L, "stone merged once");
+        helper.assertValueEqual(count(merged, new ItemStack(Items.DIRT)), 0L, "store of the block is not merged");
+        helper.assertValueEqual(merged.getTypeCount(), 1, "type count");
+        helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.DIRT)), 5L, "store of the block is kept");
+        helper.assertTrue(manager().get(fluidStore, IngredientComponent.FLUIDSTACK) != null, "store of another component is kept");
+        assertDeleted(helper, itemStore);
+
+        helper.assertValueEqual(manager().merge(IntList.of(missingStore), IngredientComponent.ITEMSTACK, 100), StoreManager.NO_STORE, "nothing to merge");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     @SuppressWarnings("unchecked")
     public void testMergeKeepsUnknownEntries(GameTestHelper helper) {
         int storeId = manager().create(IngredientComponent.ITEMSTACK, 100);
