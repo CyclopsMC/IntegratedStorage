@@ -147,7 +147,7 @@ public class ItemBlockIngredientBattery extends BlockItem {
             itemStack.remove(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
         } else {
             itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
-            itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(store));
+            itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(getBatteryType(), store));
         }
     }
 

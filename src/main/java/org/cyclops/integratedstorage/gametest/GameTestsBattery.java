@@ -149,6 +149,11 @@ public class GameTestsBattery {
         });
     }
 
+    static ContentSummary stoneSummary(long used, long quantity) {
+        return new ContentSummary(used, 1, new ContentSummary.Top<>(BatteryTypes.ITEM,
+                List.of(new ContentSummary.Entry<>(new ItemStack(Items.STONE), quantity))));
+    }
+
     @GameTest(template = TEMPLATE_EMPTY)
     public void testBreakAndPlaceRetainsContents(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
@@ -160,8 +165,7 @@ public class GameTestsBattery {
         ItemStack drop = singleDrop(helper, POS_A);
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_STORE_ID), id, "store id");
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CAPACITY), (long) GeneralConfig.itemBatteryCapacity, "capacity");
-        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY),
-                new ContentSummary(10, 1), "content summary");
+        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), stoneSummary(10, 10), "content summary");
         helper.assertValueEqual(manager().getMeta(id).owner(), StoreOwner.ITEM, "owned by item");
         helper.assertValueEqual(manager().getReferences(id), 0, "no references");
 
@@ -291,7 +295,7 @@ public class GameTestsBattery {
         helper.assertBlockNotPresent(RegistryEntries.BLOCK_ITEM_BATTERY.get(), POS_A);
         ItemStack drop = singleDrop(helper, POS_A);
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_STORE_ID), id, "store id");
-        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), new ContentSummary(10, 1), "content summary");
+        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), stoneSummary(10, 10), "content summary");
         helper.assertValueEqual(manager().getMeta(id).owner(), StoreOwner.ITEM, "owned by item");
 
         BlockEntityIngredientBattery placed = place(helper, POS_B, drop);
@@ -324,7 +328,7 @@ public class GameTestsBattery {
         ItemStack drop = singleDrop(helper, POS_A);
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_STORE_ID), id, "store id");
         helper.assertFalse(drop.has(RegistryEntries.COMPONENT_CAPACITY), "no capacity");
-        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), new ContentSummary(Long.MAX_VALUE, 1), "content summary");
+        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), stoneSummary(Long.MAX_VALUE, Integer.MAX_VALUE), "content summary");
 
         BlockEntityIngredientBattery placed = place(helper, POS_B, drop);
         helper.assertValueEqual(countStone(itemStore(placed)), Integer.MAX_VALUE, "prototypes retained");

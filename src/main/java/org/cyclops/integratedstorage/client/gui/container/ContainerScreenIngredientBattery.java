@@ -1,7 +1,10 @@
 package org.cyclops.integratedstorage.client.gui.container;
 
 import net.minecraft.Util;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
@@ -11,13 +14,20 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import org.cyclops.cyclopscore.client.gui.GuiGraphicsExtended;
 import org.cyclops.cyclopscore.client.gui.component.input.WidgetNumberField;
 import org.cyclops.cyclopscore.client.gui.container.ContainerScreenExtended;
+import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 import org.lwjgl.glfw.GLFW;
+
+import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Gui for the network settings and a summary of the contents of a battery.
@@ -38,9 +48,15 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int FILL_Y = 19;
     private static final int FILL_WIDTH = 160;
     private static final int FILL_HEIGHT = 10;
+    private static final int STRIP_X = 7;
+    private static final int STRIP_Y = 77;
+    private static final int STRIP_Y_NO_ABSORB = 55;
+    private static final int STRIP_CELLS = 9;
+    private static final int STRIP_WIDTH = STRIP_CELLS * 18;
+    private static final int MAX_SHOWN_HIDDEN_TYPES = 99;
     private static final int FIELD_X = 98;
-    private static final int FIELD_PRIORITY_Y = 80;
-    private static final int FIELD_CHANNEL_Y = 100;
+    private static final int FIELD_PRIORITY_Y = 100;
+    private static final int FIELD_CHANNEL_Y = 120;
     private static final int SLOT_SPRITE_U = 176;
     private static final int SLOT_SPRITE_V = 0;
 
@@ -67,7 +83,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     @Override
     protected int getBaseYSize() {
-        return 216;
+        return 236;
     }
 
     @Override
@@ -135,6 +151,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         fill = absorbAnimation.getShownFill(fill, absorbAnimation.getProgress(Util.getMillis()));
         int fillWidth = (int) Math.ceil(FILL_WIDTH * fill);
         guiGraphics.blit(getGuiTexture(), leftPos + FILL_X, topPos + FILL_Y, 0, getBaseYSize(), fillWidth, FILL_HEIGHT);
+        renderEntries(guiGraphics, mouseX, mouseY);
 
         Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
@@ -149,8 +166,109 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         }
     }
 
+    protected int getStripY() {
+        return getMenu().getAbsorbSlot().isActive() ? STRIP_Y : STRIP_Y_NO_ABSORB;
+    }
+
+    // The type count is the heading of the strip
+    protected int getTypesY() {
+        return getStripY() - 10;
+    }
+
+    protected int getCellX(int cell) {
+        return STRIP_X + 1 + cell * 18;
+    }
+
+    protected boolean isHoveringCell(int cell, int mouseX, int mouseY) {
+        return isHovering(getCellX(cell), getStripY() + 1, 16, 16, mouseX, mouseY);
+    }
+
+    // The slot sprite is stretched into one panel, so that the entries are not mistaken for slots
+    protected void renderStrip(GuiGraphics guiGraphics, int x, int y) {
+        guiGraphics.blit(getGuiTexture(), x, y, SLOT_SPRITE_U, SLOT_SPRITE_V, 1, 18);
+        for (int dx = 1; dx < STRIP_WIDTH - 1; dx += 16) {
+            guiGraphics.blit(getGuiTexture(), x + dx, y, SLOT_SPRITE_U + 1, SLOT_SPRITE_V, Math.min(16, STRIP_WIDTH - 1 - dx), 18);
+        }
+        guiGraphics.blit(getGuiTexture(), x + STRIP_WIDTH - 1, y, SLOT_SPRITE_U + 17, SLOT_SPRITE_V, 1, 18);
+    }
+
+    // The largest entries of the contents, which can not be interacted with
+    protected void renderEntries(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        renderStrip(guiGraphics, leftPos + STRIP_X, topPos + getStripY());
+        ContentSummary summary = getMenu().getContentSummary();
+        List<? extends ContentSummary.Entry<?>> entries = summary.top().entries();
+        int shown = summary.getShownEntries(STRIP_CELLS);
+        GuiGraphicsExtended guiGraphicsExtended = new GuiGraphicsExtended(guiGraphics);
+        int y = topPos + getStripY() + 1;
+        for (int i = 0; i < shown; i++) {
+            int x = leftPos + getCellX(i);
+            renderEntry(guiGraphics, guiGraphicsExtended, entries.get(i), x, y);
+            if (isHoveringCell(i, mouseX, mouseY)) {
+                AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
+            }
+        }
+        // Like bundles, the last cell counts the types that are not shown
+        if (summary.typeCount() > shown && shown < STRIP_CELLS) {
+            int hidden = summary.typeCount() - shown;
+            String text = hidden > MAX_SHOWN_HIDDEN_TYPES ? MAX_SHOWN_HIDDEN_TYPES + "+" : "+" + hidden;
+            int x = leftPos + getCellX(STRIP_CELLS - 1);
+            // Wide text uses the gap before the cell instead of overlapping the border of the strip
+            guiGraphics.drawString(font, text, x + Math.min(8 - font.width(text) / 2, 16 - font.width(text)), y + 4, 0xFFFFFF, true);
+            if (isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY)) {
+                AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
+            }
+        }
+    }
+
+    protected void renderEntry(GuiGraphics guiGraphics, GuiGraphicsExtended guiGraphicsExtended, ContentSummary.Entry<?> entry, int x, int y) {
+        String quantity = isInfinite() ? null : IModHelpersNeoForge.get().getGuiHelpers().quantityToScaledString(entry.quantity());
+        if (entry.prototype() instanceof ItemStack itemStack) {
+            guiGraphics.renderItem(itemStack, x, y);
+            guiGraphicsExtended.renderItemDecorations(font, itemStack, x, y, quantity);
+        } else if (entry.prototype() instanceof FluidStack fluidStack) {
+            IModHelpersNeoForge.get().getGuiHelpers().renderFluidSlot(guiGraphics, fluidStack, x, y);
+            if (quantity != null) {
+                guiGraphicsExtended.drawSlotText(font, quantity, x, y);
+            }
+        }
+    }
+
+    @Nullable
+    protected List<Component> getHoveredCellTooltip(int mouseX, int mouseY) {
+        ContentSummary summary = getMenu().getContentSummary();
+        int shown = summary.getShownEntries(STRIP_CELLS);
+        for (int i = 0; i < shown; i++) {
+            if (isHoveringCell(i, mouseX, mouseY)) {
+                return getEntryTooltip(summary.top().entries().get(i));
+            }
+        }
+        if (summary.typeCount() > shown && shown < STRIP_CELLS && isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY)) {
+            return List.of(Component.translatable("gui.integratedstorage.battery.more_types",
+                    String.format("%,d", summary.typeCount() - shown)));
+        }
+        return null;
+    }
+
+    protected List<Component> getEntryTooltip(ContentSummary.Entry<?> entry) {
+        Component name = entry.prototype() instanceof ItemStack itemStack ? Screen.getTooltipFromItem(minecraft, itemStack).getFirst()
+                : entry.prototype() instanceof FluidStack fluidStack ? fluidStack.getHoverName()
+                : Component.literal(String.valueOf(entry.prototype()));
+        Component quantity = isInfinite() ? Component.translatable("gui.integratedstorage.battery.infinite")
+                : getMenu().getBatteryType().formatQuantity(entry.quantity());
+        return List.of(name, quantity.copy().withStyle(ChatFormatting.GRAY));
+    }
+
+    protected boolean isInfinite() {
+        return getMenu().getCapacity() == Long.MAX_VALUE;
+    }
+
     @Override
     protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        List<Component> cellTooltip = getHoveredCellTooltip(mouseX, mouseY);
+        if (cellTooltip != null && getMenu().getCarried().isEmpty()) {
+            guiGraphics.renderComponentTooltip(font, cellTooltip, mouseX, mouseY);
+            return;
+        }
         Slot slot = getMenu().getAbsorbSlot();
         if (hoveredSlot == slot && !slot.hasItem() && getMenu().getCarried().isEmpty()) {
             guiGraphics.renderTooltip(font, font.split(Component.translatable("gui.integratedstorage.battery.absorb.info"), 200), mouseX, mouseY);
@@ -164,7 +282,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         guiGraphics.drawString(font, title, 8, 6, COLOR_TEXT, false);
 
         guiGraphics.drawString(font, getQuantityText(), 8, 34, COLOR_TEXT, false);
-        guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.types", getMenu().getTypeCount()), 8, 45, COLOR_TEXT, false);
+        guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.types", getMenu().getTypeCount()), 8, getTypesY(), COLOR_TEXT, false);
 
         Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
@@ -297,7 +415,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     }
 
     protected Component getQuantityText() {
-        if (getMenu().getCapacity() == Long.MAX_VALUE) {
+        if (isInfinite()) {
             return Component.translatable("gui.integratedstorage.battery.infinite");
         }
         return Component.translatable("gui.integratedstorage.battery.used",

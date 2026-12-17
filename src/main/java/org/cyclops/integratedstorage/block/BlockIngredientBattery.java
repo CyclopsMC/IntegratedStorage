@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.cyclops.cyclopscore.block.IBlockGui;
 import org.cyclops.integrateddynamics.core.block.BlockContainerCabled;
-import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 
@@ -52,7 +51,7 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     @Override
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, blockEntityType.get(), new BlockEntityCableConnectable.Ticker<>());
+        return level.isClientSide() ? null : createTickerHelper(type, blockEntityType.get(), new BlockEntityIngredientBattery.Ticker());
     }
 
     public IBatteryType<?, ?> getBatteryType() {

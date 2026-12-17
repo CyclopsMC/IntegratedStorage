@@ -47,6 +47,11 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public int getTypeCount();
 
     /**
+     * @return A counter that changes on every non-simulated modification, so that callers can poll for changes.
+     */
+    public long getModificationCount();
+
+    /**
      * Insert the given instance.
      * @param instance An instance. The store keeps its own copy, so the caller may still modify the instance afterwards.
      * @param simulate If the insertion should be simulated.

@@ -1,6 +1,9 @@
 package org.cyclops.integratedstorage.core.battery;
 
+import com.mojang.serialization.Codec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -41,6 +44,16 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
     @Override
     public IStoreCapacityPolicy<ItemStack> getCapacityPolicy() {
         return GeneralConfig.getItemBatteryCapacityPolicy();
+    }
+
+    @Override
+    public Codec<ItemStack> getPrototypeCodec() {
+        return ItemStack.CODEC;
+    }
+
+    @Override
+    public StreamCodec<RegistryFriendlyByteBuf, ItemStack> getPrototypeStreamCodec() {
+        return ItemStack.STREAM_CODEC;
     }
 
     @Override

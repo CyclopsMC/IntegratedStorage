@@ -55,6 +55,17 @@ public class TestCreativeIngredientStore {
     }
 
     @Test
+    public void testModificationCountFollowsPrototypes() {
+        store.insert(stack(STONE, 5), false);
+        assertThat(store.getModificationCount(), is(1L));
+        store.insert(stack(STONE, 7), false);
+        store.extract(stack(STONE, 1), ANY, 5, false);
+        assertThat(store.getModificationCount(), is(1L));
+        store.insert(stack(DIRT, 1), false);
+        assertThat(store.getModificationCount(), is(2L));
+    }
+
+    @Test
     public void testSimulatedInsertIsAcceptedButNotRemembered() {
         assertThat(store.insert(stack(STONE, 5), true), is(EMPTY_STACK));
         assertThat(store.getTypeCount(), is(0));

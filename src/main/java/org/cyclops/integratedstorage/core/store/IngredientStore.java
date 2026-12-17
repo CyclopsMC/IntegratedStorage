@@ -50,6 +50,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     private final DefaultIngredientComponentStorageChangeEmitter<T, M> changeEmitter;
     @Nullable
     private Runnable modificationListener;
+    private long modificationCount;
     private long used;
 
     /**
@@ -404,7 +405,13 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         return entry;
     }
 
+    @Override
+    public long getModificationCount() {
+        return modificationCount;
+    }
+
     protected void onModified() {
+        modificationCount++;
         if (modificationListener != null) {
             modificationListener.run();
         }

@@ -52,6 +52,21 @@ public class TestIngredientStore {
     }
 
     @Test
+    public void testModificationCount() {
+        store.insert(stack(STONE, 10), true);
+        store.extract(stack(STONE, 1), ANY, 5, false);
+        assertThat(store.getModificationCount(), is(0L));
+        store.insert(stack(STONE, 10), false);
+        assertThat(store.getModificationCount(), is(1L));
+        store.extract(stack(STONE, 1), ANY, 5, true);
+        assertThat(store.getModificationCount(), is(1L));
+        store.extract(stack(STONE, 1), ANY, 5, false);
+        assertThat(store.getModificationCount(), is(2L));
+        store.extract(5, false);
+        assertThat(store.getModificationCount(), is(3L));
+    }
+
+    @Test
     public void testInvalidCapacity() {
         assertThrows(IllegalArgumentException.class, () -> new IngredientStore<>(COMPONENT, -1));
     }

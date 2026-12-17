@@ -1,6 +1,9 @@
 package org.cyclops.integratedstorage.api.battery;
 
+import com.mojang.serialization.Codec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
@@ -42,6 +45,16 @@ public interface IBatteryType<T, M> {
      * @return The quantity, formatted for display.
      */
     public Component formatQuantity(long quantity);
+
+    /**
+     * @return A codec for prototypes, which are instances with a quantity of one.
+     */
+    public Codec<T> getPrototypeCodec();
+
+    /**
+     * @return A stream codec for prototypes, which are instances with a quantity of one.
+     */
+    public StreamCodec<RegistryFriendlyByteBuf, T> getPrototypeStreamCodec();
 
     /**
      * Instances that can not be stored are refused when they are inserted through a battery's capabilities.
