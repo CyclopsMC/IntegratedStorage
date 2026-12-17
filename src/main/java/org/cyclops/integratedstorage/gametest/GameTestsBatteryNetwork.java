@@ -4,8 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
@@ -26,10 +28,12 @@ import org.cyclops.integrateddynamics.core.network.PositionedAddonsNetworkIngred
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.persist.StoreOwner;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import java.lang.reflect.Method;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -192,6 +196,42 @@ public class GameTestsBatteryNetwork {
                     helper.assertValueEqual(itemsInChannel(helper, cableB, new ItemStack(Items.STONE)), 15L, "stone in the merged network");
                 })
                 .thenSucceed();
+    }
+
+    private static List<Integer> storesOwnedBy(GameTestHelper helper, BlockPos pos) {
+        StoreOwner owner = GameTestsBattery.owner(helper, pos);
+        return GameTestsBattery.manager().getRegistry().getStores().int2ObjectEntrySet().stream()
+                .filter(entry -> entry.getValue().owner().equals(owner))
+                .map(Int2ObjectMap.Entry::getIntKey)
+                .toList();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testPlacingItemsInNetworkCreatesNoExtraStores(GameTestHelper helper) {
+        BlockPos cableB = new BlockPos(6, 1, 6);
+        BlockPos batteryB = cableB.east();
+        cable(helper, CABLE);
+        cable(helper, cableB);
+        BlockEntityIngredientBattery source = GameTestsBattery.place(helper, batteryB, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
+        store(source).insert(new ItemStack(Items.STONE, 10), false);
+        int id = source.getStoreId();
+        GameTestsBattery.breakBlock(helper, batteryB, GameType.SURVIVAL);
+        BlockEntityIngredientBattery placed = GameTestsBattery.place(helper, BATTERY, GameTestsBattery.singleDrop(helper, batteryB));
+        helper.assertValueEqual(placed.getStoreId(), id, "store of the item");
+        helper.assertValueEqual(storesOwnedBy(helper, BATTERY), List.of(id), "stores owned by the placed battery");
+        helper.assertValueEqual(storesOwnedBy(helper, batteryB), List.of(), "stores owned by the broken battery");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testPlacedFilledItemIsInNetwork(GameTestHelper helper) {
+        BlockPos sourcePos = new BlockPos(6, 1, 6);
+        BlockEntityIngredientBattery source = GameTestsBattery.place(helper, sourcePos, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
+        store(source).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.breakBlock(helper, sourcePos, GameType.SURVIVAL);
+        cable(helper, CABLE);
+        GameTestsBattery.place(helper, BATTERY, GameTestsBattery.singleDrop(helper, sourcePos));
+        helper.succeedWhen(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), 10L, "stone in the network"));
     }
 
     @GameTest(template = TEMPLATE_EMPTY)

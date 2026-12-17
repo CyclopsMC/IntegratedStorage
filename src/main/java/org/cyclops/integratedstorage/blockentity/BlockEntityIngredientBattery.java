@@ -253,7 +253,13 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
 
     protected void setStoreId(int id) {
         if (id != storeId) {
+            boolean wasClaimed = claimed;
             detach();
+            // A store can already be claimed during placement, such as by a network, before the item's store is applied
+            StoreManager manager = StoreManager.getInstanceOrNull();
+            if (wasClaimed && manager != null && isOwnedByThisBlock(manager, storeId)) {
+                deleteIfEmpty(manager, storeId);
+            }
             storeId = id;
         }
     }
@@ -286,19 +292,32 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
      */
     protected void onRemovedFromLevel() {
         StoreManager manager = StoreManager.getInstanceOrNull();
-        if (manager == null || level == null || level.isClientSide() || storeId == StoreManager.NO_STORE) {
+        if (manager == null || level == null || level.isClientSide() || storeId == StoreManager.NO_STORE
+                || !isOwnedByThisBlock(manager, storeId)) {
             return;
         }
-        StoreMeta meta = manager.getMeta(storeId);
-        if (meta == null || !meta.owner().equals(new StoreOwner.Block(level.dimension(), getBlockPos()))) {
-            return;
-        }
-        IIngredientStore<?, ?> removedStore = manager.get(storeId);
-        if (removedStore != null && removedStore.getTypeCount() == 0) {
-            manager.delete(storeId);
-        } else if (dropped) {
+        if (!deleteIfEmpty(manager, storeId) && dropped) {
             manager.releaseToItem(storeId);
         }
+    }
+
+    protected boolean isOwnedByThisBlock(StoreManager manager, int id) {
+        StoreMeta meta = manager.getMeta(id);
+        return level != null && meta != null && meta.owner().equals(new StoreOwner.Block(level.dimension(), getBlockPos()));
+    }
+
+    /**
+     * @param manager The store manager.
+     * @param id A store id.
+     * @return If the store was empty, and therefore deleted.
+     */
+    protected boolean deleteIfEmpty(StoreManager manager, int id) {
+        IIngredientStore<?, ?> currentStore = manager.get(id);
+        if (currentStore != null && currentStore.getTypeCount() == 0) {
+            manager.delete(id);
+            return true;
+        }
+        return false;
     }
 
     /**
