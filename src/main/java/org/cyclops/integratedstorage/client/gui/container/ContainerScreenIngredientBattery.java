@@ -30,8 +30,10 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int COLOR_GHOST = 0xA08B8B8B;
     private static final int COLOR_GAIN = 0x1F8F1F;
     private static final int COLOR_GLOW = 0x33D6F0;
+    private static final int COLOR_DUST = 0x7FEFFF;
+    private static final int COLOR_FLASH_EDGE = 0xBFF6FF;
     // Fonts draw colors with almost no alpha as opaque
-    private static final float MIN_TEXT_ALPHA = 0.02F;
+    private static final float MIN_ALPHA = 0.02F;
     private static final int FILL_X = 8;
     private static final int FILL_Y = 19;
     private static final int FILL_WIDTH = 160;
@@ -43,11 +45,14 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int SLOT_SPRITE_V = 0;
 
     private final AbsorbAnimation absorbAnimation = new AbsorbAnimation();
+    private final AbsorbDust absorbDust;
     private WidgetNumberField numberFieldPriority = null;
     private WidgetNumberField numberFieldChannel = null;
 
     public ContainerScreenIngredientBattery(ContainerIngredientBattery container, Inventory inventory, Component title) {
         super(container, inventory, title);
+        Slot slot = container.getAbsorbSlot();
+        this.absorbDust = new AbsorbDust(slot.x, slot.y, FILL_X, FILL_Y, FILL_WIDTH, FILL_HEIGHT);
     }
 
     @Override
@@ -134,7 +139,9 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
             guiGraphics.blit(getGuiTexture(), leftPos + slot.x - 1, topPos + slot.y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, 18, 18);
-            if (!slot.hasItem()) {
+            float progress = absorbAnimation.getProgress(Util.getMillis());
+            boolean dissolving = progress >= 0 && progress < AbsorbDust.END;
+            if (!slot.hasItem() && !dissolving) {
                 // A faded battery shows what the slot is for
                 guiGraphics.renderFakeItem(new ItemStack(getMenu().getBlock()), leftPos + slot.x, topPos + slot.y);
                 guiGraphics.fill(RenderType.guiGhostRecipeOverlay(), leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, COLOR_GHOST);
@@ -168,11 +175,11 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
                 // After absorbing, the gain is shown in place of the label
                 float progress = absorbAnimation.getProgress(Util.getMillis());
                 float gainAlpha = AbsorbAnimation.getGainAlpha(progress);
-                if (gainAlpha > MIN_TEXT_ALPHA) {
+                if (gainAlpha > MIN_ALPHA) {
                     guiGraphics.drawString(font, getGainText(), 8, slot.y + 4, argb(COLOR_GAIN, gainAlpha), false);
                 }
                 float labelAlpha = AbsorbAnimation.getLabelAlpha(progress);
-                if (labelAlpha > MIN_TEXT_ALPHA) {
+                if (labelAlpha > MIN_ALPHA) {
                     guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.absorb"), 8, slot.y + 4, argb(COLOR_TEXT, labelAlpha), false);
                 }
             }
@@ -184,9 +191,69 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         guiGraphics.drawString(font, playerInventoryTitle, ContainerIngredientBattery.INVENTORY_X, ContainerIngredientBattery.INVENTORY_Y - 11, COLOR_TEXT, false);
 
         float progress = absorbAnimation.getProgress(Util.getMillis());
-        if (progress >= 0) {
-            renderBarAbsorbing(guiGraphics, AbsorbAnimation.getBarProgress(progress));
+        if (progress >= 0 && progress < AbsorbDust.END + AbsorbDust.FLASH_DURATION) {
+            renderDust(guiGraphics, progress);
         }
+        float barProgress = AbsorbAnimation.getBarProgress(progress);
+        if (barProgress >= 0) {
+            renderBarAbsorbing(guiGraphics, barProgress);
+        }
+    }
+
+    // The absorbed battery dissolves into bits that fly into the bar
+    protected void renderDust(GuiGraphics guiGraphics, float progress) {
+        ItemStack itemStack = new ItemStack(getMenu().getBlock());
+        int shake = AbsorbDust.getShake(progress);
+        for (int bit = 0; bit < AbsorbDust.COUNT; bit++) {
+            float flight = AbsorbDust.getFlight(bit, progress);
+            if (flight <= 0) {
+                renderBit(guiGraphics, itemStack, bit, absorbDust.getX(bit, 0) + shake, absorbDust.getY(bit, 0), 1, 0);
+            } else if (flight < 1) {
+                float scale = AbsorbDust.getScale(flight);
+                for (int step = AbsorbDust.TRAIL_LENGTH; step >= 1; step--) {
+                    float trailFlight = flight - step * AbsorbDust.TRAIL_STEP;
+                    if (trailFlight > 0) {
+                        float offset = AbsorbDust.BIT_SIZE * scale / 2 - 0.5F;
+                        int x = Math.round(absorbDust.getX(bit, trailFlight) + offset);
+                        int y = Math.round(absorbDust.getY(bit, trailFlight) + offset);
+                        fillAt(guiGraphics, 250, x, y, x + 1, y + 1, argb(COLOR_GLOW, 0.7F * (1 - step / (AbsorbDust.TRAIL_LENGTH + 1F))));
+                    }
+                }
+                renderBit(guiGraphics, itemStack, bit, absorbDust.getX(bit, flight), absorbDust.getY(bit, flight), scale, AbsorbDust.getTint(flight));
+            } else {
+                float flash = AbsorbDust.getFlash(bit, progress);
+                if (flash > MIN_ALPHA) {
+                    int x = Math.round(absorbDust.getX(bit, 1));
+                    fillAt(guiGraphics, 300, x, FILL_Y, x + 1, FILL_Y + FILL_HEIGHT, argb(0xFFFFFF, 0.95F * flash));
+                    fillAt(guiGraphics, 300, x - 1, FILL_Y, x, FILL_Y + FILL_HEIGHT, argb(COLOR_FLASH_EDGE, 0.5F * flash));
+                    fillAt(guiGraphics, 300, x + 1, FILL_Y, x + 2, FILL_Y + FILL_HEIGHT, argb(COLOR_FLASH_EDGE, 0.5F * flash));
+                }
+            }
+        }
+    }
+
+    protected void renderBit(GuiGraphics guiGraphics, ItemStack itemStack, int bit, float x, float y, float scale, float tint) {
+        int x0 = Math.round(x);
+        int y0 = Math.round(y);
+        int size = Math.max(1, Math.round(AbsorbDust.BIT_SIZE * scale));
+        // The scissor shows only this bit of the item, and is not moved by the pose
+        guiGraphics.enableScissor(leftPos + x0, topPos + y0, leftPos + x0 + size, topPos + y0 + size);
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x0, y0, 100);
+        guiGraphics.pose().scale(scale, scale, scale);
+        guiGraphics.renderItem(itemStack, -AbsorbDust.getU(bit), -AbsorbDust.getV(bit));
+        guiGraphics.pose().popPose();
+        guiGraphics.disableScissor();
+        if (tint > MIN_ALPHA) {
+            fillAt(guiGraphics, 400, x0, y0, x0 + size, y0 + size, argb(COLOR_DUST, tint));
+        }
+    }
+
+    protected static void fillAt(GuiGraphics guiGraphics, int z, int x0, int y0, int x1, int y1, int color) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0, 0, z);
+        guiGraphics.fill(x0, y0, x1, y1, color);
+        guiGraphics.pose().popPose();
     }
 
     // The bar glows while a light band sweeps over it

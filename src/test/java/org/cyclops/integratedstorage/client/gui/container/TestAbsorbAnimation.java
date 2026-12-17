@@ -76,12 +76,23 @@ public class TestAbsorbAnimation {
     }
 
     @Test
-    public void testShownFillMovesInFirstHalf() {
+    public void testBarStartsAfterDust() {
+        assertThat(AbsorbAnimation.getBarProgress(-1), is(-1F));
+        assertThat(AbsorbAnimation.getBarProgress(0.1F), is(-1F));
+        assertEquals(0, AbsorbAnimation.getBarProgress(AbsorbAnimation.BAR_START), 1e-5);
+        assertEquals(0.5, AbsorbAnimation.getBarProgress(0.4F), 1e-5);
+        assertEquals(1, AbsorbAnimation.getBarProgress(0.6F), 1e-5);
+        assertThat(AbsorbAnimation.getBarProgress(0.9F), is(1F));
+    }
+
+    @Test
+    public void testShownFillFollowsBar() {
         animation.update(4096, 2048, 0);
         animation.update(8192, 2048, 0);
         assertThat(animation.getShownFill(0.25, 0), is(0.5));
-        assertEquals(0.25 + 0.25 * 0.125, animation.getShownFill(0.25, 0.25F), 1e-6);
-        assertThat(animation.getShownFill(0.25, 0.5F), is(0.25));
+        assertThat(animation.getShownFill(0.25, 0.1F), is(0.5));
+        assertEquals(0.25 + 0.25 * 0.125, animation.getShownFill(0.25, 0.4F), 1e-5);
+        assertEquals(0.25, animation.getShownFill(0.25, 0.6F), 1e-5);
         assertThat(animation.getShownFill(0.25, 0.9F), is(0.25));
     }
 
@@ -89,12 +100,15 @@ public class TestAbsorbAnimation {
     public void testTextAlphas() {
         assertThat(AbsorbAnimation.getGainAlpha(-1), is(0F));
         assertThat(AbsorbAnimation.getLabelAlpha(-1), is(1F));
+        // The gain is shown while the dust flies
+        assertThat(AbsorbAnimation.getGainAlpha(0), is(1F));
+        assertThat(AbsorbAnimation.getLabelAlpha(0), is(0F));
         assertThat(AbsorbAnimation.getGainAlpha(0.5F), is(1F));
         assertThat(AbsorbAnimation.getLabelAlpha(0.5F), is(0F));
-        assertEquals(0.5, AbsorbAnimation.getGainAlpha(0.7F), 1e-6);
-        assertThat(AbsorbAnimation.getLabelAlpha(0.7F), is(0F));
-        assertThat(AbsorbAnimation.getGainAlpha(0.85F), is(0F));
-        assertEquals(0.5, AbsorbAnimation.getLabelAlpha(0.9F), 1e-6);
+        assertEquals(0.5, AbsorbAnimation.getGainAlpha(0.76F), 1e-5);
+        assertThat(AbsorbAnimation.getLabelAlpha(0.76F), is(0F));
+        assertThat(AbsorbAnimation.getGainAlpha(0.86F), is(0F));
+        assertEquals(0.5, AbsorbAnimation.getLabelAlpha(0.92F), 1e-5);
     }
 
     @Test

@@ -6,7 +6,9 @@ package org.cyclops.integratedstorage.client.gui.container;
  */
 public class AbsorbAnimation {
 
-    public static final long DURATION_MILLIS = 2000;
+    public static final long DURATION_MILLIS = 2600;
+    // The bar is animated once the first dust arrives
+    public static final float BAR_START = 0.2F;
 
     private long lastCapacity = -1;
     private long lastUsed;
@@ -60,34 +62,39 @@ public class AbsorbAnimation {
     /**
      * @param fill The current fill of the bar.
      * @param progress The progress of the animation, or -1.
-     * @return The fill to show, which moves from the fill before absorbing in the first half of the animation.
+     * @return The fill to show, which moves from the fill before absorbing while the bar is animated.
      */
     public double getShownFill(double fill, float progress) {
         if (progress < 0) {
             return fill;
         }
-        return oldFill + (fill - oldFill) * easeOut(getBarProgress(progress));
+        return oldFill + (fill - oldFill) * easeOut(Math.max(0, getBarProgress(progress)));
     }
 
     /**
-     * @return The progress of the bar, which is animated in the first half.
+     * @return The progress of the bar, which is animated in the first half after {@link #BAR_START}, or -1 before that.
      */
     public static float getBarProgress(float progress) {
-        return Math.min(1, progress * 2);
+        float bar = getBarTimeline(progress);
+        return progress < 0 || bar < 0 ? -1 : Math.min(1, bar * 2);
     }
 
     /**
-     * @return The opacity of the gained text, which fades out after 60% of the animation.
+     * @return The opacity of the gained text, which fades out after 60% of the time after {@link #BAR_START}.
      */
     public static float getGainAlpha(float progress) {
-        return progress < 0 ? 0 : clamp(1 - (progress - 0.6F) / 0.2F);
+        return progress < 0 ? 0 : clamp(1 - (getBarTimeline(progress) - 0.6F) / 0.2F);
     }
 
     /**
      * @return The opacity of the label that the gained text replaces, which fades in after the gained text is gone.
      */
     public static float getLabelAlpha(float progress) {
-        return progress < 0 ? 1 : clamp((progress - 0.8F) / 0.2F);
+        return progress < 0 ? 1 : clamp((getBarTimeline(progress) - 0.8F) / 0.2F);
+    }
+
+    private static float getBarTimeline(float progress) {
+        return (progress - BAR_START) / (1 - BAR_START);
     }
 
     public static float easeOut(float progress) {
@@ -98,7 +105,7 @@ public class AbsorbAnimation {
         return capacity <= 0 ? 0 : Math.min(1D, (double) used / capacity);
     }
 
-    private static float clamp(float value) {
+    static float clamp(float value) {
         return Math.max(0, Math.min(1, value));
     }
 
