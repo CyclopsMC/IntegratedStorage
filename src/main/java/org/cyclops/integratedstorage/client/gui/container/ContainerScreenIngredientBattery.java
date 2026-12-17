@@ -3,7 +3,6 @@ package org.cyclops.integratedstorage.client.gui.container;
 import net.minecraft.Util;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.RenderType;
@@ -14,13 +13,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.fluids.FluidStack;
-import org.cyclops.cyclopscore.client.gui.GuiGraphicsExtended;
 import org.cyclops.cyclopscore.client.gui.component.input.WidgetNumberField;
 import org.cyclops.cyclopscore.client.gui.container.ContainerScreenExtended;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
+import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
+import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
@@ -198,11 +198,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         ContentSummary summary = getMenu().getContentSummary();
         List<? extends ContentSummary.Entry<?>> entries = summary.top().entries();
         int shown = summary.getShownEntries(STRIP_CELLS);
-        GuiGraphicsExtended guiGraphicsExtended = new GuiGraphicsExtended(guiGraphics);
+        IBatteryTypeClient<?> client = getBatteryTypeClient();
         int y = topPos + getStripY() + 1;
         for (int i = 0; i < shown; i++) {
             int x = leftPos + getCellX(i);
-            renderEntry(guiGraphics, guiGraphicsExtended, entries.get(i), x, y);
+            if (client != null) {
+                renderEntry(guiGraphics, client, entries.get(i), x, y);
+            }
             if (isHoveringCell(i, mouseX, mouseY)) {
                 AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
             }
@@ -220,17 +222,17 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         }
     }
 
-    protected void renderEntry(GuiGraphics guiGraphics, GuiGraphicsExtended guiGraphicsExtended, ContentSummary.Entry<?> entry, int x, int y) {
+    @Nullable
+    protected IBatteryTypeClient<?> getBatteryTypeClient() {
+        return IntegratedStorage._instance.getRegistryManager().getRegistry(IBatteryTypeClientRegistry.class)
+                .getClient(getMenu().getBatteryType());
+    }
+
+    // Entries of a summary belong to the battery type of the menu
+    @SuppressWarnings("unchecked")
+    protected <T> void renderEntry(GuiGraphics guiGraphics, IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry, int x, int y) {
         String quantity = isInfinite() ? null : IModHelpersNeoForge.get().getGuiHelpers().quantityToScaledString(entry.quantity());
-        if (entry.prototype() instanceof ItemStack itemStack) {
-            guiGraphics.renderItem(itemStack, x, y);
-            guiGraphicsExtended.renderItemDecorations(font, itemStack, x, y, quantity);
-        } else if (entry.prototype() instanceof FluidStack fluidStack) {
-            IModHelpersNeoForge.get().getGuiHelpers().renderFluidSlot(guiGraphics, fluidStack, x, y);
-            if (quantity != null) {
-                guiGraphicsExtended.drawSlotText(font, quantity, x, y);
-            }
-        }
+        client.renderPrototype(guiGraphics, (T) entry.prototype(), x, y, quantity);
     }
 
     @Nullable
@@ -250,12 +252,16 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     }
 
     protected List<Component> getEntryTooltip(ContentSummary.Entry<?> entry) {
-        Component name = entry.prototype() instanceof ItemStack itemStack ? Screen.getTooltipFromItem(minecraft, itemStack).getFirst()
-                : entry.prototype() instanceof FluidStack fluidStack ? fluidStack.getHoverName()
-                : Component.literal(String.valueOf(entry.prototype()));
+        IBatteryTypeClient<?> client = getBatteryTypeClient();
+        Component name = client != null ? getName(client, entry) : Component.literal(String.valueOf(entry.prototype()));
         Component quantity = isInfinite() ? Component.translatable("gui.integratedstorage.battery.infinite")
                 : getMenu().getBatteryType().formatQuantity(entry.quantity());
         return List.of(name, quantity.copy().withStyle(ChatFormatting.GRAY));
+    }
+
+    @SuppressWarnings("unchecked")
+    protected <T> Component getName(IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry) {
+        return client.getName((T) entry.prototype());
     }
 
     protected boolean isInfinite() {
