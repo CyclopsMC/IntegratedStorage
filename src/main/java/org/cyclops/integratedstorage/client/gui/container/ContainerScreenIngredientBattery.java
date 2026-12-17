@@ -118,7 +118,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         int fillWidth = capacity <= 0 ? 0 : (int) Math.ceil(FILL_WIDTH * Math.min(1D, (double) used / capacity));
         guiGraphics.blit(getGuiTexture(), leftPos + FILL_X, topPos + FILL_Y, 0, getBaseYSize(), fillWidth, FILL_HEIGHT);
 
-        Slot slot = getMenu().getUpgradeSlot();
+        Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
             guiGraphics.blit(getGuiTexture(), leftPos + slot.x - 1, topPos + slot.y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, 18, 18);
             if (!slot.hasItem()) {
@@ -131,9 +131,9 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     @Override
     protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        Slot slot = getMenu().getUpgradeSlot();
+        Slot slot = getMenu().getAbsorbSlot();
         if (hoveredSlot == slot && !slot.hasItem() && getMenu().getCarried().isEmpty()) {
-            guiGraphics.renderTooltip(font, font.split(Component.translatable("gui.integratedstorage.battery.upgrade.info"), 200), mouseX, mouseY);
+            guiGraphics.renderTooltip(font, font.split(Component.translatable("gui.integratedstorage.battery.absorb.info"), 200), mouseX, mouseY);
             return;
         }
         super.renderTooltip(guiGraphics, mouseX, mouseY);
@@ -146,13 +146,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         guiGraphics.drawString(font, getQuantityText(), 8, 34, COLOR_TEXT, false);
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.types", getMenu().getTypeCount()), 8, 45, COLOR_TEXT, false);
 
-        Slot slot = getMenu().getUpgradeSlot();
+        Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
-            BlockEntityIngredientBattery.AbsorbResult result = getMenu().getUpgradeResult();
+            BlockEntityIngredientBattery.AbsorbResult result = getMenu().getAbsorbResult();
             if (result != null && slot.hasItem()) {
                 guiGraphics.drawString(font, Component.translatable(result.getTranslationKey()), 8, slot.y + 4, COLOR_ERROR, false);
             } else {
-                guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.upgrade"), 8, slot.y + 4, COLOR_TEXT, false);
+                guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.absorb"), 8, slot.y + 4, COLOR_TEXT, false);
             }
         }
 

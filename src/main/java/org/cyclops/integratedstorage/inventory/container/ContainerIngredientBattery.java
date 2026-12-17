@@ -27,29 +27,29 @@ import java.util.function.Supplier;
 
 /**
  * Container for the network settings and a summary of the contents of a battery,
- * with a slot that absorbs battery items to upgrade the battery.
+ * with a slot that absorbs battery items into the battery.
  * @author rubensworks
  */
 public class ContainerIngredientBattery extends ContainerExtended {
 
-    public static final int UPGRADE_SLOT_X = 152;
-    public static final int UPGRADE_SLOT_Y = 58;
+    public static final int ABSORB_SLOT_X = 152;
+    public static final int ABSORB_SLOT_Y = 58;
     public static final int INVENTORY_X = 8;
     public static final int INVENTORY_Y = 134;
 
     private final BlockIngredientBattery block;
     private final Optional<BlockEntityIngredientBattery> battery;
-    private final SimpleContainer upgradeInventory = new SimpleContainer(1);
-    private final Slot upgradeSlot;
+    private final SimpleContainer absorbInventory = new SimpleContainer(1);
+    private final Slot absorbSlot;
 
     private final Supplier<Tag> variableUsed;
     private final Supplier<Tag> variableCapacity;
     private final Supplier<Integer> variableTypeCount;
     private final int priorityValueId;
     private final int channelValueId;
-    private final Supplier<Integer> variableUpgradeResult;
+    private final Supplier<Integer> variableAbsorbResult;
     @Nullable
-    private BlockEntityIngredientBattery.AbsorbResult upgradeResult;
+    private BlockEntityIngredientBattery.AbsorbResult absorbResult;
     private boolean absorbing;
 
     public ContainerIngredientBattery(int id, Inventory playerInventory, RegistryFriendlyByteBuf packetBuffer) {
@@ -66,10 +66,10 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.block = block;
         this.battery = battery;
 
-        this.upgradeSlot = addSlot(new SlotUpgrade(upgradeInventory, UPGRADE_SLOT_X, UPGRADE_SLOT_Y));
+        this.absorbSlot = addSlot(new SlotAbsorb(absorbInventory, ABSORB_SLOT_X, ABSORB_SLOT_Y));
         addPlayerInventory(playerInventory, INVENTORY_X, INVENTORY_Y);
         if (battery.isPresent()) {
-            upgradeInventory.addListener(container -> absorbUpgrade());
+            absorbInventory.addListener(container -> absorbSlotItem());
         }
 
         // Synced variables have no long type
@@ -78,23 +78,23 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.variableTypeCount = registerSyncedVariable(Integer.class, () -> getStore().map(IIngredientStore::getTypeCount).orElse(0));
         this.priorityValueId = getNextValueId();
         this.channelValueId = getNextValueId();
-        this.variableUpgradeResult = registerSyncedVariable(Integer.class, () -> upgradeResult == null ? -1 : upgradeResult.ordinal());
+        this.variableAbsorbResult = registerSyncedVariable(Integer.class, () -> absorbResult == null ? -1 : absorbResult.ordinal());
     }
 
     // Items are absorbed as soon as they are put in the slot, and stay there if they can not be absorbed
-    protected void absorbUpgrade() {
+    protected void absorbSlotItem() {
         if (absorbing) {
             return;
         }
         absorbing = true;
         try {
-            ItemStack itemStack = upgradeInventory.getItem(0);
+            ItemStack itemStack = absorbInventory.getItem(0);
             BlockEntityIngredientBattery.AbsorbResult result = itemStack.isEmpty() ? null : battery.orElseThrow().absorb(itemStack);
             if (itemStack.isEmpty()) {
-                upgradeInventory.setItem(0, ItemStack.EMPTY);
+                absorbInventory.setItem(0, ItemStack.EMPTY);
                 result = null;
             }
-            upgradeResult = result;
+            absorbResult = result;
         } finally {
             absorbing = false;
         }
@@ -116,16 +116,16 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return block.isCreative();
     }
 
-    public Slot getUpgradeSlot() {
-        return upgradeSlot;
+    public Slot getAbsorbSlot() {
+        return absorbSlot;
     }
 
     /**
-     * @return Why the item in the upgrade slot was not absorbed, or null if the slot is empty.
+     * @return Why the item in the absorb slot was not absorbed, or null if the slot is empty.
      */
     @Nullable
-    public BlockEntityIngredientBattery.AbsorbResult getUpgradeResult() {
-        Integer ordinal = variableUpgradeResult.get();
+    public BlockEntityIngredientBattery.AbsorbResult getAbsorbResult() {
+        Integer ordinal = variableAbsorbResult.get();
         BlockEntityIngredientBattery.AbsorbResult[] values = BlockEntityIngredientBattery.AbsorbResult.values();
         return ordinal == null || ordinal < 0 || ordinal >= values.length ? null : values[ordinal];
     }
@@ -186,7 +186,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     public void removed(Player player) {
         super.removed(player);
         if (battery.isPresent()) {
-            clearContainer(player, upgradeInventory);
+            clearContainer(player, absorbInventory);
         }
     }
 
@@ -198,9 +198,9 @@ public class ContainerIngredientBattery extends ContainerExtended {
     /**
      * Slot for battery items of the same type.
      */
-    protected class SlotUpgrade extends Slot {
+    protected class SlotAbsorb extends Slot {
 
-        public SlotUpgrade(Container container, int x, int y) {
+        public SlotAbsorb(Container container, int x, int y) {
             super(container, 0, x, y);
         }
 

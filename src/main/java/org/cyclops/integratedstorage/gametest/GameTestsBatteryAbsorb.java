@@ -46,7 +46,7 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.itemBattery;
 
 /**
- * Tests upgrading placed batteries by absorbing battery items.
+ * Tests absorbing battery items into placed batteries.
  * @author rubensworks
  */
 @GameTestHolder(Reference.MOD_ID)
@@ -296,37 +296,37 @@ public class GameTestsBatteryAbsorb {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
-    public void testUpgradeSlotAbsorbs(GameTestHelper helper) {
+    public void testAbsorbSlotAbsorbs(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
         ContainerIngredientBattery container = openContainer(GameTestsBattery.player(helper, GameType.SURVIVAL), battery);
 
-        container.getUpgradeSlot().set(itemBattery(100, new ItemStack(Items.STONE, 5)));
+        container.getAbsorbSlot().set(itemBattery(100, new ItemStack(Items.STONE, 5)));
         container.broadcastChanges();
-        helper.assertTrue(!container.getUpgradeSlot().hasItem(), "slot emptied");
-        helper.assertTrue(container.getUpgradeResult() == null, "no result shown");
+        helper.assertTrue(!container.getAbsorbSlot().hasItem(), "slot emptied");
+        helper.assertTrue(container.getAbsorbResult() == null, "no result shown");
         helper.assertValueEqual(container.getCapacity(), BASE + 100, "capacity shown");
         helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE)), 5L, "merged stone");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
-    public void testUpgradeSlotShiftClick(GameTestHelper helper) {
+    public void testAbsorbSlotShiftClick(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
         FakePlayer player = GameTestsBattery.player(helper, GameType.SURVIVAL);
         player.getInventory().clearContent();
         player.getInventory().setItem(0, emptyItemBatteries(2));
         ContainerIngredientBattery container = openContainer(player, battery);
 
-        // The upgrade slot comes first, then the hotbar
+        // The absorb slot comes first, then the hotbar
         container.quickMoveStack(player, 1);
         helper.assertTrue(player.getInventory().getItem(0).isEmpty(), "items moved");
-        helper.assertTrue(!container.getUpgradeSlot().hasItem(), "slot emptied");
+        helper.assertTrue(!container.getAbsorbSlot().hasItem(), "slot emptied");
         assertCapacity(helper, battery, 3 * BASE);
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
-    public void testUpgradeSlotKeepsRefusedItems(GameTestHelper helper) {
+    public void testAbsorbSlotKeepsRefusedItems(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS, new ItemStack(Items.STONE, (int) BASE));
         FakePlayer player = GameTestsBattery.player(helper, GameType.SURVIVAL);
         player.getInventory().clearContent();
@@ -334,33 +334,33 @@ public class GameTestsBatteryAbsorb {
         ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), IngredientComponent.ITEMSTACK, 10,
                 store -> ((IngredientStore<ItemStack, Integer>) store).restore(new ItemStack(Items.DIRT), 30));
 
-        container.getUpgradeSlot().set(item.copy());
+        container.getAbsorbSlot().set(item.copy());
         container.broadcastChanges();
-        helper.assertTrue(container.getUpgradeSlot().hasItem(), "item kept in the slot");
-        helper.assertValueEqual(container.getUpgradeResult(), AbsorbResult.DOES_NOT_FIT, "result shown");
+        helper.assertTrue(container.getAbsorbSlot().hasItem(), "item kept in the slot");
+        helper.assertValueEqual(container.getAbsorbResult(), AbsorbResult.DOES_NOT_FIT, "result shown");
 
         container.removed(player);
         helper.assertTrue(ItemStack.matches(player.getInventory().getItem(0), item), "item returned to the player");
-        helper.assertTrue(!container.getUpgradeSlot().hasItem(), "slot emptied when closed");
+        helper.assertTrue(!container.getAbsorbSlot().hasItem(), "slot emptied when closed");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
-    public void testUpgradeSlotAcceptsSameType(GameTestHelper helper) {
+    public void testAbsorbSlotAcceptsSameType(GameTestHelper helper) {
         FakePlayer player = GameTestsBattery.player(helper, GameType.SURVIVAL);
         ContainerIngredientBattery container = openClientContainer(helper, itemBatteryBlock(helper, POS), player);
         helper.assertTrue(container.getBlock() == RegistryEntries.BLOCK_ITEM_BATTERY.get(), "block of the client menu");
-        helper.assertTrue(container.getUpgradeSlot().isActive(), "slot active");
-        helper.assertTrue(container.getUpgradeSlot().mayPlace(emptyItemBatteries(1)), "item battery");
-        helper.assertFalse(container.getUpgradeSlot().mayPlace(new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY.get())), "fluid battery");
-        helper.assertFalse(container.getUpgradeSlot().mayPlace(new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), "creative battery");
-        helper.assertFalse(container.getUpgradeSlot().mayPlace(new ItemStack(Items.STONE)), "other item");
+        helper.assertTrue(container.getAbsorbSlot().isActive(), "slot active");
+        helper.assertTrue(container.getAbsorbSlot().mayPlace(emptyItemBatteries(1)), "item battery");
+        helper.assertFalse(container.getAbsorbSlot().mayPlace(new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY.get())), "fluid battery");
+        helper.assertFalse(container.getAbsorbSlot().mayPlace(new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), "creative battery");
+        helper.assertFalse(container.getAbsorbSlot().mayPlace(new ItemStack(Items.STONE)), "other item");
 
         BlockEntityIngredientBattery creative = GameTestsBattery.place(helper, POS_OTHER, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
         ContainerIngredientBattery creativeContainer = openClientContainer(helper, creative, player);
         helper.assertTrue(creativeContainer.getBlock() instanceof BlockIngredientBattery block && block.isCreative(), "creative block of the client menu");
-        helper.assertFalse(creativeContainer.getUpgradeSlot().isActive(), "no slot for creative batteries");
-        helper.assertFalse(creativeContainer.getUpgradeSlot().mayPlace(new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), "creative battery");
+        helper.assertFalse(creativeContainer.getAbsorbSlot().isActive(), "no slot for creative batteries");
+        helper.assertFalse(creativeContainer.getAbsorbSlot().mayPlace(new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), "creative battery");
         helper.succeed();
     }
 

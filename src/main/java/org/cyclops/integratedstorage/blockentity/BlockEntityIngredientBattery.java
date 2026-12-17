@@ -546,7 +546,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         DISABLED;
 
         public String getTranslationKey() {
-            return "gui.integratedstorage.battery.upgrade." + name().toLowerCase(Locale.ROOT);
+            return "gui.integratedstorage.battery.absorb." + name().toLowerCase(Locale.ROOT);
         }
     }
 
