@@ -12,6 +12,7 @@
   "gui.integratedstorage.battery.used": "%s / %s",
   "gui.integratedstorage.battery.infinite": "Infinite",
   "gui.integratedstorage.battery.types": "Types: %s",
+  "gui.integratedstorage.battery.more_types": "%s more types",
   "gui.integratedstorage.battery.priority": "Priority",
   "gui.integratedstorage.battery.priority.info": "Batteries with a higher priority are filled and emptied first by the network.",
   "gui.integratedstorage.battery.channel": "Channel",

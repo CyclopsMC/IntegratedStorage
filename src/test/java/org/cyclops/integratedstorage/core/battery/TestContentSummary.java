@@ -178,6 +178,15 @@ public class TestContentSummary {
     }
 
     @Test
+    public void testGetShownEntries() {
+        assertThat(summary(0, 0).getShownEntries(3), is(0));
+        assertThat(summary(25, 2, stack(STONE, 20), stack(DIRT, 5)).getShownEntries(3), is(2));
+        assertThat(summary(25, 3, stack(STONE, 20), stack(DIRT, 4), stack(SAND, 1)).getShownEntries(3), is(3));
+        assertThat(summary(25, 4, stack(STONE, 20), stack(DIRT, 3), stack(SAND, 1)).getShownEntries(3), is(2));
+        assertThat(summary(25, 40, stack(STONE, 20), stack(DIRT, 3), stack(SAND, 1)).getShownEntries(3), is(2));
+    }
+
+    @Test
     public void testCodec() {
         ContentSummary summary = summary(25, 2, stack(STONE, 20), stack(DIRT, "x", 5));
         JsonElement json = ContentSummary.CODEC.encodeStart(JsonOps.INSTANCE, summary).getOrThrow();

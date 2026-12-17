@@ -83,6 +83,15 @@ public record ContentSummary(long used, int typeCount, Top<?> top) {
         return capacity <= 0 ? 0 : Math.clamp((double) used / capacity, 0, 1);
     }
 
+    /**
+     * @param cells The number of cells to show entries in.
+     * @return The number of top entries to show, where the last cell is kept free if not all types fit.
+     */
+    public int getShownEntries(int cells) {
+        int entries = Math.min(top.entries().size(), cells);
+        return typeCount > cells ? Math.min(entries, cells - 1) : entries;
+    }
+
     protected static long saturatedAdd(long a, long b) {
         long sum = a + b;
         return ((a ^ sum) & (b ^ sum)) < 0 ? Long.MAX_VALUE : sum;

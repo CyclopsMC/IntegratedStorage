@@ -35,7 +35,7 @@ import java.util.function.Supplier;
 public class ContainerIngredientBattery extends ContainerExtended {
 
     public static final int ABSORB_SLOT_X = 152;
-    public static final int ABSORB_SLOT_Y = 78;
+    public static final int ABSORB_SLOT_Y = 46;
     public static final int INVENTORY_X = 8;
     public static final int INVENTORY_Y = 154;
 
