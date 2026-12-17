@@ -1,7 +1,6 @@
 package org.cyclops.integratedstorage.block;
 
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
@@ -9,6 +8,7 @@ import org.cyclops.cyclopscore.config.extendedconfig.BlockConfig;
 import org.cyclops.cyclopscore.init.ModBase;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
+import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 /**
  * Config for a battery of a battery type.
@@ -25,7 +25,7 @@ public class BlockIngredientBatteryConfig extends BlockConfig {
                         .sound(SoundType.METAL)
                         .strength(2.0F, 5.0F),
                         batteryType, creative, BlockEntityIngredientBatteryConfig.getHolder(mod, batteryType)),
-                (eConfig, block) -> new BlockItem(block, new Item.Properties())
+                (eConfig, block) -> new ItemBlockIngredientBattery((BlockIngredientBattery) block, new Item.Properties())
         );
     }
 
