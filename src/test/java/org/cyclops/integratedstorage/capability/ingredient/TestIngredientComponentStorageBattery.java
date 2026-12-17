@@ -1,14 +1,11 @@
 package org.cyclops.integratedstorage.capability.ingredient;
 
 import com.google.common.collect.Lists;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.IChangeListener;
 import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
-import org.cyclops.integratedstorage.api.battery.IBatteryType;
-import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
+import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.junit.Before;
@@ -160,30 +157,9 @@ public class TestIngredientComponentStorageBattery {
         }
     }
 
-    private static class BatteryType implements IBatteryType<TestStack, Integer> {
-        @Override
-        public ResourceLocation getId() {
-            return ResourceLocation.parse("integratedstorage:test");
-        }
-
-        @Override
-        public IngredientComponent<TestStack, Integer> getIngredientComponent() {
-            return COMPONENT;
-        }
-
-        @Override
-        public long getBaseCapacity() {
-            return 100;
-        }
-
-        @Override
-        public IStoreCapacityPolicy<TestStack> getCapacityPolicy() {
-            return IStoreCapacityPolicy.ofTypeOverhead(0);
-        }
-
-        @Override
-        public Component formatQuantity(long quantity) {
-            return Component.literal(String.valueOf(quantity));
+    private static class BatteryType extends TestBatteryType {
+        public BatteryType() {
+            super(ResourceLocation.parse("integratedstorage:test"), COMPONENT, 100);
         }
 
         @Override

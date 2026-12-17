@@ -1,6 +1,9 @@
 package org.cyclops.integratedstorage.core.battery;
 
+import com.mojang.serialization.Codec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -40,6 +43,16 @@ public class FluidBatteryType implements IBatteryType<FluidStack, Integer> {
     @Override
     public IStoreCapacityPolicy<FluidStack> getCapacityPolicy() {
         return GeneralConfig.getFluidBatteryCapacityPolicy();
+    }
+
+    @Override
+    public Codec<FluidStack> getPrototypeCodec() {
+        return FluidStack.CODEC;
+    }
+
+    @Override
+    public StreamCodec<RegistryFriendlyByteBuf, FluidStack> getPrototypeStreamCodec() {
+        return FluidStack.STREAM_CODEC;
     }
 
     @Override

@@ -43,6 +43,14 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
         this.changeEmitter = new DefaultIngredientComponentStorageChangeEmitter<>(component);
     }
 
+    /**
+     * @param prototypes The backing store.
+     * @return A creative store backed by the given store.
+     */
+    public static CreativeIngredientStore<?, ?> wrap(IIngredientStore<?, ?> prototypes) {
+        return new CreativeIngredientStore<>(prototypes);
+    }
+
     public IIngredientStore<T, M> getPrototypes() {
         return prototypes;
     }
@@ -65,6 +73,11 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
     @Override
     public int getTypeCount() {
         return prototypes.getTypeCount();
+    }
+
+    @Override
+    public long getModificationCount() {
+        return prototypes.getModificationCount();
     }
 
     @Override

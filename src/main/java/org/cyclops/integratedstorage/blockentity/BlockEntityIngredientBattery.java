@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.MenuProvider;
@@ -39,6 +40,7 @@ import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentSt
 import org.cyclops.integratedstorage.capability.item.ItemHandlerBattery;
 import org.cyclops.integratedstorage.capability.item.SlotlessItemHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.cyclops.integratedstorage.core.battery.ContentSummarySync;
 import org.cyclops.integratedstorage.core.persist.IStoreHolder;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
@@ -69,6 +71,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     public static final String NBT_CAPACITY = "Capacity";
     public static final String NBT_PRIORITY = "Priority";
     public static final String NBT_CHANNEL = "Channel";
+    public static final String NBT_CONTENT_SUMMARY = "ContentSummary";
     public static final int DEFAULT_PRIORITY = 0;
     public static final int DEFAULT_CHANNEL = IPositionedAddonsNetwork.DEFAULT_CHANNEL;
     private static final long CAPACITY_UNSET = -1;
@@ -85,6 +88,12 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     @Nullable
     private IngredientComponentStorageBattery<?, ?> ingredientStorage;
     private final IngredientComponentStorageHandlerBattery ingredientStorageHandler = new IngredientComponentStorageHandlerBattery(this);
+    private final ContentSummarySync contentSummarySync = new ContentSummarySync();
+    // On the server, the summary of summaryStore at summaryModificationCount, on the client, the last received summary
+    private ContentSummary contentSummary = ContentSummary.EMPTY;
+    @Nullable
+    private IIngredientStore<?, ?> summaryStore;
+    private long summaryModificationCount;
 
     public BlockEntityIngredientBattery(BlockEntityType<?> type, BlockPos blockPos, BlockState blockState) {
         super(type, blockPos, blockState);
@@ -225,8 +234,41 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (store == null && level != null && !level.isClientSide() && !isRemoved()) {
             claim();
             store = resolve(StoreManager.getInstance(), getBatteryType().getIngredientComponent());
+            contentSummarySync.invalidate();
         }
         return store;
+    }
+
+    /**
+     * @return The summary of the contents of this battery. On the client, this is the last summary that was received,
+     *         which is sent at most once per second, and only when it changed visibly.
+     */
+    public ContentSummary getContentSummary() {
+        if (level == null || level.isClientSide()) {
+            return contentSummary;
+        }
+        IIngredientStore<?, ?> currentStore = getStore();
+        if (currentStore == null) {
+            return ContentSummary.EMPTY;
+        }
+        if (currentStore != summaryStore || currentStore.getModificationCount() != summaryModificationCount) {
+            contentSummary = ContentSummary.of(getBatteryType(), currentStore);
+            summaryStore = currentStore;
+            summaryModificationCount = currentStore.getModificationCount();
+        }
+        return contentSummary;
+    }
+
+    public ContentSummarySync getContentSummarySync() {
+        return contentSummarySync;
+    }
+
+    protected void updateContentSummarySync() {
+        IIngredientStore<?, ?> currentStore = getStore();
+        if (level != null && currentStore != null && contentSummarySync.update(level.getGameTime(),
+                currentStore.getModificationCount(), getCapacity(), this::getContentSummary) != null) {
+            level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
     }
 
     /**
@@ -442,9 +484,9 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         IIngredientStore<?, ?> currentStore = manager.get(storeId);
         if (currentStore != null && currentStore.getTypeCount() > 0) {
             itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
-            // Creative stores hold one of each prototype, but are always full
-            itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, isCreative()
-                    ? new ContentSummary(Long.MAX_VALUE, currentStore.getTypeCount()) : ContentSummary.of(currentStore));
+            // The managed store of a creative battery holds one of each prototype
+            itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(getBatteryType(),
+                    isCreative() ? CreativeIngredientStore.wrap(currentStore) : currentStore));
             dropped = true;
             // When broken by a player, drops are created after this was removed
             if (isRemoved()) {
@@ -505,6 +547,19 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         capacity = tag.contains(NBT_CAPACITY, Tag.TAG_LONG) ? tag.getLong(NBT_CAPACITY) : CAPACITY_UNSET;
         priority = tag.contains(NBT_PRIORITY, Tag.TAG_INT) ? tag.getInt(NBT_PRIORITY) : DEFAULT_PRIORITY;
         channel = tag.contains(NBT_CHANNEL, Tag.TAG_INT) ? tag.getInt(NBT_CHANNEL) : DEFAULT_CHANNEL;
+        // Only update tags contain the summary
+        if (tag.contains(NBT_CONTENT_SUMMARY)) {
+            contentSummary = ContentSummary.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.get(NBT_CONTENT_SUMMARY))
+                    .result().orElse(ContentSummary.EMPTY);
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
+        CompoundTag tag = super.getUpdateTag(provider);
+        ContentSummary.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), getContentSummary())
+                .ifSuccess(summaryTag -> tag.put(NBT_CONTENT_SUMMARY, summaryTag));
+        return tag;
     }
 
     @Override
@@ -548,6 +603,14 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
 
         public String getTranslationKey() {
             return "gui.integratedstorage.battery.absorb." + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public static class Ticker extends BlockEntityCableConnectable.Ticker<BlockEntityIngredientBattery> {
+        @Override
+        protected void update(net.minecraft.world.level.Level level, BlockPos pos, BlockState blockState, BlockEntityIngredientBattery blockEntity) {
+            super.update(level, pos, blockState, blockEntity);
+            blockEntity.updateContentSummarySync();
         }
     }
 

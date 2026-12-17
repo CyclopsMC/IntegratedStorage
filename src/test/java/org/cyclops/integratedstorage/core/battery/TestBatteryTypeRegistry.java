@@ -1,10 +1,8 @@
 package org.cyclops.integratedstorage.core.battery;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
-import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
 import org.junit.Before;
 import org.junit.Test;
@@ -32,32 +30,7 @@ public class TestBatteryTypeRegistry {
     }
 
     private static IBatteryType<TestIngredients.TestStack, Integer> type(String id, IngredientComponent<TestIngredients.TestStack, Integer> component) {
-        return new IBatteryType<>() {
-            @Override
-            public ResourceLocation getId() {
-                return ResourceLocation.parse("integratedstorage:" + id);
-            }
-
-            @Override
-            public IngredientComponent<TestIngredients.TestStack, Integer> getIngredientComponent() {
-                return component;
-            }
-
-            @Override
-            public long getBaseCapacity() {
-                return 10;
-            }
-
-            @Override
-            public IStoreCapacityPolicy<TestIngredients.TestStack> getCapacityPolicy() {
-                return IStoreCapacityPolicy.ofTypeOverhead(0);
-            }
-
-            @Override
-            public Component formatQuantity(long quantity) {
-                return Component.literal(String.valueOf(quantity));
-            }
-        };
+        return new TestBatteryType(ResourceLocation.parse("integratedstorage:" + id), component, 10);
     }
 
     @Test

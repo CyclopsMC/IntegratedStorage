@@ -3,6 +3,7 @@ package org.cyclops.integratedstorage.inventory.container;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -18,6 +19,7 @@ import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
@@ -33,24 +35,29 @@ import java.util.function.Supplier;
 public class ContainerIngredientBattery extends ContainerExtended {
 
     public static final int ABSORB_SLOT_X = 152;
-    public static final int ABSORB_SLOT_Y = 58;
+    public static final int ABSORB_SLOT_Y = 78;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 134;
+    public static final int INVENTORY_Y = 154;
 
     private final BlockIngredientBattery block;
     private final Optional<BlockEntityIngredientBattery> battery;
     private final SimpleContainer absorbInventory = new SimpleContainer(1);
     private final Slot absorbSlot;
 
-    private final Supplier<Tag> variableUsed;
+    private final Supplier<Tag> variableContentSummary;
     private final Supplier<Tag> variableCapacity;
-    private final Supplier<Integer> variableTypeCount;
     private final int priorityValueId;
     private final int channelValueId;
     private final Supplier<Integer> variableAbsorbResult;
     @Nullable
     private BlockEntityIngredientBattery.AbsorbResult absorbResult;
     private boolean absorbing;
+    @Nullable
+    private ContentSummary encodedSummary;
+    private Tag encodedSummaryTag = new CompoundTag();
+    @Nullable
+    private Tag decodedSummaryTag;
+    private ContentSummary decodedSummary = ContentSummary.EMPTY;
 
     public ContainerIngredientBattery(int id, Inventory playerInventory, RegistryFriendlyByteBuf packetBuffer) {
         this(id, playerInventory, (BlockIngredientBattery) BuiltInRegistries.BLOCK.get(packetBuffer.readResourceLocation()), Optional.empty());
@@ -72,10 +79,9 @@ public class ContainerIngredientBattery extends ContainerExtended {
             absorbInventory.addListener(container -> absorbSlotItem());
         }
 
+        this.variableContentSummary = registerSyncedVariable(Tag.class, this::encodeContentSummary);
         // Synced variables have no long type
-        this.variableUsed = registerSyncedVariable(Tag.class, () -> LongTag.valueOf(getStore().map(IIngredientStore::getUsed).orElse(0L)));
         this.variableCapacity = registerSyncedVariable(Tag.class, () -> LongTag.valueOf(getStore().map(IIngredientStore::getCapacity).orElse(0L)));
-        this.variableTypeCount = registerSyncedVariable(Integer.class, () -> getStore().map(IIngredientStore::getTypeCount).orElse(0));
         this.priorityValueId = getNextValueId();
         this.channelValueId = getNextValueId();
         this.variableAbsorbResult = registerSyncedVariable(Integer.class, () -> absorbResult == null ? -1 : absorbResult.ordinal());
@@ -98,6 +104,31 @@ public class ContainerIngredientBattery extends ContainerExtended {
         } finally {
             absorbing = false;
         }
+    }
+
+    // The battery keeps the same summary until its store changes, so it is only encoded again after changes
+    protected Tag encodeContentSummary() {
+        ContentSummary summary = battery.map(BlockEntityIngredientBattery::getContentSummary).orElse(ContentSummary.EMPTY);
+        if (summary != encodedSummary) {
+            encodedSummary = summary;
+            encodedSummaryTag = ContentSummary.CODEC.encodeStart(player.registryAccess().createSerializationContext(NbtOps.INSTANCE), summary)
+                    .result().orElseGet(CompoundTag::new);
+        }
+        return encodedSummaryTag;
+    }
+
+    /**
+     * @return The exact summary of the contents of the battery.
+     */
+    public ContentSummary getContentSummary() {
+        Tag tag = variableContentSummary.get();
+        if (tag != decodedSummaryTag) {
+            decodedSummaryTag = tag;
+            decodedSummary = tag == null ? ContentSummary.EMPTY : ContentSummary.CODEC
+                    .parse(player.registryAccess().createSerializationContext(NbtOps.INSTANCE), tag)
+                    .result().orElse(ContentSummary.EMPTY);
+        }
+        return decodedSummary;
     }
 
     protected Optional<IIngredientStore<?, ?>> getStore() {
@@ -131,7 +162,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     }
 
     public long getUsed() {
-        return getLong(variableUsed);
+        return getContentSummary().used();
     }
 
     public long getCapacity() {
@@ -143,8 +174,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     }
 
     public int getTypeCount() {
-        Integer typeCount = variableTypeCount.get();
-        return typeCount == null ? 0 : typeCount;
+        return getContentSummary().typeCount();
     }
 
     public int getPriorityValueId() {

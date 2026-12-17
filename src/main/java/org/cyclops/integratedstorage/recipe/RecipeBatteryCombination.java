@@ -98,17 +98,12 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
     }
 
     /**
-     * Stores can not be read here, so the type count is an upper bound until the stores are merged.
+     * Stores can not be read here, so the summary is an estimate until the stores are merged.
      */
     protected ContentSummary estimateContentSummary(List<ItemStack> inputs) {
-        long used = 0;
-        int typeCount = 0;
-        for (ItemStack input : inputs) {
-            ContentSummary summary = input.getOrDefault(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.EMPTY);
-            used += summary.used();
-            typeCount += summary.typeCount();
-        }
-        return new ContentSummary(used, typeCount);
+        return ContentSummary.estimateMerge(inputs.stream()
+                .map(input -> input.getOrDefault(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.EMPTY))
+                .toList());
     }
 
     /**

@@ -27,6 +27,8 @@ import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.persist.PersistedStore;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
@@ -75,7 +77,7 @@ public class GameTestsBatteryCombination {
         filler.accept(store);
         ItemStack itemStack = batteryItem(battery, capacity);
         itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
-        itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(store));
+        itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(BatteryTypeRegistry.getInstance().getBatteryType(store.getComponent()), store));
         return itemStack;
     }
 
@@ -166,7 +168,8 @@ public class GameTestsBatteryCombination {
         ItemStack output = craft(helper, inputA, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 10), inputB);
         helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_CAPACITY), 160L, "summed capacity");
         helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_PENDING_STORE_IDS), List.of(storeA, storeB), "pending stores");
-        helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).typeCount(), 3, "estimated type count");
+        helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), GameTestsContentSummary.summary(15, 3, BatteryTypes.ITEM,
+                GameTestsContentSummary.item(new ItemStack(Items.STONE), 12), GameTestsContentSummary.item(new ItemStack(Items.DIRT), 3)), "estimated summary");
         helper.assertTrue(manager().get(storeA) != null && manager().get(storeB) != null, "determining the output keeps the input stores");
 
         // Like the crafter block
@@ -176,7 +179,7 @@ public class GameTestsBatteryCombination {
         helper.assertValueEqual(count(store, new ItemStack(Items.STONE)), 12L, "merged stone");
         helper.assertValueEqual(count(store, new ItemStack(Items.DIRT)), 3L, "merged dirt");
         helper.assertValueEqual(store.getCapacity(), 160L, "capacity of the merged store");
-        helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), ContentSummary.of(store), "content summary");
+        helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), ContentSummary.of(BatteryTypeRegistry.getInstance().getBatteryType(store.getComponent()), store), "content summary");
         helper.assertValueEqual(manager().getMeta(output.get(RegistryEntries.COMPONENT_STORE_ID)).owner(), StoreOwner.ITEM, "merged store is held by the item");
         assertDeleted(helper, storeA);
         assertDeleted(helper, storeB);

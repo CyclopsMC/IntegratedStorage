@@ -1,7 +1,10 @@
 package org.cyclops.integratedstorage.client.gui.container;
 
 import net.minecraft.Util;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
@@ -11,13 +14,19 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.cyclopscore.client.gui.component.input.WidgetNumberField;
 import org.cyclops.cyclopscore.client.gui.container.ContainerScreenExtended;
+import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 import org.lwjgl.glfw.GLFW;
+
+import javax.annotation.Nullable;
+import java.util.List;
 
 /**
  * Gui for the network settings and a summary of the contents of a battery.
@@ -38,9 +47,12 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int FILL_Y = 19;
     private static final int FILL_WIDTH = 160;
     private static final int FILL_HEIGHT = 10;
+    private static final int ENTRIES_X = 8;
+    private static final int ENTRIES_Y = 57;
+    private static final int ENTRY_SPACING = 18;
     private static final int FIELD_X = 98;
-    private static final int FIELD_PRIORITY_Y = 80;
-    private static final int FIELD_CHANNEL_Y = 100;
+    private static final int FIELD_PRIORITY_Y = 100;
+    private static final int FIELD_CHANNEL_Y = 120;
     private static final int SLOT_SPRITE_U = 176;
     private static final int SLOT_SPRITE_V = 0;
 
@@ -67,7 +79,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     @Override
     protected int getBaseYSize() {
-        return 216;
+        return 236;
     }
 
     @Override
@@ -135,6 +147,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         fill = absorbAnimation.getShownFill(fill, absorbAnimation.getProgress(Util.getMillis()));
         int fillWidth = (int) Math.ceil(FILL_WIDTH * fill);
         guiGraphics.blit(getGuiTexture(), leftPos + FILL_X, topPos + FILL_Y, 0, getBaseYSize(), fillWidth, FILL_HEIGHT);
+        renderEntries(guiGraphics, mouseX, mouseY);
 
         Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
@@ -149,8 +162,71 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         }
     }
 
+    // The largest entries of the contents, which can not be interacted with
+    protected void renderEntries(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        List<? extends ContentSummary.Entry<?>> entries = getMenu().getContentSummary().top().entries();
+        for (int i = 0; i < entries.size(); i++) {
+            int x = leftPos + ENTRIES_X + i * ENTRY_SPACING;
+            int y = topPos + ENTRIES_Y;
+            ContentSummary.Entry<?> entry = entries.get(i);
+            renderPrototype(guiGraphics, entry.prototype(), x, y);
+            if (!isInfinite()) {
+                renderQuantity(guiGraphics, IModHelpersNeoForge.get().getGuiHelpers().quantityToScaledString(entry.quantity()), x, y);
+            }
+            if (isHovering(ENTRIES_X + i * ENTRY_SPACING, ENTRIES_Y, 16, 16, mouseX, mouseY)) {
+                AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
+            }
+        }
+    }
+
+    protected void renderPrototype(GuiGraphics guiGraphics, Object prototype, int x, int y) {
+        if (prototype instanceof ItemStack itemStack) {
+            guiGraphics.renderFakeItem(itemStack, x, y);
+        } else if (prototype instanceof FluidStack fluidStack) {
+            IModHelpersNeoForge.get().getGuiHelpers().renderFluidSlot(guiGraphics, fluidStack, x, y);
+        }
+    }
+
+    // Half-size, so that compact quantities such as 2.70K fit in the bottom right corner
+    protected void renderQuantity(GuiGraphics guiGraphics, String text, int x, int y) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(x + 16 - font.width(text) / 2F, y + 12, 200);
+        guiGraphics.pose().scale(0.5F, 0.5F, 1);
+        guiGraphics.drawString(font, text, 0, 0, 0xFFFFFF, true);
+        guiGraphics.pose().popPose();
+    }
+
+    @Nullable
+    protected ContentSummary.Entry<?> getHoveredEntry(int mouseX, int mouseY) {
+        List<? extends ContentSummary.Entry<?>> entries = getMenu().getContentSummary().top().entries();
+        for (int i = 0; i < entries.size(); i++) {
+            if (isHovering(ENTRIES_X + i * ENTRY_SPACING, ENTRIES_Y, 16, 16, mouseX, mouseY)) {
+                return entries.get(i);
+            }
+        }
+        return null;
+    }
+
+    protected List<Component> getEntryTooltip(ContentSummary.Entry<?> entry) {
+        Component name = entry.prototype() instanceof ItemStack itemStack ? Screen.getTooltipFromItem(minecraft, itemStack).getFirst()
+                : entry.prototype() instanceof FluidStack fluidStack ? fluidStack.getHoverName()
+                : Component.literal(String.valueOf(entry.prototype()));
+        Component quantity = isInfinite() ? Component.translatable("gui.integratedstorage.battery.infinite")
+                : getMenu().getBatteryType().formatQuantity(entry.quantity());
+        return List.of(name, quantity.copy().withStyle(ChatFormatting.GRAY));
+    }
+
+    protected boolean isInfinite() {
+        return getMenu().getCapacity() == Long.MAX_VALUE;
+    }
+
     @Override
     protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        ContentSummary.Entry<?> entry = getHoveredEntry(mouseX, mouseY);
+        if (entry != null && getMenu().getCarried().isEmpty()) {
+            guiGraphics.renderComponentTooltip(font, getEntryTooltip(entry), mouseX, mouseY);
+            return;
+        }
         Slot slot = getMenu().getAbsorbSlot();
         if (hoveredSlot == slot && !slot.hasItem() && getMenu().getCarried().isEmpty()) {
             guiGraphics.renderTooltip(font, font.split(Component.translatable("gui.integratedstorage.battery.absorb.info"), 200), mouseX, mouseY);
@@ -297,7 +373,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     }
 
     protected Component getQuantityText() {
-        if (getMenu().getCapacity() == Long.MAX_VALUE) {
+        if (isInfinite()) {
             return Component.translatable("gui.integratedstorage.battery.infinite");
         }
         return Component.translatable("gui.integratedstorage.battery.used",

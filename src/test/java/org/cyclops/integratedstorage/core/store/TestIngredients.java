@@ -1,6 +1,11 @@
 package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Lists;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -38,6 +43,19 @@ public class TestIngredients {
             new IngredientComponentCategoryType<>(ResourceLocation.parse("integratedstorage:test_stack/data"),
                     String.class, false, TestStack::data, DATA, false)
     ));
+
+    public static final Codec<TestStack> CODEC = RecordCodecBuilder.create(builder -> builder.group(
+            Codec.STRING.fieldOf("type").forGetter(stack -> stack.type().getName()),
+            Codec.STRING.fieldOf("data").forGetter(TestStack::data),
+            Codec.LONG.fieldOf("count").forGetter(TestStack::count)
+    ).apply(builder, (type, data, count) -> new TestStack(TestType.of(type), data, count)));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, TestStack> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, stack -> stack.type().getName(),
+            ByteBufCodecs.STRING_UTF8, TestStack::data,
+            ByteBufCodecs.VAR_LONG, TestStack::count,
+            (type, data, count) -> new TestStack(TestType.of(type), data, count)
+    );
 
     public static final TestType EMPTY = TestType.of("");
     public static final TestType STONE = TestType.of("stone");
