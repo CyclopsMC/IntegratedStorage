@@ -33,6 +33,20 @@ public record BatteryWindow(List<Span> spans) {
     }
 
     /**
+     * @return The left of the window, as a fraction of the face width as seen from outside the block.
+     */
+    public float getMinX() {
+        return (float) spans.stream().mapToDouble(Span::getMinX).min().orElseThrow();
+    }
+
+    /**
+     * @return The right of the window, as a fraction of the face width as seen from outside the block.
+     */
+    public float getMaxX() {
+        return (float) spans.stream().mapToDouble(Span::getMaxX).max().orElseThrow();
+    }
+
+    /**
      * A rectangle of texture pixels, where y goes down from the top of the texture.
      * @param top The first row.
      * @param bottom The row below the last row.

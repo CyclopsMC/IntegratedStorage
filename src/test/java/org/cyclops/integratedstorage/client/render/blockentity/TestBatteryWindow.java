@@ -51,10 +51,12 @@ public class TestBatteryWindow {
     }
 
     @Test
-    public void testWindowHeights() {
+    public void testWindowBounds() {
         BatteryWindow window = new BatteryWindow(List.of(new BatteryWindow.Span(2, 3, 6, 10), new BatteryWindow.Span(3, 14, 4, 12)));
         assertEquals(0.125F, window.getMinY(), DELTA);
         assertEquals(0.875F, window.getMaxY(), DELTA);
+        assertEquals(0.25F, window.getMinX(), DELTA);
+        assertEquals(0.75F, window.getMaxX(), DELTA);
     }
 
     @Test
@@ -76,6 +78,27 @@ public class TestBatteryWindow {
                     assertEquals(pixel, normal.getRGB(x, y), glass.getRGB(x, y));
                 } else {
                     assertNotEquals(pixel, normal.getRGB(x, y), creative.getRGB(x, y));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void testItemWindowMatchesTextures() throws IOException {
+        BatteryWindow window = RenderBlockEntityItemBattery.WINDOW;
+        BufferedImage normal = texture("item_battery_side");
+        BufferedImage creative = texture("item_battery_side_creative");
+        BufferedImage fill = texture("item_battery_fill");
+        BufferedImage shade = texture("item_battery_shade");
+        for (int y = 0; y < BatteryWindow.TEXTURE_SIZE; y++) {
+            for (int x = 0; x < BatteryWindow.TEXTURE_SIZE; x++) {
+                String pixel = x + "," + y;
+                // The textures differ exactly in their window
+                assertEquals(pixel, contains(window, x, y), normal.getRGB(x, y) != creative.getRGB(x, y));
+                if (contains(window, x, y)) {
+                    assertEquals(pixel, 0xFF, fill.getRGB(x, y) >>> 24);
+                } else {
+                    assertEquals(pixel, 0, shade.getRGB(x, y) >>> 24);
                 }
             }
         }
