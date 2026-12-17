@@ -23,9 +23,9 @@ public class TestContentSummary {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 100);
         store.insert(stack(STONE, 20), false);
         store.insert(stack(DIRT, 5), false);
-        assertThat(ContentSummary.of(store), is(new ContentSummary(0.25F, 2)));
+        assertThat(ContentSummary.of(store), is(new ContentSummary(25, 2)));
         store.insert(stack(SAND, 1000), false);
-        assertThat(ContentSummary.of(store), is(new ContentSummary(1F, 3)));
+        assertThat(ContentSummary.of(store), is(new ContentSummary(100, 3)));
     }
 
     @Test

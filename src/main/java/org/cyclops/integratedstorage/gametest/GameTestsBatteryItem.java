@@ -1,0 +1,170 @@
+package org.cyclops.integratedstorage.gametest;
+
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.integratedstorage.GeneralConfig;
+import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.RegistryEntries;
+import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
+
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.TEMPLATE_EMPTY;
+import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.batteryItem;
+import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.craft;
+import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.grid;
+import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination.itemBattery;
+
+/**
+ * Game tests for the recipes and tooltips of battery items.
+ * @author rubensworks
+ */
+@GameTestHolder(Reference.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class GameTestsBatteryItem {
+
+    private static final long ITEM_CAPACITY = GeneralConfig.itemBatteryCapacity;
+    private static final long FLUID_CAPACITY = GeneralConfig.fluidBatteryCapacity;
+
+    static ItemStack[] batteryGrid(ItemStack center) {
+        ItemStack chunk = new ItemStack(org.cyclops.integrateddynamics.RegistryEntries.ITEM_CRYSTALIZED_MENRIL_CHUNK.get());
+        ItemStack block = new ItemStack(org.cyclops.integrateddynamics.RegistryEntries.BLOCK_CRYSTALIZED_MENRIL_BLOCK.get());
+        return new ItemStack[]{
+                chunk, block, chunk,
+                chunk, center, chunk,
+                chunk, block, chunk
+        };
+    }
+
+    static List<String> tooltip(ItemStack itemStack) {
+        return ((ItemBlockIngredientBattery) itemStack.getItem()).getTooltipLines(itemStack).stream()
+                .map(GameTestsBatteryItem::describe)
+                .toList();
+    }
+
+    // Translation keys and arguments, so that the tests do not depend on the loaded language
+    static String describe(Object value) {
+        if (value instanceof Component component && component.getContents() instanceof TranslatableContents contents) {
+            return contents.getKey() + Arrays.stream(contents.getArgs())
+                    .map(GameTestsBatteryItem::describe)
+                    .collect(Collectors.joining(", ", "(", ")"));
+        }
+        return value instanceof Component component ? component.getString() : String.valueOf(value);
+    }
+
+    static String number(long value) {
+        return String.format(Locale.ROOT, "%,d", value);
+    }
+
+    static String fluid(long value) {
+        return "general.integratedstorage.fluid_amount(" + number(value) + ")";
+    }
+
+    void assertRecipe(GameTestHelper helper, ItemStack center, ItemStack expected) {
+        CraftingInput input = grid(batteryGrid(center));
+        helper.assertValueEqual(helper.getLevel().getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, helper.getLevel()).size(), 1, "one recipe");
+        ItemStack output = craft(helper, batteryGrid(center));
+        helper.assertTrue(ItemStack.matches(output, expected), "output " + output);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemBatteryRecipe(GameTestHelper helper) {
+        assertRecipe(helper, new ItemStack(Items.BARREL), batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFluidBatteryRecipe(GameTestHelper helper) {
+        assertRecipe(helper, new ItemStack(Items.BUCKET), batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get()));
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testRecipeNeedsCenter(GameTestHelper helper) {
+        // A chest makes ID's Variable Store instead
+        helper.assertFalse(craft(helper, batteryGrid(new ItemStack(Items.CHEST))).getItem() instanceof ItemBlockIngredientBattery, "chest");
+        helper.assertTrue(craft(helper, batteryGrid(new ItemStack(Items.WATER_BUCKET))).isEmpty(), "filled bucket");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipEmpty(GameTestHelper helper) {
+        helper.assertValueEqual(tooltip(batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get())), List.of(
+                "gui.integratedstorage.battery.used(0, " + number(ITEM_CAPACITY) + ")",
+                "tooltip.integratedstorage.battery.empty()"
+        ), "tooltip");
+        helper.assertValueEqual(tooltip(batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), List.of(
+                "gui.integratedstorage.battery.infinite()",
+                "tooltip.integratedstorage.battery.empty()"
+        ), "creative tooltip");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipContents(GameTestHelper helper) {
+        helper.assertValueEqual(tooltip(itemBattery(ITEM_CAPACITY * 2, new ItemStack(Items.STONE, 3000), new ItemStack(Items.DIRT, 5))), List.of(
+                "gui.integratedstorage.battery.used(" + number(3005) + ", " + number(ITEM_CAPACITY * 2) + ")",
+                "gui.integratedstorage.battery.types(2)"
+        ), "tooltip");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipFluid(GameTestHelper helper) {
+        ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
+                store -> store.insert(new FluidStack(Fluids.WATER, 12000), false));
+        helper.assertValueEqual(tooltip(itemStack), List.of(
+                "gui.integratedstorage.battery.used(" + fluid(12000) + ", " + fluid(FLUID_CAPACITY) + ")",
+                "gui.integratedstorage.battery.types(1)"
+        ), "tooltip");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipSettings(GameTestHelper helper) {
+        ItemStack itemStack = itemBattery(ITEM_CAPACITY, new ItemStack(Items.STONE, 10));
+        itemStack.set(RegistryEntries.COMPONENT_PRIORITY, -3);
+        itemStack.set(RegistryEntries.COMPONENT_CHANNEL, 7);
+        helper.assertValueEqual(tooltip(itemStack), List.of(
+                "gui.integratedstorage.battery.used(10, " + number(ITEM_CAPACITY) + ")",
+                "gui.integratedstorage.battery.types(1)",
+                "tooltip.integratedstorage.battery.priority(-3)",
+                "tooltip.integratedstorage.battery.channel(7)"
+        ), "tooltip");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipPending(GameTestHelper helper) {
+        ItemStack output = craft(helper,
+                itemBattery(ITEM_CAPACITY, new ItemStack(Items.STONE, 10)),
+                itemBattery(ITEM_CAPACITY, new ItemStack(Items.STONE, 5), new ItemStack(Items.DIRT, 2)));
+        // The stores share stone, which the estimate counts twice
+        helper.assertValueEqual(tooltip(output), List.of(
+                "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
+                "tooltip.integratedstorage.battery.types_estimate(3)",
+                "tooltip.integratedstorage.battery.pending()"
+        ), "tooltip before merging");
+
+        ((ItemBlockIngredientBattery) output.getItem()).mergePendingStores(output);
+        helper.assertValueEqual(tooltip(output), List.of(
+                "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
+                "gui.integratedstorage.battery.types(2)"
+        ), "tooltip after merging");
+        helper.succeed();
+    }
+
+}

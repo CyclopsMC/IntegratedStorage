@@ -161,7 +161,7 @@ public class GameTestsBattery {
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_STORE_ID), id, "store id");
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CAPACITY), (long) GeneralConfig.itemBatteryCapacity, "capacity");
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY),
-                new ContentSummary(10F / GeneralConfig.itemBatteryCapacity, 1), "content summary");
+                new ContentSummary(10, 1), "content summary");
         helper.assertValueEqual(manager().getMeta(id).owner(), StoreOwner.ITEM, "owned by item");
         helper.assertValueEqual(manager().getReferences(id), 0, "no references");
 
@@ -272,6 +272,44 @@ public class GameTestsBattery {
         helper.succeed();
     }
 
+    static void wrench(GameTestHelper helper, BlockPos pos, GameType gameType) {
+        FakePlayer player = player(helper, gameType);
+        ItemStack wrench = new ItemStack(org.cyclops.integrateddynamics.RegistryEntries.ITEM_WRENCH.get());
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench);
+        player.setShiftKeyDown(true);
+        BlockPos absolutePos = helper.absolutePos(pos);
+        player.gameMode.useItemOn(player, helper.getLevel(), wrench, InteractionHand.MAIN_HAND,
+                new BlockHitResult(Vec3.atCenterOf(absolutePos), Direction.UP, absolutePos, false));
+    }
+
+    void assertWrenchRetainsContents(GameTestHelper helper, GameType gameType) {
+        BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
+        itemStore(battery).insert(new ItemStack(Items.STONE, 10), false);
+        int id = battery.getStoreId();
+
+        wrench(helper, POS_A, gameType);
+        helper.assertBlockNotPresent(RegistryEntries.BLOCK_ITEM_BATTERY.get(), POS_A);
+        ItemStack drop = singleDrop(helper, POS_A);
+        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_STORE_ID), id, "store id");
+        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), new ContentSummary(10, 1), "content summary");
+        helper.assertValueEqual(manager().getMeta(id).owner(), StoreOwner.ITEM, "owned by item");
+
+        BlockEntityIngredientBattery placed = place(helper, POS_B, drop);
+        helper.assertValueEqual(countStone(itemStore(placed)), 10, "contents retained");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testWrenchRetainsContents(GameTestHelper helper) {
+        assertWrenchRetainsContents(helper, GameType.SURVIVAL);
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testWrenchRetainsContentsCreative(GameTestHelper helper) {
+        // Wrenching skips the creative drop of playerWillDestroy, so the battery must still drop exactly once
+        assertWrenchRetainsContents(helper, GameType.CREATIVE);
+    }
+
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeBattery(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
@@ -286,7 +324,7 @@ public class GameTestsBattery {
         ItemStack drop = singleDrop(helper, POS_A);
         helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_STORE_ID), id, "store id");
         helper.assertFalse(drop.has(RegistryEntries.COMPONENT_CAPACITY), "no capacity");
-        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), new ContentSummary(1, 1), "content summary");
+        helper.assertValueEqual(drop.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), new ContentSummary(Long.MAX_VALUE, 1), "content summary");
 
         BlockEntityIngredientBattery placed = place(helper, POS_B, drop);
         helper.assertValueEqual(countStone(itemStore(placed)), Integer.MAX_VALUE, "prototypes retained");

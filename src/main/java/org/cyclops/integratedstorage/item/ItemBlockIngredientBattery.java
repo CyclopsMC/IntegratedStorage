@@ -2,18 +2,24 @@ package org.cyclops.integratedstorage.item;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.cyclopscore.item.IInformationProvider;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
+import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -63,6 +69,51 @@ public class ItemBlockIngredientBattery extends BlockItem {
         }
         ids.addAll(itemStack.getOrDefault(RegistryEntries.COMPONENT_PENDING_STORE_IDS, List.of()));
         return ids;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack itemStack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(itemStack, context, tooltip, flag);
+        tooltip.addAll(getTooltipLines(itemStack));
+    }
+
+    /**
+     * @param itemStack An item of this battery.
+     * @return The tooltip lines with the capacity, contents and settings of the battery.
+     */
+    public List<Component> getTooltipLines(ItemStack itemStack) {
+        List<Component> lines = new ArrayList<>();
+        ContentSummary summary = itemStack.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
+        if (isCreative()) {
+            lines.add(Component.translatable("gui.integratedstorage.battery.infinite").withStyle(IInformationProvider.ITEM_PREFIX));
+        } else {
+            long used = summary == null ? 0 : summary.used();
+            lines.add(Component.translatable("gui.integratedstorage.battery.used",
+                    getBatteryType().formatQuantity(used), getBatteryType().formatQuantity(getCapacity(itemStack)))
+                    .withStyle(IInformationProvider.ITEM_PREFIX));
+        }
+
+        boolean pending = itemStack.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS);
+        if (!pending && !itemStack.has(RegistryEntries.COMPONENT_STORE_ID)) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.empty").withStyle(ChatFormatting.GRAY));
+        } else if (summary != null) {
+            // Pending stores may share types, so their sum is an upper bound
+            lines.add(Component.translatable(pending ? "tooltip.integratedstorage.battery.types_estimate" : "gui.integratedstorage.battery.types",
+                    summary.typeCount()).withStyle(ChatFormatting.GRAY));
+        }
+        if (pending) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.pending").withStyle(ChatFormatting.GRAY));
+        }
+
+        int priority = itemStack.getOrDefault(RegistryEntries.COMPONENT_PRIORITY, BlockEntityIngredientBattery.DEFAULT_PRIORITY);
+        if (priority != BlockEntityIngredientBattery.DEFAULT_PRIORITY) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.priority", priority).withStyle(ChatFormatting.GRAY));
+        }
+        int channel = itemStack.getOrDefault(RegistryEntries.COMPONENT_CHANNEL, BlockEntityIngredientBattery.DEFAULT_CHANNEL);
+        if (channel != BlockEntityIngredientBattery.DEFAULT_CHANNEL) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.channel", channel).withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
     }
 
     @Override
