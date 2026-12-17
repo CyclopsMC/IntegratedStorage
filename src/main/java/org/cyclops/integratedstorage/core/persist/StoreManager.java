@@ -277,6 +277,16 @@ public class StoreManager {
     }
 
     /**
+     * Why stores can or can not be merged.
+     */
+    public enum MergeCheck {
+        OK,
+        HELD_BY_BLOCK,
+        OTHER_COMPONENT,
+        DOES_NOT_FIT
+    }
+
+    /**
      * Check if {@link #merge(IntList, IngredientComponent, long)} can merge the given stores without losing contents.
      * @param ids Store ids. Missing stores are ignored.
      * @param component The ingredient component of the merged store.
@@ -285,26 +295,46 @@ public class StoreManager {
      * @param <T> The instance type.
      * @param <M> The matching condition parameter.
      */
-    @SuppressWarnings("unchecked")
     public <T, M> boolean canMerge(IntList ids, IngredientComponent<T, M> component, long capacity) {
+        return checkMerge(NO_STORE, ids, component, capacity) == MergeCheck.OK;
+    }
+
+    /**
+     * Check if the given stores can be merged without losing contents,
+     * by {@link #merge(IntList, IngredientComponent, long)} or {@link #mergeInto(int, IntList, IngredientComponent, long)}.
+     * @param targetId The store to merge into, or {@link #NO_STORE} for a new store.
+     * @param ids Store ids. Missing stores are ignored.
+     * @param component The ingredient component of the merged store.
+     * @param capacity The capacity of the merged store.
+     * @return The first reason why the stores can not be merged, or {@link MergeCheck#OK}.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     */
+    @SuppressWarnings("unchecked")
+    public <T, M> MergeCheck checkMerge(int targetId, IntList ids, IngredientComponent<T, M> component, long capacity) {
         List<IIngredientStore<T, M>> stores = new ArrayList<>();
-        long used = 0;
+        if (targetId != NO_STORE) {
+            stores.add(getTarget(targetId, component).store());
+        }
         for (int id : ids) {
-            if (isHeldByBlock(id)) {
-                return false;
+            if ((targetId != NO_STORE && id == targetId) || isHeldByBlock(id)) {
+                return MergeCheck.HELD_BY_BLOCK;
             }
             IIngredientStore<?, ?> store = get(id);
             if (store == null) {
                 continue;
             }
             if (store.getComponent() != component) {
-                return false;
+                return MergeCheck.OTHER_COMPONENT;
             }
             stores.add((IIngredientStore<T, M>) store);
+        }
+        long used = 0;
+        for (IIngredientStore<T, M> store : stores) {
             used = LongMath.saturatedAdd(used, store.getUsed());
         }
         // Types that are in multiple stores only have their overhead once, so the merged contents can only use less
-        return used <= capacity || getMergedUsed(component, stores) <= capacity;
+        return used <= capacity || getMergedUsed(component, stores) <= capacity ? MergeCheck.OK : MergeCheck.DOES_NOT_FIT;
     }
 
     protected <T, M> long getMergedUsed(IngredientComponent<T, M> component, List<IIngredientStore<T, M>> stores) {
@@ -335,15 +365,69 @@ public class StoreManager {
      * @param <T> The instance type.
      * @param <M> The matching condition parameter.
      */
-    @SuppressWarnings("unchecked")
     public <T, M> int merge(IntList ids, IngredientComponent<T, M> component, long capacity) {
         IngredientStore<T, M> merged = new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component));
         List<CompoundTag> unknownEntries = new ArrayList<>();
+        IntList mergedIds = restoreInto(merged, NO_STORE, ids, unknownEntries);
+        int mergedId = merged.getTypeCount() > 0 || !unknownEntries.isEmpty()
+                ? add(new PersistedStore<>(merged, unknownEntries), StoreOwner.ITEM) : NO_STORE;
+        for (int id : mergedIds) {
+            delete(id);
+        }
+        return mergedId;
+    }
+
+    /**
+     * Merge stores into an existing store, change its capacity, and delete them.
+     * Stores that are missing, held by a block, or of another component are skipped and kept.
+     * Merged contents are not limited by the capacity,
+     * so check {@link #checkMerge(int, IntList, IngredientComponent, long)} first.
+     * @param targetId The store to merge into.
+     * @param ids Store ids.
+     * @param component The ingredient component of the target store.
+     * @param capacity The new capacity of the target store.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     * @throws IllegalArgumentException If the target store does not exist or has another component.
+     */
+    public <T, M> void mergeInto(int targetId, IntList ids, IngredientComponent<T, M> component, long capacity) throws IllegalArgumentException {
+        PersistedStore<T, M> target = getTarget(targetId, component);
+        List<CompoundTag> unknownEntries = new ArrayList<>(target.unknownEntries());
+        target.store().setCapacity(capacity);
+        IntList mergedIds = restoreInto(target.store(), targetId, ids, unknownEntries);
+        if (unknownEntries.size() != target.unknownEntries().size()) {
+            getSavedData(targetId).setUnknownEntries(unknownEntries);
+        }
+        StoreMeta meta = getMeta(targetId);
+        if (meta != null) {
+            getRegistry().put(targetId, meta.withCapacity(capacity));
+        }
+        for (int id : mergedIds) {
+            delete(id);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    protected <T, M> PersistedStore<T, M> getTarget(int targetId, IngredientComponent<T, M> component) throws IllegalArgumentException {
+        StoreSavedData data = getSavedData(targetId);
+        if (data == null || data.getData().store().getComponent() != component) {
+            throw new IllegalArgumentException("Store " + targetId + " does not exist or is not of " + component.getName());
+        }
+        return (PersistedStore<T, M>) data.getData();
+    }
+
+    /**
+     * Restore the contents of stores into a target store, in one batch.
+     * @return The ids of the stores that were restored, which must be deleted.
+     */
+    @SuppressWarnings("unchecked")
+    protected <T, M> IntList restoreInto(IngredientStore<T, M> target, int targetId, IntList ids, List<CompoundTag> unknownEntries) {
+        IngredientComponent<T, M> component = target.getComponent();
         IntList mergedIds = new IntArrayList();
-        merged.beginBatch();
+        target.beginBatch();
         try {
             for (int id : ids) {
-                if (isHeldByBlock(id)) {
+                if ((targetId != NO_STORE && id == targetId) || isHeldByBlock(id)) {
                     IntegratedStorage.clog(org.apache.logging.log4j.Level.WARN, "Store " + id + " is held by a block, so it is not merged");
                     continue;
                 }
@@ -358,20 +442,15 @@ public class StoreManager {
                 }
                 PersistedStore<T, M> source = (PersistedStore<T, M>) data.getData();
                 for (int slot = 0; slot < source.store().getTypeCount(); slot++) {
-                    merged.restore(source.store().getSlotPrototype(slot), source.store().getSlotQuantity(slot));
+                    target.restore(source.store().getSlotPrototype(slot), source.store().getSlotQuantity(slot));
                 }
                 source.unknownEntries().forEach(tag -> unknownEntries.add(tag.copy()));
                 mergedIds.add(id);
             }
         } finally {
-            merged.endBatch();
+            target.endBatch();
         }
-        int mergedId = merged.getTypeCount() > 0 || !unknownEntries.isEmpty()
-                ? add(new PersistedStore<>(merged, unknownEntries), StoreOwner.ITEM) : NO_STORE;
-        for (int id : mergedIds) {
-            delete(id);
-        }
-        return mergedId;
+        return mergedIds;
     }
 
     /**

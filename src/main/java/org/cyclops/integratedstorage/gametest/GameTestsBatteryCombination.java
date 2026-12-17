@@ -113,6 +113,30 @@ public class GameTestsBatteryCombination {
         helper.assertTrue(manager().getMeta(storeId) == null && manager().get(storeId) == null, "store " + storeId + " deleted");
     }
 
+    /**
+     * Replace an unused item store by a saved store with an extra entry of a removed mod.
+     * @return The saved store, with one unknown entry.
+     */
+    @SuppressWarnings("unchecked")
+    static PersistedStore<ItemStack, Integer> addUnknownEntry(GameTestHelper helper, int storeId) {
+        StoreSerializer<ItemStack, Integer> serializer = new StoreSerializer<>(IngredientComponent.ITEMSTACK);
+        CompoundTag tag = serializer.serialize(helper.getLevel().registryAccess(), new PersistedStore<>(
+                (IngredientStore<ItemStack, Integer>) manager().get(storeId, IngredientComponent.ITEMSTACK), List.of()));
+        CompoundTag missingItem = new CompoundTag();
+        missingItem.putString("id", "missingmod:thing");
+        missingItem.putInt("count", 1);
+        tag.getList(StoreSerializer.KEY_PALETTE, CompoundTag.TAG_COMPOUND).add(missingItem);
+        long[] counts = tag.getLongArray(StoreSerializer.KEY_COUNTS);
+        counts = Arrays.copyOf(counts, counts.length + 1);
+        counts[counts.length - 1] = 5;
+        tag.putLongArray(StoreSerializer.KEY_COUNTS, counts);
+        PersistedStore<ItemStack, Integer> withUnknown = serializer.deserialize(helper.getLevel().registryAccess(), tag, GeneralConfig.getCapacityPolicy(IngredientComponent.ITEMSTACK));
+        helper.assertValueEqual(withUnknown.unknownEntries().size(), 1, "unknown entry");
+        helper.assertTrue(manager().unloadIfUnused(storeId), "unloaded");
+        helper.getLevel().getServer().overworld().getDataStorage().set(StoreManager.getName(storeId), new StoreSavedData(withUnknown));
+        return withUnknown;
+    }
+
     static IIngredientStore<ItemStack, Integer> itemStore(GameTestHelper helper, ItemStack itemStack) {
         Integer storeId = itemStack.get(RegistryEntries.COMPONENT_STORE_ID);
         helper.assertTrue(storeId != null, "item has a store");
@@ -387,20 +411,7 @@ public class GameTestsBatteryCombination {
         int storeId = manager().create(IngredientComponent.ITEMSTACK, 100);
         manager().releaseToItem(storeId);
         manager().get(storeId, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 3), false);
-
-        // Replace the store by a saved store with an entry of a removed mod
-        StoreSerializer<ItemStack, Integer> serializer = new StoreSerializer<>(IngredientComponent.ITEMSTACK);
-        CompoundTag tag = serializer.serialize(helper.getLevel().registryAccess(), new PersistedStore<>(
-                (IngredientStore<ItemStack, Integer>) manager().get(storeId, IngredientComponent.ITEMSTACK), List.of()));
-        CompoundTag missingItem = new CompoundTag();
-        missingItem.putString("id", "missingmod:thing");
-        missingItem.putInt("count", 1);
-        tag.getList(StoreSerializer.KEY_PALETTE, CompoundTag.TAG_COMPOUND).add(missingItem);
-        tag.putLongArray(StoreSerializer.KEY_COUNTS, new long[]{3, 5});
-        PersistedStore<ItemStack, Integer> withUnknown = serializer.deserialize(helper.getLevel().registryAccess(), tag, GeneralConfig.getCapacityPolicy(IngredientComponent.ITEMSTACK));
-        helper.assertValueEqual(withUnknown.unknownEntries().size(), 1, "unknown entry");
-        helper.assertTrue(manager().unloadIfUnused(storeId), "unloaded");
-        helper.getLevel().getServer().overworld().getDataStorage().set(StoreManager.getName(storeId), new StoreSavedData(withUnknown));
+        PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, storeId);
 
         int mergedId = manager().merge(IntList.of(storeId), IngredientComponent.ITEMSTACK, 100);
         StoreSavedData merged = helper.getLevel().getServer().overworld().getDataStorage().get(StoreSavedData.FACTORY, StoreManager.getName(mergedId));

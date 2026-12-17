@@ -1,15 +1,21 @@
 package org.cyclops.integratedstorage.client.gui.container;
 
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.cyclops.cyclopscore.client.gui.component.input.WidgetNumberField;
 import org.cyclops.cyclopscore.client.gui.container.ContainerScreenExtended;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 import org.lwjgl.glfw.GLFW;
 
@@ -20,14 +26,23 @@ import org.lwjgl.glfw.GLFW;
 public class ContainerScreenIngredientBattery extends ContainerScreenExtended<ContainerIngredientBattery> {
 
     private static final int COLOR_TEXT = 0x404040;
+    private static final int COLOR_ERROR = 0xAA0000;
+    private static final int COLOR_GHOST = 0xA08B8B8B;
+    private static final int COLOR_GAIN = 0x1F8F1F;
+    private static final int COLOR_GLOW = 0x33D6F0;
+    // Fonts draw colors with almost no alpha as opaque
+    private static final float MIN_TEXT_ALPHA = 0.02F;
     private static final int FILL_X = 8;
     private static final int FILL_Y = 19;
     private static final int FILL_WIDTH = 160;
     private static final int FILL_HEIGHT = 10;
     private static final int FIELD_X = 98;
-    private static final int FIELD_PRIORITY_Y = 60;
-    private static final int FIELD_CHANNEL_Y = 80;
+    private static final int FIELD_PRIORITY_Y = 80;
+    private static final int FIELD_CHANNEL_Y = 100;
+    private static final int SLOT_SPRITE_U = 176;
+    private static final int SLOT_SPRITE_V = 0;
 
+    private final AbsorbAnimation absorbAnimation = new AbsorbAnimation();
     private WidgetNumberField numberFieldPriority = null;
     private WidgetNumberField numberFieldChannel = null;
 
@@ -47,7 +62,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     @Override
     protected int getBaseYSize() {
-        return 102;
+        return 216;
     }
 
     @Override
@@ -103,12 +118,38 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     }
 
     @Override
+    protected void containerTick() {
+        super.containerTick();
+        absorbAnimation.update(getMenu().getCapacity(), getMenu().getUsed(), Util.getMillis());
+    }
+
+    @Override
     protected void renderBg(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
         super.renderBg(guiGraphics, partialTicks, mouseX, mouseY);
-        long capacity = getMenu().getCapacity();
-        long used = getMenu().getUsed();
-        int fillWidth = capacity <= 0 ? 0 : (int) Math.ceil(FILL_WIDTH * Math.min(1D, (double) used / capacity));
+        double fill = AbsorbAnimation.getFill(getMenu().getUsed(), getMenu().getCapacity());
+        fill = absorbAnimation.getShownFill(fill, absorbAnimation.getProgress(Util.getMillis()));
+        int fillWidth = (int) Math.ceil(FILL_WIDTH * fill);
         guiGraphics.blit(getGuiTexture(), leftPos + FILL_X, topPos + FILL_Y, 0, getBaseYSize(), fillWidth, FILL_HEIGHT);
+
+        Slot slot = getMenu().getAbsorbSlot();
+        if (slot.isActive()) {
+            guiGraphics.blit(getGuiTexture(), leftPos + slot.x - 1, topPos + slot.y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, 18, 18);
+            if (!slot.hasItem()) {
+                // A faded battery shows what the slot is for
+                guiGraphics.renderFakeItem(new ItemStack(getMenu().getBlock()), leftPos + slot.x, topPos + slot.y);
+                guiGraphics.fill(RenderType.guiGhostRecipeOverlay(), leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, COLOR_GHOST);
+            }
+        }
+    }
+
+    @Override
+    protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+        Slot slot = getMenu().getAbsorbSlot();
+        if (hoveredSlot == slot && !slot.hasItem() && getMenu().getCarried().isEmpty()) {
+            guiGraphics.renderTooltip(font, font.split(Component.translatable("gui.integratedstorage.battery.absorb.info"), 200), mouseX, mouseY);
+            return;
+        }
+        super.renderTooltip(guiGraphics, mouseX, mouseY);
     }
 
     @Override
@@ -118,8 +159,74 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         guiGraphics.drawString(font, getQuantityText(), 8, 34, COLOR_TEXT, false);
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.types", getMenu().getTypeCount()), 8, 45, COLOR_TEXT, false);
 
+        Slot slot = getMenu().getAbsorbSlot();
+        if (slot.isActive()) {
+            BlockEntityIngredientBattery.AbsorbResult result = getMenu().getAbsorbResult();
+            if (result != null && slot.hasItem()) {
+                guiGraphics.drawString(font, Component.translatable(result.getTranslationKey()), 8, slot.y + 4, COLOR_ERROR, false);
+            } else {
+                // After absorbing, the gain is shown in place of the label
+                float progress = absorbAnimation.getProgress(Util.getMillis());
+                float gainAlpha = AbsorbAnimation.getGainAlpha(progress);
+                if (gainAlpha > MIN_TEXT_ALPHA) {
+                    guiGraphics.drawString(font, getGainText(), 8, slot.y + 4, argb(COLOR_GAIN, gainAlpha), false);
+                }
+                float labelAlpha = AbsorbAnimation.getLabelAlpha(progress);
+                if (labelAlpha > MIN_TEXT_ALPHA) {
+                    guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.absorb"), 8, slot.y + 4, argb(COLOR_TEXT, labelAlpha), false);
+                }
+            }
+        }
+
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.priority"), 8, FIELD_PRIORITY_Y + 3, COLOR_TEXT, false);
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.channel"), 8, FIELD_CHANNEL_Y + 3, COLOR_TEXT, false);
+
+        guiGraphics.drawString(font, playerInventoryTitle, ContainerIngredientBattery.INVENTORY_X, ContainerIngredientBattery.INVENTORY_Y - 11, COLOR_TEXT, false);
+
+        float progress = absorbAnimation.getProgress(Util.getMillis());
+        if (progress >= 0) {
+            renderBarAbsorbing(guiGraphics, AbsorbAnimation.getBarProgress(progress));
+        }
+    }
+
+    // The bar glows while a light band sweeps over it
+    protected void renderBarAbsorbing(GuiGraphics guiGraphics, float progress) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0, 0, 300);
+        float[] ringAlphas = {0.8F, 0.45F, 0.2F};
+        for (int i = 0; i < ringAlphas.length; i++) {
+            int offset = i + 2;
+            outline(guiGraphics, FILL_X - offset, FILL_Y - offset, FILL_X + FILL_WIDTH + offset, FILL_Y + FILL_HEIGHT + offset,
+                    argb(COLOR_GLOW, (1 - progress) * ringAlphas[i]));
+        }
+        int center = -12 + (int) ((FILL_WIDTH + 24) * AbsorbAnimation.easeOut(progress));
+        for (int dx = -10; dx <= 10; dx++) {
+            int x = center + dx;
+            if (x >= 0 && x < FILL_WIDTH) {
+                guiGraphics.fill(FILL_X + x, FILL_Y, FILL_X + x + 1, FILL_Y + FILL_HEIGHT, argb(0xFFFFFF, 0.75F * (1 - Math.abs(dx) / 10F)));
+            }
+        }
+        guiGraphics.pose().popPose();
+    }
+
+    protected static void outline(GuiGraphics guiGraphics, int x0, int y0, int x1, int y1, int color) {
+        guiGraphics.fill(x0, y0, x1, y0 + 1, color);
+        guiGraphics.fill(x0, y1 - 1, x1, y1, color);
+        guiGraphics.fill(x0, y0 + 1, x0 + 1, y1 - 1, color);
+        guiGraphics.fill(x1 - 1, y0 + 1, x1, y1 - 1, color);
+    }
+
+    protected static int argb(int rgb, float alpha) {
+        return ((int) (Mth.clamp(alpha, 0, 1) * 255) << 24) | rgb;
+    }
+
+    protected Component getGainText() {
+        Component capacity = Component.literal("+").append(getMenu().getBatteryType().formatQuantity(absorbAnimation.getGainedCapacity()));
+        if (absorbAnimation.getGainedUsed() <= 0) {
+            return capacity;
+        }
+        Component used = Component.literal("+").append(getMenu().getBatteryType().formatQuantity(absorbAnimation.getGainedUsed()));
+        return Component.translatable("gui.integratedstorage.battery.used", used, capacity);
     }
 
     protected Component getQuantityText() {

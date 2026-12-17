@@ -90,7 +90,7 @@ public class GameTestsBatteryNetwork {
                 .orElseThrow(() -> new GameTestAssertException("No ingredient network for " + component));
     }
 
-    private static boolean hasPosition(GameTestHelper helper, BlockPos cablePos, IngredientComponent<?, ?> component, BlockPos batteryPos) {
+    static boolean hasPosition(GameTestHelper helper, BlockPos cablePos, IngredientComponent<?, ?> component, BlockPos batteryPos) {
         return ingredientNetwork(helper, cablePos, component).getPositions(IPositionedAddonsNetwork.DEFAULT_CHANNEL).contains(partPos(helper, batteryPos));
     }
 
@@ -104,7 +104,7 @@ public class GameTestsBatteryNetwork {
     }
 
     // Networks only observe on demand, like when a part reads them. The index sums as a long, while iterating saturates.
-    private static long itemsInChannel(GameTestHelper helper, BlockPos cablePos, ItemStack prototype) {
+    static long itemsInChannel(GameTestHelper helper, BlockPos cablePos, ItemStack prototype) {
         IPositionedAddonsNetworkIngredients<ItemStack, Integer> network = ingredientNetwork(helper, cablePos, IngredientComponent.ITEMSTACK);
         network.scheduleObservation();
         return network.getChannelIndex(IPositionedAddonsNetwork.DEFAULT_CHANNEL).getQuantity(prototype);

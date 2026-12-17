@@ -6,7 +6,9 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import org.cyclops.integrateddynamics.core.recipe.type.RecipeCapacityCombinationBase;
 import org.cyclops.integratedstorage.RegistryEntries;
@@ -16,6 +18,7 @@ import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalLong;
 
 /**
  * Recipe for combining batteries of the same type into one battery with their summed capacity and contents.
@@ -36,6 +39,19 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
 
     public long getMaxCapacity() {
         return maxCapacity;
+    }
+
+    /**
+     * @param level The level.
+     * @param battery A battery item.
+     * @return The highest maximum capacity of the combination recipes for the battery, or empty if it has none.
+     */
+    public static OptionalLong getMaxCapacity(Level level, ItemStack battery) {
+        return level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
+                .map(RecipeHolder::value)
+                .filter(recipe -> recipe instanceof RecipeBatteryCombination combination && combination.getItem().test(battery))
+                .mapToLong(recipe -> ((RecipeBatteryCombination) recipe).getMaxCapacity())
+                .max();
     }
 
     @Override
