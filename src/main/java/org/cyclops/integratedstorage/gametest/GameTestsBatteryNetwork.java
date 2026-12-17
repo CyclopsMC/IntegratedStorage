@@ -59,11 +59,11 @@ public class GameTestsBatteryNetwork {
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
 
-    private static void cable(GameTestHelper helper, BlockPos pos) {
+    static void cable(GameTestHelper helper, BlockPos pos) {
         helper.setBlock(pos, org.cyclops.integrateddynamics.RegistryEntries.BLOCK_CABLE.value());
     }
 
-    private static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos, Block block) {
+    static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
         if (helper.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
             return battery;
@@ -72,20 +72,20 @@ public class GameTestsBatteryNetwork {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T, M> IIngredientStore<T, M> store(BlockEntityIngredientBattery battery) {
+    static <T, M> IIngredientStore<T, M> store(BlockEntityIngredientBattery battery) {
         return (IIngredientStore<T, M>) battery.getStore();
     }
 
-    private static PartPos partPos(GameTestHelper helper, BlockPos pos) {
+    static PartPos partPos(GameTestHelper helper, BlockPos pos) {
         return PartPos.of(helper.getLevel(), helper.absolutePos(pos), null);
     }
 
-    private static INetwork network(GameTestHelper helper, BlockPos cablePos) {
+    static INetwork network(GameTestHelper helper, BlockPos cablePos) {
         return NetworkHelpers.getNetwork(helper.getLevel(), helper.absolutePos(cablePos), null)
                 .orElseThrow(() -> new GameTestAssertException("No network at " + cablePos));
     }
 
-    private static <T, M> IPositionedAddonsNetworkIngredients<T, M> ingredientNetwork(GameTestHelper helper, BlockPos cablePos, IngredientComponent<T, M> component) {
+    static <T, M> IPositionedAddonsNetworkIngredients<T, M> ingredientNetwork(GameTestHelper helper, BlockPos cablePos, IngredientComponent<T, M> component) {
         return NetworkHelpers.getIngredientNetwork(Optional.of(network(helper, cablePos)), component)
                 .orElseThrow(() -> new GameTestAssertException("No ingredient network for " + component));
     }

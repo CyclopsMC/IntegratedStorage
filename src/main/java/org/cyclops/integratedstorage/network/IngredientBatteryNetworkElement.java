@@ -27,10 +27,14 @@ public class IngredientBatteryNetworkElement extends NetworkElementBase implemen
 
     private final DimPos pos;
     private final IngredientComponent<?, ?> component;
+    private int priority;
+    private int channel;
 
-    public IngredientBatteryNetworkElement(DimPos pos, IngredientComponent<?, ?> component) {
+    public IngredientBatteryNetworkElement(DimPos pos, IngredientComponent<?, ?> component, int priority, int channel) {
         this.pos = pos;
         this.component = component;
+        this.priority = priority;
+        this.channel = channel;
     }
 
     protected PartPos getPartPos() {
@@ -71,26 +75,28 @@ public class IngredientBatteryNetworkElement extends NetworkElementBase implemen
 
     }
 
+    protected boolean addPosition(IPositionedAddonsNetworkIngredients<?, ?> ingredientNetwork) {
+        PartPos partPos = getPartPos();
+        boolean added = ingredientNetwork.addPosition(partPos, getPriority(), getChannel());
+        ingredientNetwork.scheduleObservationForced(getChannel(), partPos);
+        return added;
+    }
+
+    protected void removePosition(IPositionedAddonsNetworkIngredients<?, ?> ingredientNetwork) {
+        PartPos partPos = getPartPos();
+        ingredientNetwork.scheduleObservationForced(getChannel(), partPos);
+        ingredientNetwork.removePosition(partPos);
+    }
+
     @Override
     public boolean onNetworkAddition(INetwork network) {
-        PartPos partPos = getPartPos();
         // Without a network for this component (no mod provides one), the battery only joins as a plain element.
-        return getIngredientNetwork(network)
-                .map(ingredientNetwork -> {
-                    boolean added = ingredientNetwork.addPosition(partPos, getPriority(), getChannel());
-                    ingredientNetwork.scheduleObservationForced(getChannel(), partPos);
-                    return added;
-                })
-                .orElse(true);
+        return getIngredientNetwork(network).map(this::addPosition).orElse(true);
     }
 
     @Override
     public void onNetworkRemoval(INetwork network) {
-        PartPos partPos = getPartPos();
-        getIngredientNetwork(network).ifPresent(ingredientNetwork -> {
-            ingredientNetwork.scheduleObservationForced(getChannel(), partPos);
-            ingredientNetwork.removePosition(partPos);
-        });
+        getIngredientNetwork(network).ifPresent(this::removePosition);
     }
 
     @Override
@@ -110,17 +116,22 @@ public class IngredientBatteryNetworkElement extends NetworkElementBase implemen
 
     @Override
     public void setPriorityAndChannel(INetwork network, int priority, int channel) {
-
+        // The ingredient network only reads the priority and channel of a position when it is added
+        Optional<? extends IPositionedAddonsNetworkIngredients<?, ?>> ingredientNetwork = getIngredientNetwork(network);
+        ingredientNetwork.ifPresent(this::removePosition);
+        this.priority = priority;
+        this.channel = channel;
+        ingredientNetwork.ifPresent(this::addPosition);
     }
 
     @Override
     public int getPriority() {
-        return 0;
+        return priority;
     }
 
     @Override
     public int getChannel() {
-        return IPositionedAddonsNetwork.DEFAULT_CHANNEL;
+        return channel;
     }
 
     @Override

@@ -4,11 +4,13 @@ import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 
 /**
  * Referenced registry entries.
@@ -27,5 +29,9 @@ public class RegistryEntries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COMPONENT_STORE_ID = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:store_id"));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> COMPONENT_CAPACITY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:capacity"));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ContentSummary>> COMPONENT_CONTENT_SUMMARY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:content_summary"));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COMPONENT_PRIORITY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:priority"));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COMPONENT_CHANNEL = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:channel"));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ContainerIngredientBattery>> CONTAINER_BATTERY = DeferredHolder.create(Registries.MENU, ResourceLocation.parse("integratedstorage:battery"));
 
 }
