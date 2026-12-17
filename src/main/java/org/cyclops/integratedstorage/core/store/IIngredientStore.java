@@ -48,7 +48,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
 
     /**
      * Insert the given instance.
-     * @param instance An instance.
+     * @param instance An instance. The store keeps its own copy, so the caller may still modify the instance afterwards.
      * @param simulate If the insertion should be simulated.
      * @return The remaining part of the instance that could not be inserted, or the empty instance.
      */
@@ -64,7 +64,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
      * @param simulate If the extraction should be simulated.
-     * @return The extracted instance, or the empty instance.
+     * @return The extracted instance, or the empty instance. The store keeps no reference to it, so the caller may modify it.
      */
     public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate);
 
@@ -73,7 +73,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
      * @param simulate If the extraction should be simulated.
-     * @return The extracted instance, or the empty instance.
+     * @return The extracted instance, or the empty instance. The store keeps no reference to it, so the caller may modify it.
      */
     public T extract(long maxQuantity, boolean simulate);
 
@@ -86,6 +86,20 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @return An iterator over prototypes and their counts.
      */
     public Iterator<Map.Entry<T, Long>> iterate();
+
+    /**
+     * Iterate over the entries that match the given prototype, in an unspecified order.
+     * This uses the same lookups as {@link #extract(Object, Object, long, boolean)}.
+     *
+     * The keys are the stored prototypes, which must not be modified.
+     * The store must not be modified during iteration.
+     *
+     * @param prototype A prototype, its quantity is ignored.
+     * @param matchCondition The condition under which entries must match the prototype.
+     *                       The primary quantifier is ignored.
+     * @return An iterator over matching prototypes and their counts.
+     */
+    public Iterator<Map.Entry<T, Long>> iterate(T prototype, M matchCondition);
 
     /**
      * @param slot A slot, from 0 to the type count minus one.

@@ -9,13 +9,24 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.apache.logging.log4j.Level;
+import org.cyclops.commoncapabilities.api.capability.Capabilities;
+import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.blockentity.CyclopsBlockEntity;
+import org.cyclops.cyclopscore.capability.registrar.BlockEntityCapabilityRegistrar;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
+import org.cyclops.integratedstorage.capability.fluid.FluidHandlerBattery;
+import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery;
+import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageHandlerBattery;
+import org.cyclops.integratedstorage.capability.item.ItemHandlerBattery;
+import org.cyclops.integratedstorage.capability.item.SlotlessItemHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.persist.IStoreHolder;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
@@ -25,6 +36,7 @@ import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import javax.annotation.Nullable;
+import java.util.function.Supplier;
 
 /**
  * A battery that holds a store from {@link StoreManager}.
@@ -46,6 +58,9 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
     private boolean dropped;
     @Nullable
     private IIngredientStore<?, ?> store;
+    @Nullable
+    private IngredientComponentStorageBattery<?, ?> ingredientStorage;
+    private final IngredientComponentStorageHandlerBattery ingredientStorageHandler = new IngredientComponentStorageHandlerBattery(this);
 
     public BlockEntityIngredientBattery(BlockEntityType<?> type, BlockPos blockPos, BlockState blockState) {
         super(type, blockPos, blockState);
@@ -93,6 +108,61 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
             store = resolve(StoreManager.getInstance(), getBatteryType().getIngredientComponent());
         }
         return store;
+    }
+
+    /**
+     * The same storage is returned for as long as the store does not change,
+     * so that change listeners such as networks do not resubscribe.
+     * @return The ingredient storage of this battery, or null on the client side or if this was removed.
+     */
+    @Nullable
+    public IngredientComponentStorageBattery<?, ?> getIngredientStorage() {
+        IIngredientStore<?, ?> currentStore = getStore();
+        if (currentStore == null) {
+            return null;
+        }
+        if (ingredientStorage == null || ingredientStorage.getStore() != currentStore) {
+            ingredientStorage = createIngredientStorage(currentStore, getBatteryType());
+        }
+        return ingredientStorage;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Nullable
+    protected <T, M> IngredientComponentStorageBattery<T, M> getIngredientStorage(IngredientComponent<T, M> component) {
+        return getBatteryType().getIngredientComponent() == component ? (IngredientComponentStorageBattery<T, M>) getIngredientStorage() : null;
+    }
+
+    /**
+     * @return An item handler for item batteries, or null otherwise.
+     */
+    @Nullable
+    public IItemHandler getItemHandler() {
+        IngredientComponentStorageBattery<ItemStack, Integer> storage = getIngredientStorage(IngredientComponent.ITEMSTACK);
+        return storage != null ? new ItemHandlerBattery(storage) : null;
+    }
+
+    /**
+     * @return A slotless item handler for item batteries, or null otherwise.
+     */
+    @Nullable
+    public ISlotlessItemHandler getSlotlessItemHandler() {
+        IngredientComponentStorageBattery<ItemStack, Integer> storage = getIngredientStorage(IngredientComponent.ITEMSTACK);
+        return storage != null ? new SlotlessItemHandlerBattery(storage) : null;
+    }
+
+    /**
+     * @return A fluid handler for fluid batteries, or null otherwise.
+     */
+    @Nullable
+    public IFluidHandler getFluidHandler() {
+        IngredientComponentStorageBattery<FluidStack, Integer> storage = getIngredientStorage(IngredientComponent.FLUIDSTACK);
+        return storage != null ? new FluidHandlerBattery(storage) : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    protected static <T, M> IngredientComponentStorageBattery<T, M> createIngredientStorage(IIngredientStore<?, ?> store, IBatteryType<T, M> batteryType) {
+        return new IngredientComponentStorageBattery<>((IIngredientStore<T, M>) store, batteryType);
     }
 
     @Nullable
@@ -159,6 +229,7 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
         if (claimed) {
             claimed = false;
             store = null;
+            ingredientStorage = null;
             StoreManager manager = StoreManager.getInstanceOrNull();
             if (manager != null) {
                 manager.removeReference(storeId);
@@ -282,6 +353,39 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
         }
         if (capacity != CAPACITY_UNSET) {
             tag.putLong(NBT_CAPACITY, capacity);
+        }
+    }
+
+    public static class CapabilityRegistrar extends BlockEntityCapabilityRegistrar<BlockEntityIngredientBattery> {
+        private final IBatteryType<?, ?> batteryType;
+
+        public CapabilityRegistrar(Supplier<BlockEntityType<? extends BlockEntityIngredientBattery>> blockEntityType, IBatteryType<?, ?> batteryType) {
+            super(blockEntityType);
+            this.batteryType = batteryType;
+        }
+
+        @Override
+        public void populate() {
+            add(
+                    Capabilities.IngredientComponentStorageHandler.BLOCK,
+                    (blockEntity, context) -> blockEntity.getIngredientStorage() != null ? blockEntity.ingredientStorageHandler : null
+            );
+            IngredientComponent<?, ?> component = batteryType.getIngredientComponent();
+            if (component == IngredientComponent.ITEMSTACK) {
+                add(
+                        net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                        (blockEntity, context) -> blockEntity.getItemHandler()
+                );
+                add(
+                        Capabilities.SlotlessItemHandler.BLOCK,
+                        (blockEntity, context) -> blockEntity.getSlotlessItemHandler()
+                );
+            } else if (component == IngredientComponent.FLUIDSTACK) {
+                add(
+                        net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
+                        (blockEntity, context) -> blockEntity.getFluidHandler()
+                );
+            }
         }
     }
 

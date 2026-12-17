@@ -1,13 +1,17 @@
 package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Lists;
+import com.google.common.collect.Sets;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestType;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import static org.cyclops.integratedstorage.core.store.TestIngredientStore.contents;
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
@@ -29,6 +33,16 @@ public class TestIngredientStoreIndex {
 
     private static TestType type(int i) {
         return TestType.of("type" + i);
+    }
+
+    private static Set<TestStack> matching(IIngredientStore<TestStack, Integer> store, TestStack prototype, int condition) {
+        Set<TestStack> matching = Sets.newHashSet();
+        Iterator<Map.Entry<TestStack, Long>> it = store.iterate(prototype, condition);
+        while (it.hasNext()) {
+            Map.Entry<TestStack, Long> entry = it.next();
+            matching.add(entry.getKey().withCount(entry.getValue()));
+        }
+        return matching;
     }
 
     @Before
@@ -65,6 +79,21 @@ public class TestIngredientStoreIndex {
         store.visits = 0;
         assertThat(store.extract(stack(type(7), 1), TYPE | QUANTITY, 10, false), is(stack(type(7), "v1", 10)));
         assertThat(store.visits, is(1));
+    }
+
+    @Test
+    public void testIterateUsesIndexes() {
+        assertThat(matching(store, stack(type(7), "v150", 1), EXACT), is(Set.of(stack(type(7), "v150", 10))));
+        assertThat(store.visits, is(0));
+
+        assertThat(matching(store, stack(type(7), 1), TYPE | QUANTITY).size(), is(VARIANTS));
+        assertThat(store.visits, is(VARIANTS));
+
+        store.visits = 0;
+        assertThat(matching(store, stack(type(7), "v150", 1), DATA).size(), is(TYPES));
+        assertThat(store.visits, is(TYPES * VARIANTS));
+
+        assertThat(matching(store, stack(type(7), "missing", 1), TYPE | DATA), is(Set.of()));
     }
 
     @Test
@@ -130,6 +159,7 @@ public class TestIngredientStoreIndex {
             } else if (operation < 95) {
                 assertThat(context, store.getQuantity(prototype, condition), is(model.getQuantity(prototype, condition)));
                 assertThat(context, store.contains(prototype, condition), is(model.contains(prototype, condition)));
+                assertThat(context, matching(store, prototype, condition), is(model.matching(prototype, condition)));
             } else if (operation < 99) {
                 long quantity = random.nextInt(50);
                 assertThat(context, store.extract(quantity, simulate), is(model.extract(stack(STONE, 1), ANY, quantity, simulate, COMPONENT.getMatcher().getEmptyInstance())));
@@ -179,6 +209,16 @@ public class TestIngredientStoreIndex {
 
         public long getUsed() {
             return entries.stream().mapToLong(TestStack::count).sum();
+        }
+
+        public Set<TestStack> matching(TestStack prototype, int condition) {
+            Set<TestStack> matching = Sets.newHashSet();
+            for (TestStack entry : entries) {
+                if (COMPONENT.getMatcher().matches(prototype, entry, condition & ~QUANTITY)) {
+                    matching.add(entry);
+                }
+            }
+            return matching;
         }
 
         private int indexOf(TestStack prototype) {

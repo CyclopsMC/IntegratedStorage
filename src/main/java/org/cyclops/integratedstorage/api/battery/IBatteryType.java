@@ -43,4 +43,13 @@ public interface IBatteryType<T, M> {
      */
     public Component formatQuantity(long quantity);
 
+    /**
+     * Instances that can not be stored are refused when they are inserted through a battery's capabilities.
+     * @param instance An instance.
+     * @return If the given instance may be stored in batteries of this type.
+     */
+    public default boolean canStore(T instance) {
+        return true;
+    }
+
 }

@@ -96,12 +96,19 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
         if (maxQuantity <= 0 || prototypes.getTypeCount() == 0) {
             return matcher.getEmptyInstance();
         }
-        return matcher.withQuantity(prototypes.getSlotPrototype(0), Math.min(maxQuantity, quantity));
+        T prototype = prototypes.getSlotPrototype(0);
+        T instance = matcher.withQuantity(prototype, Math.min(maxQuantity, quantity));
+        return instance == prototype ? matcher.copy(instance) : instance;
     }
 
     @Override
     public Iterator<Map.Entry<T, Long>> iterate() {
         return Iterators.transform(prototypes.iterate(), entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), quantity));
+    }
+
+    @Override
+    public Iterator<Map.Entry<T, Long>> iterate(T prototype, M matchCondition) {
+        return Iterators.transform(prototypes.iterate(prototype, matchCondition), entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), quantity));
     }
 
     @Override

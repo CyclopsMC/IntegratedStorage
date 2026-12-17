@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
@@ -110,6 +111,13 @@ public class GameTestsBattery {
         helper.assertTrue(BatteryTypes.REGISTRY.getBatteryType(IngredientComponent.ITEMSTACK) == BatteryTypes.ITEM, "item type");
         helper.assertTrue(BatteryTypes.REGISTRY.getBatteryType(IngredientComponent.FLUIDSTACK) == BatteryTypes.FLUID, "fluid type");
         helper.assertTrue(BatteryTypes.REGISTRY.getBatteryType(IngredientComponent.ENERGY) == null, "no energy type");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFormatQuantity(GameTestHelper helper) {
+        helper.assertValueEqual(BatteryTypes.ITEM.formatQuantity(1234567).getString(), "1,234,567", "items");
+        helper.assertValueEqual(BatteryTypes.FLUID.formatQuantity(1234567).getString(), Component.translatable("general.integratedstorage.fluid_amount", "1,234,567").getString(), "fluids");
         helper.succeed();
     }
 
