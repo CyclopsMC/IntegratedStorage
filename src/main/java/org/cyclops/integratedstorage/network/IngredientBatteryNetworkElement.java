@@ -8,6 +8,7 @@ import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
 import org.cyclops.integrateddynamics.api.network.INetwork;
 import org.cyclops.integrateddynamics.api.network.INetworkElement;
+import org.cyclops.integrateddynamics.api.network.IPositionedAddonNetworkElement;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngredients;
 import org.cyclops.integrateddynamics.api.part.PartPos;
@@ -22,7 +23,7 @@ import java.util.Optional;
  * Adds the storage of a battery as a position to the ingredient network of the battery's component.
  * @author rubensworks
  */
-public class IngredientBatteryNetworkElement extends NetworkElementBase {
+public class IngredientBatteryNetworkElement extends NetworkElementBase implements IPositionedAddonNetworkElement {
 
     private final DimPos pos;
     private final IngredientComponent<?, ?> component;
@@ -90,6 +91,11 @@ public class IngredientBatteryNetworkElement extends NetworkElementBase {
             ingredientNetwork.scheduleObservationForced(getChannel(), partPos);
             ingredientNetwork.removePosition(partPos);
         });
+    }
+
+    @Override
+    public boolean isPositionedIn(IPositionedAddonsNetwork network) {
+        return network.hasPosition(getPartPos());
     }
 
     @Override

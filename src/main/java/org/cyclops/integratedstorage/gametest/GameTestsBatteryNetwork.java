@@ -26,6 +26,8 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.integrateddynamics.api.network.INetwork;
+import org.cyclops.integrateddynamics.api.network.INetworkElementProvider;
+import org.cyclops.integrateddynamics.api.network.IPositionedAddonNetworkElement;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngredients;
 import org.cyclops.integrateddynamics.api.part.IPartType;
@@ -268,6 +270,34 @@ public class GameTestsBatteryNetwork {
         store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
         placeItemInterface(helper, BATTERY, Direction.WEST);
         assertCountedOnce(helper, CABLE);
+    }
+
+    private static IPositionedAddonNetworkElement positionedAddonElement(GameTestHelper helper, BlockPos pos) {
+        BlockPos absolutePos = helper.absolutePos(pos);
+        INetworkElementProvider provider = helper.getLevel().getCapability(org.cyclops.integrateddynamics.Capabilities.NetworkElementProvider.BLOCK, absolutePos, null);
+        if (provider == null) {
+            throw new GameTestAssertException("No network element provider at " + pos);
+        }
+        return provider.createNetworkElements(helper.getLevel(), absolutePos).stream()
+                .filter(element -> element instanceof IPositionedAddonNetworkElement)
+                .map(element -> (IPositionedAddonNetworkElement) element)
+                .findFirst()
+                .orElseThrow(() -> new GameTestAssertException("No positioned addon element at " + pos));
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testBatteryPositionedInOwnNetworkOnly(GameTestHelper helper) {
+        cable(helper, CABLE);
+        cable(helper, CABLE.west(2));
+        battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    IPositionedAddonNetworkElement element = positionedAddonElement(helper, BATTERY);
+                    helper.assertTrue(element.isPositionedIn(ingredientNetwork(helper, CABLE, IngredientComponent.ITEMSTACK)), "battery is positioned in its item network");
+                    helper.assertFalse(element.isPositionedIn(ingredientNetwork(helper, CABLE, IngredientComponent.FLUIDSTACK)), "battery is not positioned in the fluid network");
+                    helper.assertFalse(element.isPositionedIn(ingredientNetwork(helper, CABLE.west(2), IngredientComponent.ITEMSTACK)), "battery is not positioned in another network");
+                })
+                .thenSucceed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
