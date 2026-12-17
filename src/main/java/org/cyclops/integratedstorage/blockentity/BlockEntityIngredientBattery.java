@@ -16,8 +16,11 @@ import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.capability.Capabilities;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
-import org.cyclops.cyclopscore.blockentity.CyclopsBlockEntity;
-import org.cyclops.cyclopscore.capability.registrar.BlockEntityCapabilityRegistrar;
+import org.cyclops.cyclopscore.datastructure.DimPos;
+import org.cyclops.integrateddynamics.api.network.INetworkElement;
+import org.cyclops.integrateddynamics.api.network.INetworkElementProvider;
+import org.cyclops.integrateddynamics.capability.networkelementprovider.NetworkElementProviderSingleton;
+import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -34,6 +37,7 @@ import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
 import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.network.IngredientBatteryNetworkElement;
 
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
@@ -45,7 +49,7 @@ import java.util.function.Supplier;
  *
  * @author rubensworks
  */
-public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements IStoreHolder {
+public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder {
 
     public static final String NBT_STORE_ID = "StoreId";
     public static final String NBT_CAPACITY = "Capacity";
@@ -68,6 +72,16 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
 
     protected BlockIngredientBattery getBlock() {
         return (BlockIngredientBattery) getBlockState().getBlock();
+    }
+
+    @Override
+    public INetworkElementProvider getNetworkElementProvider() {
+        return new NetworkElementProviderSingleton() {
+            @Override
+            public INetworkElement createNetworkElement(net.minecraft.world.level.Level level, BlockPos blockPos) {
+                return new IngredientBatteryNetworkElement(DimPos.of(level, blockPos), getBatteryType().getIngredientComponent());
+            }
+        };
     }
 
     public IBatteryType<?, ?> getBatteryType() {
@@ -239,7 +253,13 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
 
     protected void setStoreId(int id) {
         if (id != storeId) {
+            boolean wasClaimed = claimed;
             detach();
+            // A store can already be claimed during placement, such as by a network, before the item's store is applied
+            StoreManager manager = StoreManager.getInstanceOrNull();
+            if (wasClaimed && manager != null && isOwnedByThisBlock(manager, storeId)) {
+                deleteIfEmpty(manager, storeId);
+            }
             storeId = id;
         }
     }
@@ -272,19 +292,32 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
      */
     protected void onRemovedFromLevel() {
         StoreManager manager = StoreManager.getInstanceOrNull();
-        if (manager == null || level == null || level.isClientSide() || storeId == StoreManager.NO_STORE) {
+        if (manager == null || level == null || level.isClientSide() || storeId == StoreManager.NO_STORE
+                || !isOwnedByThisBlock(manager, storeId)) {
             return;
         }
-        StoreMeta meta = manager.getMeta(storeId);
-        if (meta == null || !meta.owner().equals(new StoreOwner.Block(level.dimension(), getBlockPos()))) {
-            return;
-        }
-        IIngredientStore<?, ?> removedStore = manager.get(storeId);
-        if (removedStore != null && removedStore.getTypeCount() == 0) {
-            manager.delete(storeId);
-        } else if (dropped) {
+        if (!deleteIfEmpty(manager, storeId) && dropped) {
             manager.releaseToItem(storeId);
         }
+    }
+
+    protected boolean isOwnedByThisBlock(StoreManager manager, int id) {
+        StoreMeta meta = manager.getMeta(id);
+        return level != null && meta != null && meta.owner().equals(new StoreOwner.Block(level.dimension(), getBlockPos()));
+    }
+
+    /**
+     * @param manager The store manager.
+     * @param id A store id.
+     * @return If the store was empty, and therefore deleted.
+     */
+    protected boolean deleteIfEmpty(StoreManager manager, int id) {
+        IIngredientStore<?, ?> currentStore = manager.get(id);
+        if (currentStore != null && currentStore.getTypeCount() == 0) {
+            manager.delete(id);
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -356,7 +389,7 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
         }
     }
 
-    public static class CapabilityRegistrar extends BlockEntityCapabilityRegistrar<BlockEntityIngredientBattery> {
+    public static class CapabilityRegistrar extends BlockEntityCableConnectable.CapabilityRegistrar<BlockEntityIngredientBattery> {
         private final IBatteryType<?, ?> batteryType;
 
         public CapabilityRegistrar(Supplier<BlockEntityType<? extends BlockEntityIngredientBattery>> blockEntityType, IBatteryType<?, ?> batteryType) {
@@ -366,6 +399,11 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
 
         @Override
         public void populate() {
+            super.populate();
+            add(
+                    org.cyclops.integrateddynamics.Capabilities.NetworkElementProvider.BLOCK,
+                    (blockEntity, context) -> blockEntity.getNetworkElementProvider()
+            );
             add(
                     Capabilities.IngredientComponentStorageHandler.BLOCK,
                     (blockEntity, context) -> blockEntity.getIngredientStorage() != null ? blockEntity.ingredientStorageHandler : null

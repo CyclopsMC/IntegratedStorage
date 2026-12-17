@@ -52,17 +52,17 @@ public class GameTestsBattery {
     private static final BlockPos POS_A = new BlockPos(2, 1, 2);
     private static final BlockPos POS_B = new BlockPos(6, 1, 6);
 
-    private static StoreManager manager() {
+    static StoreManager manager() {
         return StoreManager.getInstance();
     }
 
-    private static FakePlayer player(GameTestHelper helper, GameType gameType) {
+    static FakePlayer player(GameTestHelper helper, GameType gameType) {
         FakePlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "integratedstorage_test"));
         player.setGameMode(gameType);
         return player;
     }
 
-    private static BlockEntityIngredientBattery place(GameTestHelper helper, BlockPos pos, ItemStack itemStack) {
+    static BlockEntityIngredientBattery place(GameTestHelper helper, BlockPos pos, ItemStack itemStack) {
         BlockPos absolutePos = helper.absolutePos(pos);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absolutePos), Direction.UP, absolutePos, false);
         FakePlayer player = player(helper, GameType.SURVIVAL);
@@ -82,23 +82,23 @@ public class GameTestsBattery {
         return (IIngredientStore<ItemStack, Integer>) battery.getStore();
     }
 
-    private static void breakBlock(GameTestHelper helper, BlockPos pos, GameType gameType) {
+    static void breakBlock(GameTestHelper helper, BlockPos pos, GameType gameType) {
         player(helper, gameType).gameMode.destroyBlock(helper.absolutePos(pos));
     }
 
-    private static List<ItemStack> drops(GameTestHelper helper, BlockPos pos) {
+    static List<ItemStack> drops(GameTestHelper helper, BlockPos pos) {
         return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(pos)).inflate(2)).stream()
                 .map(ItemEntity::getItem)
                 .toList();
     }
 
-    private static ItemStack singleDrop(GameTestHelper helper, BlockPos pos) {
+    static ItemStack singleDrop(GameTestHelper helper, BlockPos pos) {
         List<ItemStack> drops = drops(helper, pos);
         helper.assertValueEqual(drops.size(), 1, "dropped items");
         return drops.get(0);
     }
 
-    private static StoreOwner owner(GameTestHelper helper, BlockPos pos) {
+    static StoreOwner owner(GameTestHelper helper, BlockPos pos) {
         return new StoreOwner.Block(helper.getLevel().dimension(), helper.absolutePos(pos));
     }
 
