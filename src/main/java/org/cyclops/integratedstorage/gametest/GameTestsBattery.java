@@ -56,7 +56,7 @@ public class GameTestsBattery {
         return StoreManager.getInstance();
     }
 
-    private static FakePlayer player(GameTestHelper helper, GameType gameType) {
+    static FakePlayer player(GameTestHelper helper, GameType gameType) {
         FakePlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "integratedstorage_test"));
         player.setGameMode(gameType);
         return player;

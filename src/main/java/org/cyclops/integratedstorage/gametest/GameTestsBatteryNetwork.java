@@ -1,16 +1,23 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -21,10 +28,12 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.integrateddynamics.api.network.INetwork;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngredients;
+import org.cyclops.integrateddynamics.api.part.IPartType;
 import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integrateddynamics.core.network.IngredientObserver;
 import org.cyclops.integrateddynamics.core.network.PositionedAddonsNetworkIngredients;
+import org.cyclops.integrateddynamics.core.part.PartTypes;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -232,6 +241,33 @@ public class GameTestsBatteryNetwork {
         cable(helper, CABLE);
         GameTestsBattery.place(helper, BATTERY, GameTestsBattery.singleDrop(helper, sourcePos));
         helper.succeedWhen(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), 10L, "stone in the network"));
+    }
+
+    // Interfaces are how Integrated Tunnels adds storage blocks to a network, placed here like a player does
+    private static void placeItemInterface(GameTestHelper helper, BlockPos clickedPos, Direction clickedFace) {
+        IPartType<?, ?> partType = PartTypes.REGISTRY.getPartType(ResourceLocation.parse("integratedtunnels:interface_item"));
+        ItemStack itemStack = new ItemStack(partType.getItem());
+        FakePlayer player = GameTestsBattery.player(helper, GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, itemStack);
+        BlockPos absolutePos = helper.absolutePos(clickedPos);
+        Vec3 hit = Vec3.atCenterOf(absolutePos).relative(clickedFace, 0.5);
+        itemStack.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, clickedFace, absolutePos, false)));
+    }
+
+    private static void assertCountedOnce(GameTestHelper helper, BlockPos cablePos) {
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(itemsInChannel(helper, cablePos, new ItemStack(Items.STONE)) >= 10L, "stone in the network"))
+                .thenIdle(40)
+                .thenExecute(() -> helper.assertValueEqual(itemsInChannel(helper, cablePos, new ItemStack(Items.STONE)), 10L, "stone in the network"))
+                .thenSucceed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testInterfacePlacedOnBatteryCountsOnce(GameTestHelper helper) {
+        cable(helper, CABLE);
+        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        placeItemInterface(helper, BATTERY, Direction.WEST);
+        assertCountedOnce(helper, CABLE);
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
