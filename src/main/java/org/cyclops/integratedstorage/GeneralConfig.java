@@ -37,6 +37,9 @@ public class GeneralConfig extends DummyConfig {
     @ConfigurableProperty(category = "general", comment = "If placed item batteries show the icons of their largest item types.", configLocation = ModConfig.Type.CLIENT)
     public static boolean itemBatteryRenderIcons = true;
 
+    @ConfigurableProperty(category = "general", comment = "If placed item batteries show their item types one after another on a turning drum, instead of their largest item types at once.", configLocation = ModConfig.Type.CLIENT)
+    public static boolean itemBatteryIconCarousel = true;
+
     public GeneralConfig() {
         super(IntegratedStorage._instance, "general");
     }

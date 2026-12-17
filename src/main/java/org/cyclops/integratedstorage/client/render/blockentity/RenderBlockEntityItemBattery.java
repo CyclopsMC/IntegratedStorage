@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
@@ -21,7 +22,7 @@ import java.util.List;
 
 /**
  * Renders the fill level of an item battery in the average color of its contents,
- * and the icons of its largest item types, in the window of its side faces.
+ * and the icons of its largest item types, at once or one after another, in the window of its side faces.
  * @author rubensworks
  */
 public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBatteryBase {
@@ -122,8 +123,9 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         float minY = getFillHeightMin();
         float bandHeight = Math.max(MIN_BAND_HEIGHT, getFillHeight(battery) - minY);
         float iconsHeight = Math.min(WINDOW_HEIGHT, Math.max(MIN_ICONS_HEIGHT, bandHeight));
-        List<IconLayout.Icon> icons = renderIcons ? getIcons(entries, minY, iconsHeight) : List.of();
-        float maxY = minY + (icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight));
+        boolean carousel = renderIcons && GeneralConfig.itemBatteryIconCarousel && !entries.isEmpty();
+        List<IconLayout.Icon> icons = renderIcons && !carousel ? getIcons(entries, minY, iconsHeight) : List.of();
+        float maxY = minY + (carousel ? WINDOW_HEIGHT : icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight));
 
         int color = renderFill ? getColor(entries) : COLOR_WHITE;
         TextureAtlasSprite fill = getSprite(TEXTURE_FILL);
@@ -134,20 +136,26 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
                 renderWindowBand(poseStack, buffer, side, WINDOW, minY, minY + bandHeight, OFFSET_CONTENTS, fill,
                         getShadedColor(battery, side, color), light);
             }
-            if (!icons.isEmpty()) {
+            if (carousel) {
+                renderCarousel(battery, partialTicks, poseStack, buffer, side, entries, light);
+            } else if (!icons.isEmpty()) {
                 renderIcons(battery, poseStack, buffer, side, entries, icons, light);
             }
             renderWindowBand(poseStack, buffer, side, WINDOW, minY, maxY, OFFSET_SHADE, shade, COLOR_WHITE, light);
         }
     }
 
-    protected void renderIcons(BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
-                               List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, int light) {
-        // Move to the face, where x is the face width as seen from outside, y the block height, and z the distance in front
+    // Move to the face, where x is the face width as seen from outside, y the block height, and z the distance in front
+    protected void pushIconsPose(PoseStack poseStack, Direction side) {
         poseStack.pushPose();
         poseStack.translate(0.5F, 0, 0.5F);
         poseStack.mulPose(Axis.YP.rotationDegrees(-side.toYRot()));
         poseStack.translate(-0.5F, 0, 0.5F + OFFSET_ICONS);
+    }
+
+    protected void renderIcons(BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
+                               List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, int light) {
+        pushIconsPose(poseStack, side);
         for (IconLayout.Icon icon : icons) {
             poseStack.pushPose();
             poseStack.translate(icon.x() + icon.size() / 2, icon.y() + icon.size() / 2, 0);
@@ -155,6 +163,38 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
             // Flatten the model, but keep its normals, so that the sides of blocks are lit differently
             poseStack.last().pose().scale(1, 1, ICON_DEPTH);
             itemRenderer.renderStatic(entries.get(icon.index()).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
+                    poseStack, buffer, battery.getLevel(), 0);
+            poseStack.popPose();
+        }
+        poseStack.popPose();
+    }
+
+    protected void renderCarousel(BlockEntityIngredientBattery battery, float partialTicks, PoseStack poseStack, MultiBufferSource buffer,
+                                  Direction side, List<ContentSummary.Entry<ItemStack>> entries, int light) {
+        int count = entries.size();
+        // Batteries next to each other do not turn at the same time
+        long ticks = battery.getLevel().getGameTime() + Math.floorMod(Mth.getSeed(battery.getBlockPos()), IconCarousel.PERIOD_TICKS);
+        float position = IconCarousel.getPosition(ticks, partialTicks, count);
+        float size = IconCarousel.getFaceSize(WINDOW_HEIGHT);
+        float apothem = IconCarousel.getApothem(size);
+        float centerX = WINDOW_X + WINDOW_WIDTH / 2;
+        float centerY = getFillHeightMin() + WINDOW_HEIGHT / 2;
+        pushIconsPose(poseStack, side);
+        for (int i = 0; i < count; i++) {
+            float offset = IconCarousel.getOffset(i, position, count);
+            if (!IconCarousel.isVisible(offset, count)) {
+                continue;
+            }
+            float angle = offset * IconCarousel.STEP;
+            poseStack.pushPose();
+            // Project the drum onto the face
+            poseStack.translate(centerX, centerY + apothem * Mth.sin(angle), 0);
+            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
+            poseStack.mulPose(Axis.XP.rotation(-angle));
+            // Flatten the model onto its face of the drum, but keep its normals, so that it is shaded like in a GUI
+            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
+            poseStack.scale(size, size, size);
+            itemRenderer.renderStatic(entries.get(i).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
                     poseStack, buffer, battery.getLevel(), 0);
             poseStack.popPose();
         }
