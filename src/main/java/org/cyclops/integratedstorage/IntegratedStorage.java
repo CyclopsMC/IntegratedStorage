@@ -18,11 +18,14 @@ import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
 import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
+import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
+import org.cyclops.integratedstorage.component.DataComponentPriorityConfig;
 import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
 import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBatteryConfig;
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
@@ -73,8 +76,12 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentStoreIdConfig());
         configHandler.addConfigurable(new DataComponentCapacityConfig());
         configHandler.addConfigurable(new DataComponentContentSummaryConfig());
+        configHandler.addConfigurable(new DataComponentPriorityConfig());
+        configHandler.addConfigurable(new DataComponentChannelConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
+
+        configHandler.addConfigurable(new ContainerIngredientBatteryConfig());
     }
 
     @Override

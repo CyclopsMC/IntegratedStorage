@@ -2,6 +2,8 @@ package org.cyclops.integratedstorage.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -11,6 +13,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import org.cyclops.cyclopscore.block.IBlockGui;
 import org.cyclops.integrateddynamics.core.block.BlockContainerCabled;
 import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -23,7 +27,7 @@ import java.util.function.Supplier;
  * A battery that stores ingredients of a battery type.
  * @author rubensworks
  */
-public class BlockIngredientBattery extends BlockContainerCabled {
+public class BlockIngredientBattery extends BlockContainerCabled implements IBlockGui {
 
     private final IBatteryType<?, ?> batteryType;
     private final boolean creative;
@@ -59,6 +63,21 @@ public class BlockIngredientBattery extends BlockContainerCabled {
      */
     public boolean isCreative() {
         return creative;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        InteractionResult result = super.useWithoutItem(state, level, pos, player, hit);
+        if (result.consumesAction()) {
+            return result;
+        }
+        // Sneaking passes, so that it stays free for interactions with items
+        return IBlockGui.onBlockActivatedHook(this, this::getMenuProvider, state, level, pos, player, hit);
+    }
+
+    @Override
+    public void writeExtraGuiData(FriendlyByteBuf packetBuffer, Level level, Player player, BlockPos pos, BlockHitResult hit) {
+        packetBuffer.writeResourceLocation(batteryType.getId());
     }
 
     @Override

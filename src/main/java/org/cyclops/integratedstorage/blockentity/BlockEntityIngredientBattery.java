@@ -5,6 +5,11 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -19,8 +24,10 @@ import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
 import org.cyclops.integrateddynamics.api.network.INetworkElement;
 import org.cyclops.integrateddynamics.api.network.INetworkElementProvider;
+import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.capability.networkelementprovider.NetworkElementProviderSingleton;
 import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
+import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -37,6 +44,7 @@ import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
 import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 import org.cyclops.integratedstorage.network.IngredientBatteryNetworkElement;
 
 import javax.annotation.Nullable;
@@ -45,18 +53,25 @@ import java.util.function.Supplier;
 /**
  * A battery that holds a store from {@link StoreManager}.
  *
- * Only the store id and the capacity are saved in this block entity, the contents are saved in the store.
+ * Only the store id, the capacity and the network settings are saved in this block entity,
+ * the contents are saved in the store.
  *
  * @author rubensworks
  */
-public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder {
+public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder, MenuProvider {
 
     public static final String NBT_STORE_ID = "StoreId";
     public static final String NBT_CAPACITY = "Capacity";
+    public static final String NBT_PRIORITY = "Priority";
+    public static final String NBT_CHANNEL = "Channel";
+    public static final int DEFAULT_PRIORITY = 0;
+    public static final int DEFAULT_CHANNEL = IPositionedAddonsNetwork.DEFAULT_CHANNEL;
     private static final long CAPACITY_UNSET = -1;
 
     private int storeId = StoreManager.NO_STORE;
     private long capacity = CAPACITY_UNSET;
+    private int priority = DEFAULT_PRIORITY;
+    private int channel = DEFAULT_CHANNEL;
     private boolean claimed;
     private boolean unloading;
     private boolean dropped;
@@ -79,9 +94,13 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         return new NetworkElementProviderSingleton() {
             @Override
             public INetworkElement createNetworkElement(net.minecraft.world.level.Level level, BlockPos blockPos) {
-                return new IngredientBatteryNetworkElement(DimPos.of(level, blockPos), getBatteryType().getIngredientComponent());
+                return createBatteryNetworkElement(level);
             }
         };
+    }
+
+    protected IngredientBatteryNetworkElement createBatteryNetworkElement(net.minecraft.world.level.Level level) {
+        return new IngredientBatteryNetworkElement(DimPos.of(level, getBlockPos()), getBatteryType().getIngredientComponent(), priority, channel);
     }
 
     public IBatteryType<?, ?> getBatteryType() {
@@ -104,6 +123,40 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             return Long.MAX_VALUE;
         }
         return capacity == CAPACITY_UNSET ? getBatteryType().getBaseCapacity() : capacity;
+    }
+
+    /**
+     * @return The priority of this battery in the network, higher priorities are used first.
+     */
+    public int getPriority() {
+        return priority;
+    }
+
+    /**
+     * @return The network channel on which the contents of this battery are available.
+     */
+    public int getChannel() {
+        return channel;
+    }
+
+    /**
+     * Change the network settings of this battery, and move it to its new position in the network.
+     * @param priority The new priority.
+     * @param channel The new channel.
+     */
+    public void setPriorityAndChannel(int priority, int channel) {
+        if (priority == this.priority && channel == this.channel) {
+            return;
+        }
+        if (level != null && !level.isClientSide()) {
+            // The element is created with the old settings, so that it leaves its old position
+            IngredientBatteryNetworkElement element = createBatteryNetworkElement(level);
+            NetworkHelpers.getNetwork(level, getBlockPos(), null)
+                    .ifPresent(network -> network.setPriorityAndChannel(element, priority, channel));
+        }
+        this.priority = priority;
+        this.channel = channel;
+        setChanged();
     }
 
     @Override
@@ -329,6 +382,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (!isCreative()) {
             itemStack.set(RegistryEntries.COMPONENT_CAPACITY, getCapacity());
         }
+        writeSettingsToItem(itemStack);
         StoreManager manager = StoreManager.getInstanceOrNull();
         if (manager == null || storeId == StoreManager.NO_STORE) {
             return;
@@ -346,11 +400,23 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         }
     }
 
+    // Default settings are not written, so that items of new batteries keep stacking
+    protected void writeSettingsToItem(ItemStack itemStack) {
+        if (priority != DEFAULT_PRIORITY) {
+            itemStack.set(RegistryEntries.COMPONENT_PRIORITY, priority);
+        }
+        if (channel != DEFAULT_CHANNEL) {
+            itemStack.set(RegistryEntries.COMPONENT_CHANNEL, channel);
+        }
+    }
+
     @Override
     protected void applyImplicitComponents(DataComponentInput componentInput) {
         super.applyImplicitComponents(componentInput);
         setStoreId(componentInput.getOrDefault(RegistryEntries.COMPONENT_STORE_ID, StoreManager.NO_STORE));
         capacity = componentInput.getOrDefault(RegistryEntries.COMPONENT_CAPACITY, CAPACITY_UNSET);
+        priority = componentInput.getOrDefault(RegistryEntries.COMPONENT_PRIORITY, DEFAULT_PRIORITY);
+        channel = componentInput.getOrDefault(RegistryEntries.COMPONENT_CHANNEL, DEFAULT_CHANNEL);
     }
 
     @Override
@@ -362,6 +428,12 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (!isCreative()) {
             components.set(RegistryEntries.COMPONENT_CAPACITY, getCapacity());
         }
+        if (priority != DEFAULT_PRIORITY) {
+            components.set(RegistryEntries.COMPONENT_PRIORITY, priority);
+        }
+        if (channel != DEFAULT_CHANNEL) {
+            components.set(RegistryEntries.COMPONENT_CHANNEL, channel);
+        }
     }
 
     @Override
@@ -369,6 +441,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         super.removeComponentsFromTag(tag);
         tag.remove(NBT_STORE_ID);
         tag.remove(NBT_CAPACITY);
+        tag.remove(NBT_PRIORITY);
+        tag.remove(NBT_CHANNEL);
     }
 
     @Override
@@ -376,6 +450,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         super.read(tag, provider);
         setStoreId(tag.contains(NBT_STORE_ID, Tag.TAG_INT) ? tag.getInt(NBT_STORE_ID) : StoreManager.NO_STORE);
         capacity = tag.contains(NBT_CAPACITY, Tag.TAG_LONG) ? tag.getLong(NBT_CAPACITY) : CAPACITY_UNSET;
+        priority = tag.contains(NBT_PRIORITY, Tag.TAG_INT) ? tag.getInt(NBT_PRIORITY) : DEFAULT_PRIORITY;
+        channel = tag.contains(NBT_CHANNEL, Tag.TAG_INT) ? tag.getInt(NBT_CHANNEL) : DEFAULT_CHANNEL;
     }
 
     @Override
@@ -387,6 +463,23 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (capacity != CAPACITY_UNSET) {
             tag.putLong(NBT_CAPACITY, capacity);
         }
+        if (priority != DEFAULT_PRIORITY) {
+            tag.putInt(NBT_PRIORITY, priority);
+        }
+        if (channel != DEFAULT_CHANNEL) {
+            tag.putInt(NBT_CHANNEL, channel);
+        }
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return getBlockState().getBlock().getName();
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) {
+        return new ContainerIngredientBattery(id, playerInventory, this);
     }
 
     public static class CapabilityRegistrar extends BlockEntityCableConnectable.CapabilityRegistrar<BlockEntityIngredientBattery> {
