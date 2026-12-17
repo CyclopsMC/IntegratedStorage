@@ -15,5 +15,12 @@
   "gui.integratedstorage.battery.priority": "Priority",
   "gui.integratedstorage.battery.priority.info": "Batteries with a higher priority are filled and emptied first by the network.",
   "gui.integratedstorage.battery.channel": "Channel",
-  "gui.integratedstorage.battery.channel.info": "The network channel on which the contents of this battery are available."
+  "gui.integratedstorage.battery.channel.info": "The network channel on which the contents of this battery are available.",
+  "gui.integratedstorage.battery.upgrade": "Upgrade",
+  "gui.integratedstorage.battery.upgrade.info": "Put batteries of this type here to add their capacity and contents to this battery.",
+  "gui.integratedstorage.battery.upgrade.max_capacity": "Maximum capacity reached",
+  "gui.integratedstorage.battery.upgrade.does_not_fit": "Its contents do not fit",
+  "gui.integratedstorage.battery.upgrade.in_use": "Its contents are in use",
+  "gui.integratedstorage.battery.upgrade.invalid": "Can not be absorbed",
+  "gui.integratedstorage.battery.upgrade.disabled": "Upgrading is disabled"
 }

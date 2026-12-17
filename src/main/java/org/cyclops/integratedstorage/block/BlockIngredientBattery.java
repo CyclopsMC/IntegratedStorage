@@ -2,6 +2,7 @@ package org.cyclops.integratedstorage.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -77,7 +78,7 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
 
     @Override
     public void writeExtraGuiData(FriendlyByteBuf packetBuffer, Level level, Player player, BlockPos pos, BlockHitResult hit) {
-        packetBuffer.writeResourceLocation(batteryType.getId());
+        packetBuffer.writeResourceLocation(BuiltInRegistries.BLOCK.getKey(this));
     }
 
     @Override

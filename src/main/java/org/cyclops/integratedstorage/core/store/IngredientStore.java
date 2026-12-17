@@ -38,7 +38,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     private final IngredientComponent<T, M> component;
     private final IIngredientMatcher<T, M> matcher;
-    private final long capacity;
+    private long capacity;
     private final IStoreCapacityPolicy<T> capacityPolicy;
     private final M quantifierCondition;
     private final List<M> prototypeConditions;
@@ -92,6 +92,17 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     @Override
     public long getCapacity() {
         return capacity;
+    }
+
+    /**
+     * @param capacity The new capacity, in capacity units. It may be lower than the used capacity.
+     */
+    public void setCapacity(long capacity) {
+        if (capacity < 0) {
+            throw new IllegalArgumentException("The capacity must be non-negative, got " + capacity);
+        }
+        this.capacity = capacity;
+        onModified();
     }
 
     public IStoreCapacityPolicy<T> getCapacityPolicy() {

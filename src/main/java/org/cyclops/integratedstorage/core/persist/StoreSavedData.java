@@ -7,6 +7,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 
+import java.util.List;
+
 /**
  * The saved data of a single store, which is marked dirty on every modification of the store.
  * @author rubensworks
@@ -17,7 +19,7 @@ public class StoreSavedData extends SavedData {
         throw new UnsupportedOperationException("Stores must be created through the StoreManager");
     }, StoreSavedData::load);
 
-    private final PersistedStore<?, ?> data;
+    private PersistedStore<?, ?> data;
 
     public StoreSavedData(PersistedStore<?, ?> data) {
         this.data = data;
@@ -26,6 +28,18 @@ public class StoreSavedData extends SavedData {
 
     public PersistedStore<?, ?> getData() {
         return data;
+    }
+
+    /**
+     * @param unknownEntries The saved entries that could not be loaded, which replace the current ones.
+     */
+    public void setUnknownEntries(List<CompoundTag> unknownEntries) {
+        data = withUnknownEntries(data, unknownEntries);
+        setDirty();
+    }
+
+    private static <T, M> PersistedStore<T, M> withUnknownEntries(PersistedStore<T, M> data, List<CompoundTag> unknownEntries) {
+        return new PersistedStore<>(data.store(), unknownEntries);
     }
 
     @Override

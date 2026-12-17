@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.blockentity;
 
+import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
@@ -45,9 +46,13 @@ import org.cyclops.integratedstorage.core.persist.StoreOwner;
 import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
+import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 import org.cyclops.integratedstorage.network.IngredientBatteryNetworkElement;
+import org.cyclops.integratedstorage.recipe.RecipeBatteryCombination;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
+import java.util.OptionalLong;
 import java.util.function.Supplier;
 
 /**
@@ -85,7 +90,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         super(type, blockPos, blockState);
     }
 
-    protected BlockIngredientBattery getBlock() {
+    public BlockIngredientBattery getBlock() {
         return (BlockIngredientBattery) getBlockState().getBlock();
     }
 
@@ -157,6 +162,53 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         this.priority = priority;
         this.channel = channel;
         setChanged();
+    }
+
+    /**
+     * Absorb battery items of this type: their capacity is added to this battery, and their contents are merged into its store.
+     * Absorbed items are removed from the given stack.
+     * @param itemStack Battery items.
+     * @return Why items remain in the stack, or {@link AbsorbResult#ABSORBED} if none remain.
+     */
+    public AbsorbResult absorb(ItemStack itemStack) {
+        StoreManager manager = StoreManager.getInstanceOrNull();
+        if (isCreative() || level == null || manager == null || getStore() == null
+                || !(itemStack.getItem() instanceof ItemBlockIngredientBattery item) || item.getBlock() != getBlock()) {
+            return AbsorbResult.INVALID;
+        }
+        OptionalLong maxCapacity = RecipeBatteryCombination.getMaxCapacity(level, itemStack);
+        if (maxCapacity.isEmpty()) {
+            return AbsorbResult.DISABLED;
+        }
+        long capacity = getCapacity();
+        long itemCapacity = item.getCapacity(itemStack);
+        long count = itemCapacity <= 0 ? itemStack.getCount()
+                : Math.min(itemStack.getCount(), Math.max(0, maxCapacity.getAsLong() - capacity) / itemCapacity);
+        if (count == 0) {
+            return AbsorbResult.MAX_CAPACITY;
+        }
+        long newCapacity = capacity + count * itemCapacity;
+        IntList storeIds = ItemBlockIngredientBattery.getStoreIds(itemStack);
+        IngredientComponent<?, ?> component = getBatteryType().getIngredientComponent();
+        switch (manager.checkMerge(storeId, storeIds, component, newCapacity)) {
+            case HELD_BY_BLOCK -> {
+                return AbsorbResult.IN_USE;
+            }
+            case OTHER_COMPONENT -> {
+                return AbsorbResult.INVALID;
+            }
+            case DOES_NOT_FIT -> {
+                return AbsorbResult.DOES_NOT_FIT;
+            }
+            case OK -> {
+            }
+        }
+        manager.mergeInto(storeId, storeIds, component, newCapacity);
+        this.capacity = newCapacity;
+        itemStack.shrink((int) count);
+        setChanged();
+        level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        return itemStack.isEmpty() ? AbsorbResult.ABSORBED : AbsorbResult.MAX_CAPACITY;
     }
 
     @Override
@@ -480,6 +532,22 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) {
         return new ContainerIngredientBattery(id, playerInventory, this);
+    }
+
+    /**
+     * The result of {@link #absorb(ItemStack)}.
+     */
+    public enum AbsorbResult {
+        ABSORBED,
+        MAX_CAPACITY,
+        DOES_NOT_FIT,
+        IN_USE,
+        INVALID,
+        DISABLED;
+
+        public String getTranslationKey() {
+            return "gui.integratedstorage.battery.upgrade." + name().toLowerCase(Locale.ROOT);
+        }
     }
 
     public static class CapabilityRegistrar extends BlockEntityCableConnectable.CapabilityRegistrar<BlockEntityIngredientBattery> {

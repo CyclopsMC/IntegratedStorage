@@ -22,6 +22,10 @@ public record StoreMeta(ResourceLocation component, long capacity, StoreOwner ow
         return new StoreMeta(component, capacity, owner);
     }
 
+    public StoreMeta withCapacity(long capacity) {
+        return new StoreMeta(component, capacity, owner);
+    }
+
     public CompoundTag serialize() {
         CompoundTag tag = new CompoundTag();
         tag.putString(KEY_COMPONENT, component.toString());
