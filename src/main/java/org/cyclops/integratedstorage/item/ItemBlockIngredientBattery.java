@@ -101,9 +101,6 @@ public class ItemBlockIngredientBattery extends BlockItem {
             lines.add(Component.translatable(pending ? "tooltip.integratedstorage.battery.types_estimate" : "gui.integratedstorage.battery.types",
                     summary.typeCount()).withStyle(ChatFormatting.GRAY));
         }
-        if (pending) {
-            lines.add(Component.translatable("tooltip.integratedstorage.battery.pending").withStyle(ChatFormatting.GRAY));
-        }
 
         int priority = itemStack.getOrDefault(RegistryEntries.COMPONENT_PRIORITY, BlockEntityIngredientBattery.DEFAULT_PRIORITY);
         if (priority != BlockEntityIngredientBattery.DEFAULT_PRIORITY) {

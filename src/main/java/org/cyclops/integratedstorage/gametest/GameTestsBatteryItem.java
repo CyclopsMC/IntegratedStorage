@@ -155,8 +155,7 @@ public class GameTestsBatteryItem {
         // The stores share stone, which the estimate counts twice
         helper.assertValueEqual(tooltip(output), List.of(
                 "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
-                "tooltip.integratedstorage.battery.types_estimate(3)",
-                "tooltip.integratedstorage.battery.pending()"
+                "tooltip.integratedstorage.battery.types_estimate(3)"
         ), "tooltip before merging");
 
         ((ItemBlockIngredientBattery) output.getItem()).mergePendingStores(output);

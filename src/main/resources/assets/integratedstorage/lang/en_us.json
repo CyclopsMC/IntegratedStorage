@@ -26,7 +26,6 @@
   "_comment_tooltip": "Tooltip",
   "tooltip.integratedstorage.battery.empty": "Empty",
   "tooltip.integratedstorage.battery.types_estimate": "Types: up to %s",
-  "tooltip.integratedstorage.battery.pending": "The contents are merged when placed",
   "tooltip.integratedstorage.battery.priority": "Priority: %s",
   "tooltip.integratedstorage.battery.channel": "Channel: %s"
 }
