@@ -2,6 +2,9 @@ org.cyclops.integratedstorage
 org.cyclops.integratedstorage.api.battery
 org.cyclops.integratedstorage.block
 org.cyclops.integratedstorage.blockentity
+org.cyclops.integratedstorage.capability.fluid
+org.cyclops.integratedstorage.capability.ingredient
+org.cyclops.integratedstorage.capability.item
 org.cyclops.integratedstorage.component
 org.cyclops.integratedstorage.core.battery
 org.cyclops.integratedstorage.core.persist
