@@ -1,10 +1,10 @@
 package org.cyclops.integratedstorage.capability.ingredient;
 
+import com.google.common.collect.Iterators;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
-import org.cyclops.cyclopscore.ingredient.collection.FilteredIngredientCollectionIterator;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -57,7 +57,13 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
         if (matcher.getAnyMatchCondition().equals(matchCondition)) {
             return iterator();
         }
-        return new FilteredIngredientCollectionIterator<>(iterator(), matcher, prototype, matchCondition);
+        Iterator<T> instances = new InstanceIterator<>(matcher, store.iterate(prototype, matchCondition));
+        // Counts above the maximum quantity are split, so the quantity is checked per instance
+        if (matcher.hasCondition(matchCondition, getComponent().getPrimaryQuantifier().getMatchCondition())) {
+            long quantity = matcher.getQuantity(prototype);
+            return Iterators.filter(instances, instance -> matcher.getQuantity(instance) == quantity);
+        }
+        return instances;
     }
 
     @Override

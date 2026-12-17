@@ -376,7 +376,7 @@ public class GameTestsBatteryCapabilities {
         fluidHandler.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
         helper.assertTrue(fluidHandler.drain(FluidStack.EMPTY, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "empty drain");
         helper.assertTrue(fluidHandler.drain(0, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "zero drain");
-        helper.assertValueEqual(fluidHandler.getFluidInTank(1).getAmount(), 1000, "water is kept");
+        helper.assertValueEqual(fluidHandler.getFluidInTank(0).getAmount(), 1000, "water is kept");
         helper.succeed();
     }
 
@@ -399,15 +399,15 @@ public class GameTestsBatteryCapabilities {
         helper.assertValueEqual(handler.getTanks(), 2, "tanks after simulation");
         helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.EXECUTE), 500, "filled lava");
         helper.assertValueEqual(handler.getTanks(), 3, "tanks");
-        helper.assertTrue(handler.getFluidInTank(0).isEmpty(), "insert tank is empty");
-        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(1), new FluidStack(Fluids.WATER, 1000)), "water tank");
-        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(2), new FluidStack(Fluids.LAVA, 500)), "lava tank");
+        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(0), new FluidStack(Fluids.WATER, 1000)), "water tank");
+        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(1), new FluidStack(Fluids.LAVA, 500)), "lava tank");
+        helper.assertTrue(handler.getFluidInTank(2).isEmpty(), "insert tank is empty");
         int free = GeneralConfig.fluidBatteryCapacity - 1500;
-        helper.assertValueEqual(handler.getTankCapacity(0), free, "insert tank capacity");
-        helper.assertValueEqual(handler.getTankCapacity(1), 1000 + free, "water tank capacity");
+        helper.assertValueEqual(handler.getTankCapacity(0), 1000 + free, "water tank capacity");
+        helper.assertValueEqual(handler.getTankCapacity(2), free, "insert tank capacity");
         helper.assertTrue(FluidStack.matches(handler.drain(new FluidStack(Fluids.WATER, 400), IFluidHandler.FluidAction.EXECUTE), new FluidStack(Fluids.WATER, 400)), "drained water");
         helper.assertTrue(FluidStack.matches(handler.drain(10000, IFluidHandler.FluidAction.EXECUTE), new FluidStack(Fluids.WATER, 600)), "drained the first tank");
-        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(1), new FluidStack(Fluids.LAVA, 500)), "lava moved into the freed tank");
+        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(0), new FluidStack(Fluids.LAVA, 500)), "lava moved into the freed tank");
         helper.assertTrue(FluidStack.matches(handler.drain(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.SIMULATE), new FluidStack(Fluids.LAVA, 500)), "simulated drain");
         helper.assertTrue(FluidStack.matches(handler.drain(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.EXECUTE), new FluidStack(Fluids.LAVA, 500)), "drained lava");
         helper.assertValueEqual(handler.getTanks(), 1, "tanks after draining");
@@ -421,7 +421,7 @@ public class GameTestsBatteryCapabilities {
         int capacity = GeneralConfig.fluidBatteryCapacity;
         helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, capacity + 1000), IFluidHandler.FluidAction.EXECUTE), capacity, "filled up to capacity");
         helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 1), IFluidHandler.FluidAction.EXECUTE), 0, "full");
-        helper.assertValueEqual(handler.getTankCapacity(1), capacity, "tank capacity");
+        helper.assertValueEqual(handler.getTankCapacity(0), capacity, "tank capacity");
         helper.succeed();
     }
 

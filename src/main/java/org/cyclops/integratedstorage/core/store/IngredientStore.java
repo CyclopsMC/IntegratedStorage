@@ -10,6 +10,7 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.DefaultIngredientCo
 import javax.annotation.Nullable;
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -194,8 +195,24 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public Iterator<Map.Entry<T, Long>> iterate() {
-        return Iterators.unmodifiableIterator(Iterators.transform(slots.iterator(),
-                entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getPrototype(), entry.count)));
+        return Iterators.unmodifiableIterator(Iterators.transform(slots.iterator(), IngredientStore::toMapEntry));
+    }
+
+    @Override
+    public Iterator<Map.Entry<T, Long>> iterate(T prototype, M matchCondition) {
+        M condition = matcher.withoutCondition(matchCondition, quantifierCondition);
+        Iterator<Entry<T, M>> matching;
+        if (isExact(condition)) {
+            Entry<T, M> entry = getEntry(prototype);
+            matching = entry == null ? Collections.emptyIterator() : Iterators.singletonIterator(entry);
+        } else {
+            matching = Iterators.filter(getCandidates(prototype, condition).iterator(), entry -> matchesEntry(prototype, entry.getPrototype(), condition));
+        }
+        return Iterators.unmodifiableIterator(Iterators.transform(matching, IngredientStore::toMapEntry));
+    }
+
+    protected static <T, M> Map.Entry<T, Long> toMapEntry(Entry<T, M> entry) {
+        return new AbstractMap.SimpleImmutableEntry<>(entry.getPrototype(), entry.count);
     }
 
     @Override

@@ -8,17 +8,16 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
 /**
  * Exposes a fluid battery as tanks.
  *
- * Tank 0 is always empty and accepts any fluid, and each following tank holds one stored fluid type,
- * in the same order as the slots of item batteries.
- * Filled fluids go into the store, whichever tank they end up in.
+ * Each tank holds one stored fluid type, in the same order as the type slots of item batteries,
+ * followed by one empty tank that accepts any fluid.
+ * Unlike for item slots, the empty tank comes last, as filling and draining do not depend on tanks,
+ * while some fluid handlers only look at the first tank.
  * The free capacity of the battery is shared by all tanks,
  * so the capacity of a tank is its amount plus the free capacity, which ignores the capacity cost of new types.
  *
  * @author rubensworks
  */
 public class FluidHandlerBattery implements IFluidHandler {
-
-    public static final int TANK_INSERT = 0;
 
     private final IngredientComponentStorageBattery<FluidStack, Integer> storage;
     private final Integer exactMatchCondition;
@@ -33,7 +32,7 @@ public class FluidHandlerBattery implements IFluidHandler {
     }
 
     protected boolean isTypeTank(int tank) {
-        return tank > TANK_INSERT && tank <= getStore().getTypeCount();
+        return tank >= 0 && tank < getStore().getTypeCount();
     }
 
     protected long getFreeCapacity() {
@@ -51,12 +50,12 @@ public class FluidHandlerBattery implements IFluidHandler {
         if (!isTypeTank(tank)) {
             return FluidStack.EMPTY;
         }
-        return getStore().getSlotPrototype(tank - 1).copyWithAmount((int) Math.min(getStore().getSlotQuantity(tank - 1), Integer.MAX_VALUE));
+        return getStore().getSlotPrototype(tank).copyWithAmount((int) Math.min(getStore().getSlotQuantity(tank), Integer.MAX_VALUE));
     }
 
     @Override
     public int getTankCapacity(int tank) {
-        long amount = isTypeTank(tank) ? getStore().getSlotQuantity(tank - 1) : 0;
+        long amount = isTypeTank(tank) ? getStore().getSlotQuantity(tank) : 0;
         long free = getFreeCapacity();
         return (int) Math.min(free > Long.MAX_VALUE - amount ? Long.MAX_VALUE : amount + free, Integer.MAX_VALUE);
     }

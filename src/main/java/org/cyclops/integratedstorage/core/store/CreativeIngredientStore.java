@@ -107,6 +107,11 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
+    public Iterator<Map.Entry<T, Long>> iterate(T prototype, M matchCondition) {
+        return Iterators.transform(prototypes.iterate(prototype, matchCondition), entry -> new AbstractMap.SimpleImmutableEntry<>(entry.getKey(), quantity));
+    }
+
+    @Override
     public T getSlotPrototype(int slot) {
         return prototypes.getSlotPrototype(slot);
     }

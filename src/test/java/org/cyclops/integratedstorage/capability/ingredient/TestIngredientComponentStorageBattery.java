@@ -76,9 +76,21 @@ public class TestIngredientComponentStorageBattery {
         store.insert(stack(STONE, "a", 3), false);
         store.insert(stack(DIRT, 2), false);
         store.insert(stack(STONE, "b", 4), false);
-        assertThat(list(storage.iterator(stack(STONE, 0), TYPE)), is(List.of(stack(STONE, "a", 3), stack(STONE, "b", 4))));
-        assertThat(list(storage.iterator(stack(STONE, "b", 0), TYPE | DATA)), is(List.of(stack(STONE, "b", 4))));
-        assertThat(list(storage.iterator(stack(SAND, 0), ANY)).size(), is(3));
+        assertThat(list(storage.iterator(stack(STONE, 1), TYPE)), is(List.of(stack(STONE, "a", 3), stack(STONE, "b", 4))));
+        assertThat(list(storage.iterator(stack(STONE, "b", 1), TYPE | DATA)), is(List.of(stack(STONE, "b", 4))));
+        assertThat(list(storage.iterator(stack(SAND, 1), ANY)).size(), is(3));
+        assertThat(list(storage.iterator(stack(STONE, 4), TYPE | QUANTITY)), is(List.of(stack(STONE, "b", 4))));
+        assertThat(list(storage.iterator(stack(STONE, "a", 4), EXACT)), is(List.of()));
+    }
+
+    @Test
+    public void testIteratorFilteredSplitsByQuantity() {
+        store = new IngredientStore<>(COMPONENT, Long.MAX_VALUE);
+        storage = new IngredientComponentStorageBattery<>(store, new BatteryType());
+        store.insert(stack(STONE, Integer.MAX_VALUE), false);
+        store.insert(stack(STONE, 5), false);
+        assertThat(list(storage.iterator(stack(STONE, 5), EXACT)), is(List.of(stack(STONE, 5))));
+        assertThat(list(storage.iterator(stack(STONE, 1), TYPE)), is(List.of(stack(STONE, Integer.MAX_VALUE), stack(STONE, 5))));
     }
 
     @Test
