@@ -16,6 +16,7 @@ import org.junit.Test;
 
 import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
@@ -47,6 +48,15 @@ public class TestIngredientComponentStorageBattery {
         store.insert(stack(STONE, 10), false);
         store.insert(stack(DIRT, 5), false);
         assertThat(list(storage.iterator()), is(List.of(stack(STONE, 10), stack(DIRT, 5))));
+    }
+
+    @Test
+    public void testIteratorEnd() {
+        store.insert(stack(STONE, 1), false);
+        Iterator<TestStack> it = storage.iterator();
+        it.next();
+        assertThat(it.hasNext(), is(false));
+        assertThrows(NoSuchElementException.class, it::next);
     }
 
     @Test

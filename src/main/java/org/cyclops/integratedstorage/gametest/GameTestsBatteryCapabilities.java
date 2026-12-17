@@ -3,6 +3,7 @@ package org.cyclops.integratedstorage.gametest;
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -335,6 +336,57 @@ public class GameTestsBatteryCapabilities {
         helper.assertTrue(found.size() == 1, "found stone");
         assertStack(helper, found.get(0), Items.STONE, 26, "found stone");
         helper.assertValueEqual(handler.getLimit(), GeneralConfig.itemBatteryCapacity, "limit");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testSlotlessItemHandlerSmallerMaxStackSize(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        ISlotlessItemHandler handler = helper.getLevel().getCapability(Capabilities.SlotlessItemHandler.BLOCK, helper.absolutePos(POS), Direction.UP);
+        ItemStack small = new ItemStack(Items.STONE, 100);
+        small.set(DataComponents.MAX_STACK_SIZE, 16);
+        handler.insertItem(small, false);
+        assertStack(helper, handler.extractItem(new ItemStack(Items.STONE, 64), ItemMatch.ITEM, true), Items.STONE, 16, "simulated partial match is capped to the variant's max stack size");
+        assertStack(helper, handler.extractItem(new ItemStack(Items.STONE, 64), ItemMatch.ITEM, false), Items.STONE, 16, "partial match is capped to the variant's max stack size");
+        helper.assertTrue(handler.extractItem(new ItemStack(Items.STONE, 64), ItemMatch.ITEM | ItemMatch.STACKSIZE, false).isEmpty(), "exact quantity above the variant's max stack size");
+        assertStack(helper, handler.extractItem(small.copyWithCount(10), ItemMatch.EXACT, true), Items.STONE, 10, "simulated exact extraction");
+        helper.assertValueEqual(Lists.newArrayList(handler.getItems()).size(), 1, "items");
+        helper.assertValueEqual(store(battery).getQuantity(small, ItemMatch.ITEM | ItemMatch.DATA), 84L, "remaining");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testHandlersIgnoreEmptyAndInvalidArguments(GameTestHelper helper) {
+        battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        IItemHandler itemHandler = itemHandler(helper, POS);
+        ISlotlessItemHandler slotless = helper.getLevel().getCapability(Capabilities.SlotlessItemHandler.BLOCK, helper.absolutePos(POS), Direction.UP);
+        ItemStack stone = new ItemStack(Items.STONE, 10);
+        helper.assertTrue(itemHandler.insertItem(0, ItemStack.EMPTY, false).isEmpty(), "empty stack");
+        helper.assertTrue(itemHandler.insertItem(-1, stone, false) == stone, "negative slot");
+        helper.assertTrue(itemHandler.insertItem(1, stone, false) == stone, "slot above the slot count");
+        helper.assertTrue(slotless.extractItem(64, false).isEmpty(), "extraction when empty");
+        slotless.insertItem(stone, false);
+        helper.assertTrue(slotless.extractItem(0, false).isEmpty(), "zero extraction");
+
+        BlockPos fluidPos = POS.east();
+        battery(helper, fluidPos, RegistryEntries.BLOCK_FLUID_BATTERY.get());
+        IFluidHandler fluidHandler = fluidHandler(helper, fluidPos);
+        helper.assertTrue(fluidHandler.isFluidValid(0, new FluidStack(Fluids.WATER, 1)), "water is valid");
+        helper.assertValueEqual(fluidHandler.fill(FluidStack.EMPTY, IFluidHandler.FluidAction.EXECUTE), 0, "empty fill");
+        fluidHandler.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
+        helper.assertTrue(fluidHandler.drain(FluidStack.EMPTY, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "empty drain");
+        helper.assertTrue(fluidHandler.drain(0, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "zero drain");
+        helper.assertValueEqual(fluidHandler.getFluidInTank(1).getAmount(), 1000, "water is kept");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testRemovedBatteryHasNoCapabilities(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        helper.assertTrue(battery.getIngredientStorage() != null, "storage while placed");
+        helper.setBlock(POS, Blocks.AIR);
+        helper.assertTrue(battery.getIngredientStorage() == null, "no storage after removal");
+        helper.assertTrue(battery.getItemHandler() == null, "no item handler after removal");
         helper.succeed();
     }
 
