@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "CBC",
+    "CXC",
+    "CBC"
+  ],
+  "key": {
+    "C": {
+      "item": "integrateddynamics:crystalized_menril_chunk"
+    },
+    "B": {
+      "item": "integrateddynamics:crystalized_menril_block"
+    },
+    "X": {
+      "tag": "c:barrels/wooden"
+    }
+  },
+  "result": {
+    "id": "integratedstorage:item_battery"
+  }
+}

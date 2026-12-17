@@ -89,7 +89,7 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
         }
         if (!storeIds.isEmpty()) {
             output.set(RegistryEntries.COMPONENT_PENDING_STORE_IDS, List.copyOf(storeIds));
-            output.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, estimateContentSummary(inputs, output));
+            output.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, estimateContentSummary(inputs));
         }
 
         combineSetting(inputs, output, RegistryEntries.COMPONENT_PRIORITY.get());
@@ -100,16 +100,15 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
     /**
      * Stores can not be read here, so the type count is an upper bound until the stores are merged.
      */
-    protected ContentSummary estimateContentSummary(List<ItemStack> inputs, ItemStack output) {
-        double used = 0;
+    protected ContentSummary estimateContentSummary(List<ItemStack> inputs) {
+        long used = 0;
         int typeCount = 0;
         for (ItemStack input : inputs) {
             ContentSummary summary = input.getOrDefault(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.EMPTY);
-            used += summary.fillFraction() * getCapacity(input);
+            used += summary.used();
             typeCount += summary.typeCount();
         }
-        long capacity = output.getOrDefault(RegistryEntries.COMPONENT_CAPACITY, 0L);
-        return new ContentSummary(capacity <= 0 ? 0 : (float) Math.min(1D, used / capacity), typeCount);
+        return new ContentSummary(used, typeCount);
     }
 
     /**

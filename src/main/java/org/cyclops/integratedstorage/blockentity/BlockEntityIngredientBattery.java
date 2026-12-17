@@ -442,8 +442,9 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         IIngredientStore<?, ?> currentStore = manager.get(storeId);
         if (currentStore != null && currentStore.getTypeCount() > 0) {
             itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
+            // Creative stores hold one of each prototype, but are always full
             itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, isCreative()
-                    ? new ContentSummary(1, currentStore.getTypeCount()) : ContentSummary.of(currentStore));
+                    ? new ContentSummary(Long.MAX_VALUE, currentStore.getTypeCount()) : ContentSummary.of(currentStore));
             dropped = true;
             // When broken by a player, drops are created after this was removed
             if (isRemoved()) {
