@@ -12,6 +12,8 @@ org.cyclops.integratedstorage.core.persist
 org.cyclops.integratedstorage.core.store
 org.cyclops.integratedstorage.gametest
 org.cyclops.integratedstorage.inventory.container
+org.cyclops.integratedstorage.item
 org.cyclops.integratedstorage.loot.functions
 org.cyclops.integratedstorage.network
 org.cyclops.integratedstorage.proxy
+org.cyclops.integratedstorage.recipe
