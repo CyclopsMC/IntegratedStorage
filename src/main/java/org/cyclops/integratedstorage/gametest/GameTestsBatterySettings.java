@@ -2,6 +2,7 @@ package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -13,6 +14,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -241,6 +243,28 @@ public class GameTestsBatterySettings {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testSettingsSurviveCopying(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, BATTERY, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
+        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        battery.setPriorityAndChannel(7, CHANNEL);
+
+        // Like a battery that is copied with pick block in creative mode
+        ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_PRIORITY), 7, "priority of the item");
+        helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_CHANNEL), CHANNEL, "channel of the item");
+        CompoundTag blockEntityData = copy.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
+        for (String key : new String[]{BlockEntityIngredientBattery.NBT_PRIORITY, BlockEntityIngredientBattery.NBT_CHANNEL, BlockEntityIngredientBattery.NBT_STORE_ID, BlockEntityIngredientBattery.NBT_CAPACITY}) {
+            helper.assertFalse(blockEntityData.contains(key), "no " + key + " in the block entity data");
+        }
+
+        BlockEntityIngredientBattery placed = GameTestsBattery.place(helper, BATTERY_OTHER, copy);
+        helper.assertValueEqual(placed.getPriority(), 7, "priority of the placed battery");
+        helper.assertValueEqual(placed.getChannel(), CHANNEL, "channel of the placed battery");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testDefaultSettingsAreNotWrittenToItems(GameTestHelper helper) {
         GameTestsBattery.place(helper, BATTERY, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
         GameTestsBattery.breakBlock(helper, BATTERY, GameType.SURVIVAL);
@@ -265,6 +289,7 @@ public class GameTestsBatterySettings {
         // Fake players do not open menus, and mock players can not receive the packet, so the parts are tested instead
         MenuProvider menuProvider = battery.getBlockState().getMenuProvider(helper.getLevel(), absolutePos);
         helper.assertTrue(menuProvider == battery, "battery is the menu provider");
+        helper.assertValueEqual(menuProvider.getDisplayName(), battery.getBlockState().getBlock().getName(), "menu title");
         helper.assertTrue(menuProvider.createMenu(0, player.getInventory(), player) instanceof ContainerIngredientBattery, "battery menu");
         RegistryFriendlyByteBuf packetBuffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
         ((BlockIngredientBattery) battery.getBlockState().getBlock()).writeExtraGuiData(packetBuffer, helper.getLevel(), player, absolutePos, hit);
