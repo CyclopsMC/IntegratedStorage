@@ -16,8 +16,11 @@ import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.capability.Capabilities;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
-import org.cyclops.cyclopscore.blockentity.CyclopsBlockEntity;
-import org.cyclops.cyclopscore.capability.registrar.BlockEntityCapabilityRegistrar;
+import org.cyclops.cyclopscore.datastructure.DimPos;
+import org.cyclops.integrateddynamics.api.network.INetworkElement;
+import org.cyclops.integrateddynamics.api.network.INetworkElementProvider;
+import org.cyclops.integrateddynamics.capability.networkelementprovider.NetworkElementProviderSingleton;
+import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -34,6 +37,7 @@ import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
 import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.network.IngredientBatteryNetworkElement;
 
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
@@ -45,7 +49,7 @@ import java.util.function.Supplier;
  *
  * @author rubensworks
  */
-public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements IStoreHolder {
+public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder {
 
     public static final String NBT_STORE_ID = "StoreId";
     public static final String NBT_CAPACITY = "Capacity";
@@ -68,6 +72,16 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
 
     protected BlockIngredientBattery getBlock() {
         return (BlockIngredientBattery) getBlockState().getBlock();
+    }
+
+    @Override
+    public INetworkElementProvider getNetworkElementProvider() {
+        return new NetworkElementProviderSingleton() {
+            @Override
+            public INetworkElement createNetworkElement(net.minecraft.world.level.Level level, BlockPos blockPos) {
+                return new IngredientBatteryNetworkElement(DimPos.of(level, blockPos), getBatteryType().getIngredientComponent());
+            }
+        };
     }
 
     public IBatteryType<?, ?> getBatteryType() {
@@ -356,7 +370,7 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
         }
     }
 
-    public static class CapabilityRegistrar extends BlockEntityCapabilityRegistrar<BlockEntityIngredientBattery> {
+    public static class CapabilityRegistrar extends BlockEntityCableConnectable.CapabilityRegistrar<BlockEntityIngredientBattery> {
         private final IBatteryType<?, ?> batteryType;
 
         public CapabilityRegistrar(Supplier<BlockEntityType<? extends BlockEntityIngredientBattery>> blockEntityType, IBatteryType<?, ?> batteryType) {
@@ -366,6 +380,11 @@ public class BlockEntityIngredientBattery extends CyclopsBlockEntity implements 
 
         @Override
         public void populate() {
+            super.populate();
+            add(
+                    org.cyclops.integrateddynamics.Capabilities.NetworkElementProvider.BLOCK,
+                    (blockEntity, context) -> blockEntity.getNetworkElementProvider()
+            );
             add(
                     Capabilities.IngredientComponentStorageHandler.BLOCK,
                     (blockEntity, context) -> blockEntity.getIngredientStorage() != null ? blockEntity.ingredientStorageHandler : null
