@@ -1,9 +1,31 @@
 package org.cyclops.integratedstorage;
 
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import org.cyclops.integratedstorage.block.BlockIngredientBattery;
+import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
+
 /**
  * Referenced registry entries.
  * @author rubensworks
  */
 public class RegistryEntries {
+
+    public static final DeferredHolder<Block, BlockIngredientBattery> BLOCK_ITEM_BATTERY = DeferredHolder.create(Registries.BLOCK, ResourceLocation.parse("integratedstorage:item_battery"));
+    public static final DeferredHolder<Block, BlockIngredientBattery> BLOCK_ITEM_BATTERY_CREATIVE = DeferredHolder.create(Registries.BLOCK, ResourceLocation.parse("integratedstorage:item_battery_creative"));
+    public static final DeferredHolder<Block, BlockIngredientBattery> BLOCK_FLUID_BATTERY = DeferredHolder.create(Registries.BLOCK, ResourceLocation.parse("integratedstorage:fluid_battery"));
+    public static final DeferredHolder<Block, BlockIngredientBattery> BLOCK_FLUID_BATTERY_CREATIVE = DeferredHolder.create(Registries.BLOCK, ResourceLocation.parse("integratedstorage:fluid_battery_creative"));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlockEntityIngredientBattery>> BLOCK_ENTITY_ITEM_BATTERY = DeferredHolder.create(Registries.BLOCK_ENTITY_TYPE, ResourceLocation.parse("integratedstorage:item_battery"));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlockEntityIngredientBattery>> BLOCK_ENTITY_FLUID_BATTERY = DeferredHolder.create(Registries.BLOCK_ENTITY_TYPE, ResourceLocation.parse("integratedstorage:fluid_battery"));
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> COMPONENT_STORE_ID = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:store_id"));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Long>> COMPONENT_CAPACITY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:capacity"));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ContentSummary>> COMPONENT_CONTENT_SUMMARY = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:content_summary"));
 
 }

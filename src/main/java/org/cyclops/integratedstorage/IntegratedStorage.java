@@ -1,19 +1,34 @@
 package org.cyclops.integratedstorage;
 
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.apache.logging.log4j.Level;
 import org.cyclops.cyclopscore.config.ConfigHandler;
 import org.cyclops.cyclopscore.init.ModBaseVersionable;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
+import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
+import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
+import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
+import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
+import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
+import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
+import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
+import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
-import org.cyclops.integratedstorage.core.persist.StoreManager;
 import net.neoforged.neoforge.common.NeoForge;
+
+import java.util.List;
 
 /**
  * The main mod class of this mod.
@@ -35,6 +50,15 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
 
         registerWorldStorage(globalCounters = new GlobalCounters(this));
 
+        getRegistryManager().addRegistry(IBatteryTypeRegistry.class, BatteryTypeRegistry.getInstance());
+
+        // Battery types need the registry, so their blocks are registered here instead of in onConfigsRegister
+        for (IBatteryType<?, ?> batteryType : List.of(BatteryTypes.ITEM, BatteryTypes.FLUID)) {
+            getConfigHandler().addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, false));
+            getConfigHandler().addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, true));
+            getConfigHandler().addConfigurable(new BlockEntityIngredientBatteryConfig(this, batteryType));
+        }
+
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerTick);
@@ -45,6 +69,24 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         super.onConfigsRegister(configHandler);
 
         configHandler.addConfigurable(new GeneralConfig());
+
+        configHandler.addConfigurable(new DataComponentStoreIdConfig());
+        configHandler.addConfigurable(new DataComponentCapacityConfig());
+        configHandler.addConfigurable(new DataComponentContentSummaryConfig());
+
+        configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
+    }
+
+    @Override
+    protected void setup(FMLCommonSetupEvent event) {
+        super.setup(event);
+        BatteryTypeRegistry.getInstance().indexComponents();
+    }
+
+    @Override
+    protected CreativeModeTab.Builder constructDefaultCreativeModeTab(CreativeModeTab.Builder builder) {
+        return super.constructDefaultCreativeModeTab(builder)
+                .icon(() -> new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
     }
 
     @Override

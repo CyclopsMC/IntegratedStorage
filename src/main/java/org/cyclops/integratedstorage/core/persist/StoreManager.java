@@ -23,6 +23,8 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -75,6 +77,14 @@ public class StoreManager {
         if (instance == null) {
             throw new IllegalStateException("Stores can only be accessed while a server is running");
         }
+        return instance;
+    }
+
+    /**
+     * @return The store manager of the running server, or null if no server is running.
+     */
+    @Nullable
+    public static StoreManager getInstanceOrNull() {
         return instance;
     }
 
@@ -218,6 +228,29 @@ public class StoreManager {
      */
     public void release(int id) {
         setOwner(id, StoreOwner.NONE);
+    }
+
+    /**
+     * Permanently delete a store, such as an empty store of a battery that was broken.
+     * Holders of this store must not use it anymore.
+     * @param id A store id.
+     */
+    public void delete(int id) {
+        loaded.remove(id);
+        references.remove(id);
+        unreferencedSince.remove(id);
+        String name = getName(id);
+        DimensionDataStorage storage = getStorage();
+        storage.cache.remove(name);
+        unloadedNames.remove(name);
+        // Pending asynchronous writes of this store must not recreate its file
+        IOUtilities.waitUntilIOWorkerComplete();
+        try {
+            Files.deleteIfExists(storage.getDataFile(name).toPath());
+        } catch (IOException e) {
+            IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not delete the file of store " + id + ": " + e.getMessage());
+        }
+        getRegistry().remove(id);
     }
 
     protected void setOwner(int id, StoreOwner owner) {
