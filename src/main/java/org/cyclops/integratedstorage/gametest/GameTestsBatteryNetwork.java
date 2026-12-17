@@ -265,6 +265,25 @@ public class GameTestsBatteryNetwork {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testInterfacePlacedOnCableCountsOnce(GameTestHelper helper) {
+        cable(helper, CABLE);
+        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        placeItemInterface(helper, CABLE, Direction.EAST);
+        assertCountedOnce(helper, CABLE);
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testInterfaceToConnectedBatteryCountsOnce(GameTestHelper helper) {
+        BlockPos cableWithInterface = BATTERY.south();
+        cable(helper, CABLE);
+        cable(helper, CABLE.south());
+        cable(helper, cableWithInterface);
+        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        placeItemInterface(helper, cableWithInterface, Direction.NORTH);
+        assertCountedOnce(helper, CABLE);
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testInterfacePlacedOnBatteryCountsOnce(GameTestHelper helper) {
         cable(helper, CABLE);
         store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
