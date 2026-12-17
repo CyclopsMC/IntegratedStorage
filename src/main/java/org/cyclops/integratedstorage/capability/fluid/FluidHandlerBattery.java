@@ -8,12 +8,8 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
 /**
  * Exposes a fluid battery as tanks.
  *
- * Each tank holds one stored fluid type, in the same order as the type slots of item batteries,
+ * Each tank holds one stored fluid type,
  * followed by one empty tank that accepts any fluid.
- * Unlike for item slots, the empty tank comes last, as filling and draining do not depend on tanks,
- * while some fluid handlers only look at the first tank.
- * The free capacity of the battery is shared by all tanks,
- * so the capacity of a tank is its amount plus the free capacity, which ignores the capacity cost of new types.
  *
  * @author rubensworks
  */
