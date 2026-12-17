@@ -96,7 +96,9 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
         if (maxQuantity <= 0 || prototypes.getTypeCount() == 0) {
             return matcher.getEmptyInstance();
         }
-        return matcher.withQuantity(prototypes.getSlotPrototype(0), Math.min(maxQuantity, quantity));
+        T prototype = prototypes.getSlotPrototype(0);
+        T instance = matcher.withQuantity(prototype, Math.min(maxQuantity, quantity));
+        return instance == prototype ? matcher.copy(instance) : instance;
     }
 
     @Override

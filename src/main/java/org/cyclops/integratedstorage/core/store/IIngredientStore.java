@@ -48,7 +48,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
 
     /**
      * Insert the given instance.
-     * @param instance An instance.
+     * @param instance An instance, which is not retained.
      * @param simulate If the insertion should be simulated.
      * @return The remaining part of the instance that could not be inserted, or the empty instance.
      */
@@ -64,7 +64,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
      * @param simulate If the extraction should be simulated.
-     * @return The extracted instance, or the empty instance.
+     * @return The extracted instance, which the caller may modify, or the empty instance.
      */
     public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate);
 
@@ -73,7 +73,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
      * @param simulate If the extraction should be simulated.
-     * @return The extracted instance, or the empty instance.
+     * @return The extracted instance, which the caller may modify, or the empty instance.
      */
     public T extract(long maxQuantity, boolean simulate);
 

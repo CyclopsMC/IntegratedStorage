@@ -18,6 +18,7 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
 import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 
 import java.util.List;
@@ -194,6 +195,64 @@ public class GameTestsIngredientStore {
         assertFluid(helper, store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.EXACT, 1000, false), FluidStack.EMPTY);
         assertFluid(helper, store.extract(new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID, 20000, false), new FluidStack(Fluids.LAVA, 12500));
         helper.assertValueEqual(store.getUsed(), 2800L, "used after extraction");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemStoreDoesNotRetainInsertedStacks(GameTestHelper helper) {
+        IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
+        ItemStack inserted = new ItemStack(Items.STONE, 1);
+        store.insert(inserted, false);
+        inserted.set(DataComponents.CUSTOM_NAME, Component.literal("a"));
+        inserted.shrink(1);
+
+        assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.STONE));
+        helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.EXACT), 1L, "quantity");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemStoreExtractsCopies(GameTestHelper helper) {
+        IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
+        store.insert(new ItemStack(Items.STONE, 3), false);
+
+        // Hoppers take single items and modify them afterwards
+        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, true).shrink(1);
+        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
+        store.extract(1, false).grow(10);
+
+        assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.STONE));
+        helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.EXACT), 1L, "quantity");
+        assertStack(helper, store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA, 64, false), new ItemStack(Items.STONE));
+        helper.assertValueEqual(store.getTypeCount(), 0, "type count");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFluidStoreDoesNotShareStacks(GameTestHelper helper) {
+        IngredientStore<FluidStack, Integer> store = new IngredientStore<>(IngredientComponent.FLUIDSTACK, 16000);
+        FluidStack inserted = new FluidStack(Fluids.WATER, 1);
+        store.insert(inserted, false);
+        inserted.shrink(1);
+        store.insert(new FluidStack(Fluids.WATER, 1), false);
+        store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 1, false).shrink(1);
+
+        assertFluid(helper, store.getSlotPrototype(0), new FluidStack(Fluids.WATER, 1));
+        helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID), 1L, "quantity");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testCreativeItemStoreExtractsCopies(GameTestHelper helper) {
+        CreativeIngredientStore<ItemStack, Integer> store = new CreativeIngredientStore<>(new IngredientStore<>(IngredientComponent.ITEMSTACK, Long.MAX_VALUE));
+        ItemStack inserted = new ItemStack(Items.STONE, 1);
+        store.insert(inserted, false);
+        inserted.shrink(1);
+        store.extract(1, false).shrink(1);
+        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
+
+        assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.STONE));
+        assertStack(helper, store.extract(1, false), new ItemStack(Items.STONE));
         helper.succeed();
     }
 

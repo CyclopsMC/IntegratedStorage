@@ -124,7 +124,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
         if (accepted > 0 && !simulate) {
             if (entry == null) {
-                entry = createEntry(key, prototype);
+                entry = createEntry(prototype);
             }
             entry.count += accepted;
             used += unitCost * accepted;
@@ -150,7 +150,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         IngredientInstanceWrapper<T, M> key = component.wrap(normalized);
         Entry<T, M> entry = entries.get(key);
         if (entry == null) {
-            entry = createEntry(key, normalized);
+            entry = createEntry(normalized);
         }
         entry.count = Math.addExact(entry.count, quantity);
         used += capacityPolicy.getUnitCost(normalized) * quantity;
@@ -353,11 +353,20 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
             changeEmitter.emitDeletion(prototype, quantity);
             onModified();
         }
-        return matcher.withQuantity(prototype, quantity);
+        return withQuantityCopy(prototype, quantity);
     }
 
-    protected Entry<T, M> createEntry(IngredientInstanceWrapper<T, M> key, T prototype) {
-        Entry<T, M> entry = new Entry<>(key, getKey(prototype), slots.size());
+    // Instances such as item stacks are mutable, so stored prototypes may never be handed out
+    protected T withQuantityCopy(T prototype, long quantity) {
+        T instance = matcher.withQuantity(prototype, quantity);
+        return instance == prototype ? matcher.copy(instance) : instance;
+    }
+
+    protected Entry<T, M> createEntry(T prototype) {
+        // Copied, so that callers can keep modifying the instance they inserted
+        T stored = matcher.copy(prototype);
+        IngredientInstanceWrapper<T, M> key = component.wrap(stored);
+        Entry<T, M> entry = new Entry<>(key, getKey(stored), slots.size());
         entries.put(key, entry);
         slots.add(entry);
         if (keyCategory != null) {

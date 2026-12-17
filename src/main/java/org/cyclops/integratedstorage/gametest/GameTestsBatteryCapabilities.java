@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -271,6 +272,27 @@ public class GameTestsBatteryCapabilities {
             helper.assertValueEqual(output.countItem(Items.STONE), 2, "stone in the lower hopper");
             helper.assertValueEqual(output.countItem(Items.DIRT), 1, "dirt in the lower hopper");
             helper.assertTrue(input.isEmpty(), "upper hopper is empty");
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = 400)
+    public void testItemHandlerHoppersDrainFilledBattery(GameTestHelper helper) {
+        BlockPos batteryPos = POS.above();
+        battery(helper, batteryPos, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        IItemHandler handler = itemHandler(helper, batteryPos);
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 3), false);
+        handler.insertItem(0, new ItemStack(Items.OAK_LOG, 2), false);
+        handler.insertItem(0, new ItemStack(Items.ENDER_PEARL, 1), false);
+        handler.insertItem(0, new ItemStack(Items.DIAMOND_SWORD), false);
+        helper.setBlock(POS, Blocks.HOPPER);
+        helper.setBlock(POS.below(), Blocks.CHEST);
+        ChestBlockEntity chest = (ChestBlockEntity) helper.getBlockEntity(POS.below());
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 3, "cobblestone in the chest");
+            helper.assertValueEqual(chest.countItem(Items.OAK_LOG), 2, "oak logs in the chest");
+            helper.assertValueEqual(chest.countItem(Items.ENDER_PEARL), 1, "ender pearls in the chest");
+            helper.assertValueEqual(chest.countItem(Items.DIAMOND_SWORD), 1, "swords in the chest");
+            helper.assertValueEqual(handler.getSlots(), 1, "battery is empty");
         });
     }
 
