@@ -253,6 +253,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             return AbsorbResult.MAX_CAPACITY;
         }
         long newCapacity = capacity + count * itemCapacity;
+        // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see StagedChanges.
+        item.applyStagedChanges(itemStack);
         IntList storeIds = ItemBlockIngredientBattery.getStoreIds(itemStack);
         IngredientComponent<?, ?> component = getBatteryType().getIngredientComponent();
         switch (manager.checkMerge(storeId, storeIds, component, newCapacity)) {

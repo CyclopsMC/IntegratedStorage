@@ -77,6 +77,11 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
         if (!inputs.stream().allMatch(input -> input.getItem() == output.getItem())) {
             return false;
         }
+        // Staged changes are not in a store yet, and applying them here would be a side effect
+        // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see StagedChanges.
+        if (inputs.stream().anyMatch(input -> input.has(RegistryEntries.COMPONENT_STAGED_CHANGES))) {
+            return false;
+        }
 
         // Each store can only be merged once
         IntList storeIds = new IntArrayList();

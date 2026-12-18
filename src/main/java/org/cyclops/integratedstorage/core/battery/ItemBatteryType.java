@@ -72,11 +72,12 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
     }
 
     /**
-     * Batteries that hold stores can not be stored in other batteries.
+     * Batteries that hold stores or staged changes can not be stored in other batteries.
      */
     @Override
     public boolean canStore(ItemStack instance) {
-        return !instance.has(RegistryEntries.COMPONENT_STORE_ID) && !instance.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS);
+        return !instance.has(RegistryEntries.COMPONENT_STORE_ID) && !instance.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)
+                && !instance.has(RegistryEntries.COMPONENT_STAGED_CHANGES);
     }
 
 }
