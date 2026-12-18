@@ -89,7 +89,7 @@ public class TestBatteryWindow {
 
     @Test
     public void testFluidWindowMatchesTextures() throws IOException {
-        BatteryWindow window = RenderBlockEntityFluidBattery.WINDOW;
+        BatteryWindow window = RenderBlockEntityCapsuleBattery.WINDOW;
         BufferedImage normal = texture("fluid_battery_side");
         BufferedImage creative = texture("fluid_battery_side_creative");
         BufferedImage glass = texture("fluid_battery_glass");
