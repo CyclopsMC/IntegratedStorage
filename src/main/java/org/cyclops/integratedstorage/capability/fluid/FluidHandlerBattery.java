@@ -58,7 +58,7 @@ public class FluidHandlerBattery implements IFluidHandler {
 
     @Override
     public boolean isFluidValid(int tank, FluidStack stack) {
-        return storage.getBatteryType().canStore(stack);
+        return storage.canAccept(stack);
     }
 
     @Override

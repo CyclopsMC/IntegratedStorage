@@ -167,6 +167,34 @@ public class GameTestsBatterySettings {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testPriorityOrdersExtraction(GameTestHelper helper) {
+        cable(helper, CABLE);
+        BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        BlockEntityIngredientBattery batteryOther = battery(helper, BATTERY_OTHER, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        store(batteryOther).insert(new ItemStack(Items.STONE, 10), false);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(position(helper, IPositionedAddonsNetwork.DEFAULT_CHANNEL, BATTERY_OTHER).isPresent(), "both batteries in the network"))
+                .thenExecute(() -> batteryOther.setPriorityAndChannel(5, IPositionedAddonsNetwork.DEFAULT_CHANNEL))
+                // The network finds what to extract through its index
+                .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, IPositionedAddonsNetwork.DEFAULT_CHANNEL, new ItemStack(Items.STONE)), 20L, "stone in the network"))
+                .thenExecute(() -> {
+                    ItemStack extracted = itemNetwork(helper).getChannel(IPositionedAddonsNetwork.DEFAULT_CHANNEL)
+                            .extract(new ItemStack(Items.STONE, 4), ItemMatch.EXACT, false);
+                    helper.assertValueEqual(extracted.getCount(), 4, "extracted stone");
+                    helper.assertValueEqual(stone(batteryOther), 6L, "stone taken from the prioritized battery");
+                    helper.assertValueEqual(stone(battery), 10L, "stone in the other battery");
+
+                    extracted = itemNetwork(helper).getChannel(IPositionedAddonsNetwork.DEFAULT_CHANNEL)
+                            .extract(new ItemStack(Items.STONE, 8), ItemMatch.EXACT, false);
+                    helper.assertValueEqual(extracted.getCount(), 8, "extracted stone from both");
+                    helper.assertValueEqual(stone(batteryOther), 0L, "prioritized battery emptied first");
+                    helper.assertValueEqual(stone(battery), 8L, "rest taken from the other battery");
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testUnchangedSettingsKeepPosition(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());

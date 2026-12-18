@@ -14,9 +14,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -425,6 +428,39 @@ public class GameTestsBatteryCapabilities {
         helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 1), IFluidHandler.FluidAction.EXECUTE), 0, "full");
         helper.assertValueEqual(handler.getTankCapacity(0), capacity, "tank capacity");
         helper.succeed();
+    }
+
+    // Pipes simulate draining and filling before they execute both
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFluidTransferLikePipes(GameTestHelper helper) {
+        battery(helper, POS, RegistryEntries.BLOCK_FLUID_BATTERY.get());
+        IFluidHandler battery = fluidHandler(helper, POS);
+        FluidTank waterTank = new FluidTank(5000);
+        waterTank.fill(new FluidStack(Fluids.WATER, 5000), IFluidHandler.FluidAction.EXECUTE);
+
+        assertFluid(helper, FluidUtil.tryFluidTransfer(battery, waterTank, 3000, true), Fluids.WATER, 3000, "water into the battery");
+        helper.assertValueEqual(waterTank.getFluidAmount(), 2000, "water left in the tank");
+
+        FluidTank lavaTank = new FluidTank(1000);
+        lavaTank.fill(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.EXECUTE);
+        helper.assertTrue(FluidUtil.tryFluidTransfer(lavaTank, battery, 1000, true).isEmpty(), "no water into a lava tank");
+        assertFluid(helper, FluidUtil.tryFluidTransfer(battery, lavaTank, 500, true), Fluids.LAVA, 500, "lava into the battery");
+
+        assertFluid(helper, FluidUtil.tryFluidTransfer(new FluidTank(1000), battery, 1000, true), Fluids.WATER, 1000, "water out of the battery");
+        FluidTank lavaOnly = new FluidTank(1000, stack -> stack.is(Fluids.LAVA));
+        assertFluid(helper, FluidUtil.tryFluidTransfer(lavaOnly, battery, new FluidStack(Fluids.LAVA, 1000), true), Fluids.LAVA, 500, "lava out of the battery");
+
+        int free = GeneralConfig.fluidBatteryCapacity - 2000;
+        FluidTank largeTank = new FluidTank(GeneralConfig.fluidBatteryCapacity);
+        largeTank.fill(new FluidStack(Fluids.WATER, GeneralConfig.fluidBatteryCapacity), IFluidHandler.FluidAction.EXECUTE);
+        assertFluid(helper, FluidUtil.tryFluidTransfer(battery, largeTank, GeneralConfig.fluidBatteryCapacity, true), Fluids.WATER, free, "filled up to capacity");
+        helper.assertValueEqual(largeTank.getFluidAmount(), GeneralConfig.fluidBatteryCapacity - free, "rest left in the tank");
+        helper.assertTrue(FluidUtil.tryFluidTransfer(battery, largeTank, 1000, true).isEmpty(), "nothing into a full battery");
+        helper.succeed();
+    }
+
+    private static void assertFluid(GameTestHelper helper, FluidStack actual, Fluid fluid, int amount, String message) {
+        helper.assertTrue(actual.is(fluid) && actual.getAmount() == amount, message + ": expected " + amount + " " + fluid + ", got " + actual.getFluid() + " " + actual.getAmount());
     }
 
 }

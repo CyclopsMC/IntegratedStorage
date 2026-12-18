@@ -27,9 +27,11 @@ import org.cyclops.integratedstorage.command.CommandTestBattery;
 import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
+import org.cyclops.integratedstorage.component.DataComponentLockedTypesConfig;
 import org.cyclops.integratedstorage.component.DataComponentPendingStoreIdsConfig;
 import org.cyclops.integratedstorage.component.DataComponentPriorityConfig;
 import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
+import org.cyclops.integratedstorage.component.DataComponentVoidOverflowConfig;
 import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
@@ -92,6 +94,8 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentPriorityConfig());
         configHandler.addConfigurable(new DataComponentChannelConfig());
         configHandler.addConfigurable(new DataComponentPendingStoreIdsConfig());
+        configHandler.addConfigurable(new DataComponentLockedTypesConfig());
+        configHandler.addConfigurable(new DataComponentVoidOverflowConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
 
