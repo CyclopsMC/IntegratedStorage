@@ -6,6 +6,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
+import org.cyclops.cyclopscore.helper.BlockEntityHelpers;
+import org.cyclops.integrateddynamics.api.network.IEventListenableNetworkElement;
 import org.cyclops.integrateddynamics.api.network.INetwork;
 import org.cyclops.integrateddynamics.api.network.INetworkElement;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonNetworkElement;
@@ -14,6 +16,7 @@ import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngred
 import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integrateddynamics.core.network.NetworkElementBase;
+import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -23,7 +26,8 @@ import java.util.Optional;
  * Adds the storage of a battery as a position to the ingredient network of the battery's component.
  * @author rubensworks
  */
-public class IngredientBatteryNetworkElement extends NetworkElementBase implements IPositionedAddonNetworkElement {
+public class IngredientBatteryNetworkElement extends NetworkElementBase implements IPositionedAddonNetworkElement,
+        IEventListenableNetworkElement<BlockEntityIngredientBattery> {
 
     private final DimPos pos;
     private final IngredientComponent<?, ?> component;
@@ -143,6 +147,12 @@ public class IngredientBatteryNetworkElement extends NetworkElementBase implemen
     public void revalidate(INetwork network) {
         super.revalidate(network);
         revalidatePositioned(network, pos);
+    }
+
+    // The battery listens to changes of the variables in the network, for its own variables
+    @Override
+    public Optional<BlockEntityIngredientBattery> getNetworkEventListener() {
+        return BlockEntityHelpers.get(pos, BlockEntityIngredientBattery.class);
     }
 
     @Override
