@@ -231,8 +231,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
             int hidden = summary.typeCount() - shown;
             String text = BatteryTooltip.getHiddenTypesText(hidden);
             int x = leftPos + getCellX(STRIP_CELLS - 1);
-            // Wide text uses the gap before the cell instead of overlapping the border of the strip
-            guiGraphics.drawString(font, text, x + Math.min(8 - font.width(text) / 2, 16 - font.width(text)), y + 4, 0xFFFFFF, true);
+            guiGraphics.drawString(font, text, x + 8 - font.width(text) / 2, y + 4, 0xFFFFFF, true);
             if (isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY)) {
                 AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
             }
