@@ -1,0 +1,90 @@
+package org.cyclops.integratedstorage.client.gui.tooltip;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import net.minecraft.resources.ResourceLocation;
+import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
+import org.cyclops.integratedstorage.IntegratedStorage;
+import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
+import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.cyclops.integratedstorage.item.BatteryTooltip;
+
+import javax.annotation.Nullable;
+import java.util.List;
+
+/**
+ * Renders the largest entries of a battery item in a grid of bundle slots, with their quantities.
+ * @author rubensworks
+ */
+public class ClientBatteryTooltip implements ClientTooltipComponent {
+
+    private static final ResourceLocation BACKGROUND_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/background");
+    private static final ResourceLocation SLOT_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/slot");
+    private static final int SLOT_WIDTH = 18;
+    private static final int SLOT_HEIGHT = 20;
+    private static final int MARGIN_Y = 4;
+
+    private final BatteryTooltip tooltip;
+
+    public ClientBatteryTooltip(BatteryTooltip tooltip) {
+        this.tooltip = tooltip;
+    }
+
+    @Override
+    public int getHeight() {
+        return getBackgroundHeight() + MARGIN_Y;
+    }
+
+    @Override
+    public int getWidth(Font font) {
+        return getBackgroundWidth();
+    }
+
+    protected int getBackgroundWidth() {
+        return tooltip.getColumns() * SLOT_WIDTH + 2;
+    }
+
+    protected int getBackgroundHeight() {
+        return tooltip.getRows() * SLOT_HEIGHT + 2;
+    }
+
+    @Override
+    public void renderImage(Font font, int x, int y, GuiGraphics guiGraphics) {
+        guiGraphics.blitSprite(BACKGROUND_SPRITE, x, y, getBackgroundWidth(), getBackgroundHeight());
+        IBatteryTypeClient<?> client = getBatteryTypeClient();
+        List<? extends ContentSummary.Entry<?>> entries = tooltip.summary().top().entries();
+        int shown = tooltip.getShownEntries();
+        int columns = tooltip.getColumns();
+        for (int cell = 0; cell < columns * tooltip.getRows(); cell++) {
+            int slotX = x + 1 + (cell % columns) * SLOT_WIDTH;
+            int slotY = y + 1 + (cell / columns) * SLOT_HEIGHT;
+            guiGraphics.blitSprite(SLOT_SPRITE, slotX, slotY, 0, SLOT_WIDTH, SLOT_HEIGHT);
+            if (cell < shown) {
+                if (client != null) {
+                    renderEntry(guiGraphics, client, entries.get(cell), slotX + 1, slotY + 1);
+                }
+            } else if (cell == shown && tooltip.getHiddenTypes() > 0) {
+                // Like the battery screen, the last cell counts the types that are not shown
+                String text = BatteryTooltip.getHiddenTypesText(tooltip.getHiddenTypes());
+                guiGraphics.drawString(font, text, slotX + 1 + Math.min(8 - font.width(text) / 2, 16 - font.width(text)),
+                        slotY + 5, 0xFFFFFF, true);
+            }
+        }
+    }
+
+    @Nullable
+    protected IBatteryTypeClient<?> getBatteryTypeClient() {
+        return IntegratedStorage._instance.getRegistryManager().getRegistry(IBatteryTypeClientRegistry.class)
+                .getClient(tooltip.batteryType());
+    }
+
+    // Entries of a summary belong to the battery type of the tooltip
+    @SuppressWarnings("unchecked")
+    protected <T> void renderEntry(GuiGraphics guiGraphics, IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry, int x, int y) {
+        String quantity = tooltip.infinite() ? null : IModHelpersNeoForge.get().getGuiHelpers().quantityToScaledString(entry.quantity());
+        client.renderPrototype(guiGraphics, (T) entry.prototype(), x, y, quantity);
+    }
+
+}

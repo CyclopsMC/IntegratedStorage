@@ -81,6 +81,16 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     }
 
     @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery ? battery.getComparatorSignal() : 0;
+    }
+
+    @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         // Like shulker boxes, non-empty batteries are not lost when broken in creative mode
         if (!level.isClientSide() && player.isCreative()

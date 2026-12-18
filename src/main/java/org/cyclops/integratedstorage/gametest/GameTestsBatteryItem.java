@@ -16,7 +16,9 @@ import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.cyclops.integratedstorage.item.BatteryTooltip;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 import java.util.Arrays;
@@ -164,6 +166,36 @@ public class GameTestsBatteryItem {
                 "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
                 "gui.integratedstorage.battery.types(2)"
         ), "tooltip after merging");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipImageEmpty(GameTestHelper helper) {
+        ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        helper.assertTrue(itemStack.getTooltipImage().isEmpty(), "no image without contents");
+        helper.assertTrue(itemBattery(ITEM_CAPACITY).getTooltipImage().isEmpty(), "no image for an empty store");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipImage(GameTestHelper helper) {
+        ItemStack itemStack = itemBattery(ITEM_CAPACITY, new ItemStack(Items.STONE, 3000), new ItemStack(Items.DIRT, 5));
+        BatteryTooltip tooltip = (BatteryTooltip) itemStack.getTooltipImage().orElseThrow();
+        helper.assertTrue(tooltip.batteryType() == BatteryTypes.ITEM, "battery type");
+        helper.assertTrue(tooltip.summary() == itemStack.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY), "summary");
+        helper.assertFalse(tooltip.infinite(), "finite");
+        helper.assertValueEqual(tooltip.getShownEntries(), 2, "shown entries");
+        helper.assertValueEqual(tooltip.getColumns() + "x" + tooltip.getRows(), "2x1", "grid");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTooltipImageCreative(GameTestHelper helper) {
+        ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY_CREATIVE.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
+                store -> store.insert(new FluidStack(Fluids.WATER, 1), false));
+        BatteryTooltip tooltip = (BatteryTooltip) itemStack.getTooltipImage().orElseThrow();
+        helper.assertTrue(tooltip.batteryType() == BatteryTypes.FLUID, "battery type");
+        helper.assertTrue(tooltip.infinite(), "infinite");
         helper.succeed();
     }
 
