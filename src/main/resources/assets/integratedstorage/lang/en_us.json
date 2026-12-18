@@ -28,5 +28,8 @@
   "tooltip.integratedstorage.battery.empty": "Empty",
   "tooltip.integratedstorage.battery.types_estimate": "Types: up to %s",
   "tooltip.integratedstorage.battery.priority": "Priority: %s",
-  "tooltip.integratedstorage.battery.channel": "Channel: %s"
+  "tooltip.integratedstorage.battery.channel": "Channel: %s",
+
+  "command.integratedstorage.testbattery.given": "Gave %s to %s with %s types, holding %s of %s",
+  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery"
 }

@@ -525,10 +525,9 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         }
         IIngredientStore<?, ?> currentStore = manager.get(storeId);
         if (currentStore != null && currentStore.getTypeCount() > 0) {
-            itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
             // The managed store of a creative battery holds one of each prototype
-            itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(getBatteryType(),
-                    isCreative() ? CreativeIngredientStore.wrap(currentStore) : currentStore));
+            ItemBlockIngredientBattery.setStore(itemStack, getBatteryType(), storeId,
+                    isCreative() ? CreativeIngredientStore.wrap(currentStore) : currentStore);
             dropped = true;
             // When broken by a player, drops are created after this was removed
             if (isRemoved()) {

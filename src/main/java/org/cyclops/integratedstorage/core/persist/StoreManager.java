@@ -35,6 +35,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Creates, loads and unloads the stores of a server.
@@ -138,7 +139,22 @@ public class StoreManager {
      * @param <M> The matching condition parameter.
      */
     public <T, M> int create(IngredientComponent<T, M> component, long capacity) {
-        return add(new PersistedStore<>(new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component)), List.of()), StoreOwner.NONE);
+        return create(component, capacity, store -> {});
+    }
+
+    /**
+     * Create a new store with contents.
+     * @param component The ingredient component.
+     * @param capacity The capacity.
+     * @param filler Fills the store before it is saved.
+     * @return The id of the new store.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     */
+    public <T, M> int create(IngredientComponent<T, M> component, long capacity, Consumer<IngredientStore<T, M>> filler) {
+        IngredientStore<T, M> store = new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component));
+        filler.accept(store);
+        return add(new PersistedStore<>(store, List.of()), StoreOwner.NONE);
     }
 
     protected int add(PersistedStore<?, ?> data, StoreOwner owner) {
