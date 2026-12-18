@@ -8,7 +8,7 @@
   "_comment_blocks": "Blocks",
   "block.integratedstorage.item_battery": "Item Battery",
   "block.integratedstorage.item_battery_creative": "Creative Item Battery",
-  "block.integratedstorage.item_battery_creative.info": "Provides an infinite amount of the items it is configured with. In creative mode, right-click with an item to start or stop providing it.",
+  "block.integratedstorage.item_battery_creative.info": "Provides infinite amount of the configured items. In creative mode, right-click with an item to configure.",
   "block.integratedstorage.fluid_battery": "Fluid Battery",
   "block.integratedstorage.fluid_battery_creative": "Creative Fluid Battery",
   "block.integratedstorage.fluid_battery_creative.info": "Provides an infinite amount of the fluids it is configured with. In creative mode, right-click with a fluid container to start or stop providing its fluid.",
