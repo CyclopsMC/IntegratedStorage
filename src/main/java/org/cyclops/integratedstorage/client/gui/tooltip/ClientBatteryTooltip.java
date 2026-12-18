@@ -22,8 +22,8 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
 
     private static final ResourceLocation BACKGROUND_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/background");
     private static final ResourceLocation SLOT_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/slot");
-    private static final int SLOT_WIDTH = 18;
-    private static final int SLOT_HEIGHT = 20;
+    private static final int SLOT_SIZE = 18;
+    private static final int SLOT_SPRITE_HEIGHT = 20;
     private static final int MARGIN_Y = 4;
 
     private final BatteryTooltip tooltip;
@@ -43,11 +43,11 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
     }
 
     protected int getBackgroundWidth() {
-        return tooltip.getColumns() * SLOT_WIDTH + 2;
+        return tooltip.getColumns() * SLOT_SIZE + 2;
     }
 
     protected int getBackgroundHeight() {
-        return tooltip.getRows() * SLOT_HEIGHT + 2;
+        return tooltip.getRows() * SLOT_SIZE + 2;
     }
 
     @Override
@@ -58,9 +58,10 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
         int shown = tooltip.getShownEntries();
         int columns = tooltip.getColumns();
         for (int cell = 0; cell < columns * tooltip.getRows(); cell++) {
-            int slotX = x + 1 + (cell % columns) * SLOT_WIDTH;
-            int slotY = y + 1 + (cell / columns) * SLOT_HEIGHT;
-            guiGraphics.blitSprite(SLOT_SPRITE, slotX, slotY, 0, SLOT_WIDTH, SLOT_HEIGHT);
+            int slotX = x + 1 + (cell % columns) * SLOT_SIZE;
+            int slotY = y + 1 + (cell / columns) * SLOT_SIZE;
+            // Without the transparent rows below the slot sprite, so that rows are spaced like columns
+            guiGraphics.blitSprite(SLOT_SPRITE, SLOT_SIZE, SLOT_SPRITE_HEIGHT, 0, 0, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
             if (cell < shown) {
                 if (client != null) {
                     renderEntry(guiGraphics, client, entries.get(cell), slotX + 1, slotY + 1);
