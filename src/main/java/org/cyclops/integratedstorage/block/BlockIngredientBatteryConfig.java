@@ -27,6 +27,14 @@ public class BlockIngredientBatteryConfig extends BlockConfig {
                         batteryType, creative, BlockEntityIngredientBatteryConfig.getHolder(mod, batteryType)),
                 (eConfig, block) -> new ItemBlockIngredientBattery((BlockIngredientBattery) block, new Item.Properties())
         );
+        mod.getModEventBus().addListener(createItemCapabilityRegistrar()::register);
+    }
+
+    /**
+     * @return The registrar of the capabilities of the battery item, which mods can override for their battery types.
+     */
+    protected ItemBlockIngredientBattery.CapabilityRegistrar createItemCapabilityRegistrar() {
+        return new ItemBlockIngredientBattery.CapabilityRegistrar(() -> (ItemBlockIngredientBattery) getItemInstance());
     }
 
     /**

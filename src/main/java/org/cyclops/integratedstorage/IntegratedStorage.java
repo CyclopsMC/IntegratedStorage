@@ -28,6 +28,7 @@ import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
 import org.cyclops.integratedstorage.component.DataComponentLockedTypesConfig;
+import org.cyclops.integratedstorage.component.DataComponentStagedChangesConfig;
 import org.cyclops.integratedstorage.component.DataComponentPendingStoreIdsConfig;
 import org.cyclops.integratedstorage.component.DataComponentPriorityConfig;
 import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
@@ -35,6 +36,7 @@ import org.cyclops.integratedstorage.component.DataComponentVoidOverflowConfig;
 import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.item.BatteryItemChanges;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBatteryConfig;
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
@@ -80,6 +82,8 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerTick);
+        NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerTick);
+        NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerStopped);
     }
 
     @Override
@@ -96,6 +100,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentPendingStoreIdsConfig());
         configHandler.addConfigurable(new DataComponentLockedTypesConfig());
         configHandler.addConfigurable(new DataComponentVoidOverflowConfig());
+        configHandler.addConfigurable(new DataComponentStagedChangesConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
 
