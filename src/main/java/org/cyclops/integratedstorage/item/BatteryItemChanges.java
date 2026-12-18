@@ -1,12 +1,12 @@
 package org.cyclops.integratedstorage.item;
 
+import com.google.common.collect.MapMaker;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
@@ -20,7 +20,8 @@ import java.util.Set;
  */
 public final class BatteryItemChanges {
 
-    private static final Set<ItemStack> CHANGED = Collections.synchronizedSet(Collections.newSetFromMap(new IdentityHashMap<>()));
+    // Weak and identity based, so that items that are no longer used are not kept until the next tick, or after the server stopped
+    private static final Set<ItemStack> CHANGED = Collections.newSetFromMap(new MapMaker().weakKeys().makeMap());
 
     private BatteryItemChanges() {
     }
@@ -36,11 +37,8 @@ public final class BatteryItemChanges {
         if (CHANGED.isEmpty()) {
             return;
         }
-        List<ItemStack> changed;
-        synchronized (CHANGED) {
-            changed = new ArrayList<>(CHANGED);
-            CHANGED.clear();
-        }
+        List<ItemStack> changed = new ArrayList<>(CHANGED);
+        CHANGED.removeAll(changed);
         for (ItemStack itemStack : changed) {
             if (itemStack.getItem() instanceof ItemBlockIngredientBattery item) {
                 item.updateContents(itemStack, false);
