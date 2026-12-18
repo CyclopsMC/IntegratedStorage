@@ -16,6 +16,7 @@ import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 import java.util.Arrays;
@@ -163,6 +164,26 @@ public class GameTestsBatteryItem {
                 "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
                 "gui.integratedstorage.battery.types(2)"
         ), "tooltip after merging");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFill(GameTestHelper helper) {
+        ItemBlockIngredientBattery item = (ItemBlockIngredientBattery) RegistryEntries.BLOCK_ITEM_BATTERY.get().asItem();
+        helper.assertValueEqual(item.getFill(batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get())), 0D, "empty");
+        helper.assertValueEqual(item.getFill(itemBattery(ITEM_CAPACITY * 2, new ItemStack(Items.STONE, 3000), new ItemStack(Items.DIRT, 5))),
+                3005D / (ITEM_CAPACITY * 2), "contents in a larger capacity");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFillCreative(GameTestHelper helper) {
+        ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
+        ItemBlockIngredientBattery item = (ItemBlockIngredientBattery) itemStack.getItem();
+        helper.assertValueEqual(item.getFill(itemStack), 0D, "unbound");
+        // Creative stores use all of their capacity
+        itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, new ContentSummary(Long.MAX_VALUE, 1, ContentSummary.Top.EMPTY));
+        helper.assertValueEqual(item.getFill(itemStack), 1D, "bound");
         helper.succeed();
     }
 

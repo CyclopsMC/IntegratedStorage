@@ -9,6 +9,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.apache.logging.log4j.Level;
 import org.cyclops.cyclopscore.config.ConfigHandler;
+import org.cyclops.cyclopscore.helper.MinecraftHelpers;
 import org.cyclops.cyclopscore.init.ModBaseVersionable;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
@@ -17,6 +18,7 @@ import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
+import org.cyclops.integratedstorage.client.battery.BatteryTypeClients;
 import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
@@ -62,6 +64,10 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
             getConfigHandler().addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, false));
             getConfigHandler().addConfigurable(new BlockIngredientBatteryConfig(this, batteryType, true));
             getConfigHandler().addConfigurable(new BlockEntityIngredientBatteryConfig(this, batteryType));
+        }
+
+        if (MinecraftHelpers.isClientSide()) {
+            BatteryTypeClients.register(this);
         }
 
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);

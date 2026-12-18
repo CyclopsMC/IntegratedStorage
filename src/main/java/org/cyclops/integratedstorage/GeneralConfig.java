@@ -31,6 +31,15 @@ public class GeneralConfig extends DummyConfig {
     @ConfigurableProperty(category = "general", comment = "The number of minutes after which stores that are not used by any loaded battery are unloaded from memory. 0 disables unloading.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
     public static int unusedStoreUnloadMinutes = 0;
 
+    @ConfigurableProperty(category = "general", comment = "If item batteries show their fill level in the color of their largest item type.", configLocation = ModConfig.Type.CLIENT)
+    public static boolean itemBatteryRenderFill = true;
+
+    @ConfigurableProperty(category = "general", comment = "If item batteries show the icons of their largest item types.", configLocation = ModConfig.Type.CLIENT)
+    public static boolean itemBatteryRenderIcons = true;
+
+    @ConfigurableProperty(category = "general", comment = "If the icons of the placed item battery that you look at slowly float around their place.", configLocation = ModConfig.Type.CLIENT)
+    public static boolean itemBatteryIconDrift = true;
+
     public GeneralConfig() {
         super(IntegratedStorage._instance, "general");
     }

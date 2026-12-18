@@ -4,10 +4,15 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.cyclops.cyclopscore.config.extendedconfig.BlockEntityConfig;
 import org.cyclops.cyclopscore.init.ModBase;
+import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
+import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
 
 import java.util.Set;
@@ -17,6 +22,8 @@ import java.util.Set;
  * @author rubensworks
  */
 public class BlockEntityIngredientBatteryConfig extends BlockEntityConfig<BlockEntityIngredientBattery> {
+
+    private final IBatteryType<?, ?> batteryType;
 
     public BlockEntityIngredientBatteryConfig(ModBase<?> mod, IBatteryType<?, ?> batteryType) {
         super(
@@ -28,7 +35,19 @@ public class BlockEntityIngredientBatteryConfig extends BlockEntityConfig<BlockE
                         null
                 )
         );
+        this.batteryType = batteryType;
         mod.getModEventBus().addListener(new BlockEntityIngredientBattery.CapabilityRegistrar(this::getInstance, batteryType)::register);
+    }
+
+    @Override
+    @OnlyIn(Dist.CLIENT)
+    public void onRegistered() {
+        super.onRegistered();
+        IBatteryTypeClient<?> client = IntegratedStorage._instance.getRegistryManager()
+                .getRegistry(IBatteryTypeClientRegistry.class).getClient(batteryType);
+        if (client != null && client.getBlockEntityRenderer() != null) {
+            getMod().getProxy().registerRenderer(getInstance(), client.getBlockEntityRenderer());
+        }
     }
 
     protected static Block getBlock(ModBase<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
