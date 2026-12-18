@@ -270,10 +270,26 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         }
         manager.mergeInto(storeId, storeIds, component, newCapacity);
         this.capacity = newCapacity;
+        if (lockedTypes != null) {
+            lockedTypes = extendLockedTypes(lockedTypes, itemStack.get(RegistryEntries.COMPONENT_LOCKED_TYPES));
+        }
         itemStack.shrink((int) count);
         setChanged();
         level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         return itemStack.isEmpty() ? AbsorbResult.ABSORBED : AbsorbResult.MAX_CAPACITY;
+    }
+
+    /**
+     * Absorbed contents bypass the lock, so their types are locked as well, together with the locked types of the absorbed
+     * batteries, as with combining locked batteries.
+     */
+    @SuppressWarnings("unchecked")
+    protected <T> LockedTypes<T> extendLockedTypes(LockedTypes<T> lockedTypes, @Nullable LockedTypes<?> absorbedLockedTypes) {
+        LockedTypes<T> extended = lockedTypes.union(LockedTypes.of(lockedTypes.getType(), getStore()));
+        if (absorbedLockedTypes != null && absorbedLockedTypes.getType() == lockedTypes.getType()) {
+            extended = extended.union((LockedTypes<T>) absorbedLockedTypes);
+        }
+        return extended;
     }
 
     @Override

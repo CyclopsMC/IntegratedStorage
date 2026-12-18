@@ -17,7 +17,6 @@ import org.cyclops.cyclopscore.item.IInformationProvider;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
-import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -132,9 +131,8 @@ public class ItemBlockIngredientBattery extends BlockItem {
         if (channel != BlockEntityIngredientBattery.DEFAULT_CHANNEL) {
             lines.add(Component.translatable("tooltip.integratedstorage.battery.channel", channel).withStyle(ChatFormatting.GRAY));
         }
-        LockedTypes<?> lockedTypes = itemStack.get(RegistryEntries.COMPONENT_LOCKED_TYPES);
-        if (lockedTypes != null && !isCreative()) {
-            lines.add(Component.translatable("tooltip.integratedstorage.battery.locked", lockedTypes.size()).withStyle(ChatFormatting.GRAY));
+        if (itemStack.has(RegistryEntries.COMPONENT_LOCKED_TYPES) && !isCreative()) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.locked").withStyle(ChatFormatting.GRAY));
         }
         if (itemStack.has(RegistryEntries.COMPONENT_VOID_OVERFLOW) && !isCreative()) {
             lines.add(Component.translatable("tooltip.integratedstorage.battery.void_overflow").withStyle(ChatFormatting.GRAY));

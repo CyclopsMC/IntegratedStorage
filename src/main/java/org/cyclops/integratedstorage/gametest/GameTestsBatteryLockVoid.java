@@ -420,13 +420,36 @@ public class GameTestsBatteryLockVoid {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testAbsorbExtendsLock(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = GameTestsBatteryAbsorb.itemBatteryBlock(helper, BATTERY, new ItemStack(Items.STONE, 20));
+        battery.setLocked(true);
+        ItemStack item = GameTestsBatteryCombination.itemBattery(100, new ItemStack(Items.DIRT, 3));
+        item.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTo(Items.DIRT, Items.GLASS));
+        helper.assertValueEqual(battery.absorb(item), BlockEntityIngredientBattery.AbsorbResult.ABSORBED, "absorbed");
+        helper.assertValueEqual(battery.getLockedTypes(), lockedTo(Items.STONE, Items.DIRT, Items.GLASS), "locked to the absorbed types");
+
+        store(battery).extract(new ItemStack(Items.DIRT), ItemMatch.ITEM, 3, false);
+        ItemStack dirt = new ItemStack(Items.DIRT, 5);
+        helper.assertValueEqual(insertedCount(dirt, storage(battery).insert(dirt.copy(), false)), 5, "absorbed type accepted after taking it out");
+        ItemStack sand = new ItemStack(Items.SAND, 5);
+        helper.assertValueEqual(insertedCount(sand, storage(battery).insert(sand.copy(), false)), 0, "other types refused");
+
+        BlockEntityIngredientBattery unlocked = GameTestsBatteryAbsorb.itemBatteryBlock(helper, BATTERY_OTHER, new ItemStack(Items.STONE, 20));
+        ItemStack lockedItem = GameTestsBatteryCombination.itemBattery(100, new ItemStack(Items.DIRT, 3));
+        lockedItem.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTo(Items.DIRT));
+        helper.assertValueEqual(unlocked.absorb(lockedItem), BlockEntityIngredientBattery.AbsorbResult.ABSORBED, "absorbed into unlocked");
+        helper.assertFalse(unlocked.isLocked(), "absorbing does not lock");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipLines(GameTestHelper helper) {
         ItemStack itemStack = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
         helper.assertFalse(GameTestsBatteryItem.tooltip(itemStack).stream().anyMatch(line -> line.contains("locked") || line.contains("void")), "no lines by default");
         itemStack.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTo(Items.STONE, Items.DIRT));
         itemStack.set(RegistryEntries.COMPONENT_VOID_OVERFLOW, Unit.INSTANCE);
         List<String> lines = GameTestsBatteryItem.tooltip(itemStack);
-        helper.assertTrue(lines.contains("tooltip.integratedstorage.battery.locked(2)"), "locked line in " + lines);
+        helper.assertTrue(lines.contains("tooltip.integratedstorage.battery.locked()"), "locked line in " + lines);
         helper.assertTrue(lines.contains("tooltip.integratedstorage.battery.void_overflow()"), "void overflow line in " + lines);
         helper.succeed();
     }

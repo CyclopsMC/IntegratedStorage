@@ -33,7 +33,7 @@
   "tooltip.integratedstorage.battery.types_estimate": "Types: up to %s",
   "tooltip.integratedstorage.battery.priority": "Priority: %s",
   "tooltip.integratedstorage.battery.channel": "Channel: %s",
-  "tooltip.integratedstorage.battery.locked": "Locked types: %s",
+  "tooltip.integratedstorage.battery.locked": "Types locked",
   "tooltip.integratedstorage.battery.void_overflow": "Voids overflow",
 
   "command.integratedstorage.testbattery.given": "Gave %s to %s with %s types, holding %s of %s",

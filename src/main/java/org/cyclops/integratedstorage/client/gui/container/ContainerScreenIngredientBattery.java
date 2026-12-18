@@ -52,13 +52,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int FILL_WIDTH = 160;
     private static final int FILL_HEIGHT = 10;
     private static final int STRIP_X = 7;
-    private static final int STRIP_Y = 77;
-    private static final int STRIP_Y_NO_ABSORB = 55;
+    private static final int STRIP_Y = 81;
+    private static final int STRIP_Y_NO_ABSORB = 57;
     private static final int STRIP_CELLS = 9;
     private static final int STRIP_WIDTH = STRIP_CELLS * 18;
     private static final int FIELD_X = 98;
-    private static final int FIELD_PRIORITY_Y = 100;
-    private static final int FIELD_CHANNEL_Y = 120;
+    private static final int FIELD_PRIORITY_Y = 104;
+    private static final int FIELD_CHANNEL_Y = 124;
     private static final int SLOT_SPRITE_U = 176;
     private static final int SLOT_SPRITE_V = 0;
     private static final int TOGGLE_SIZE = 12;
@@ -102,7 +102,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         // Creative batteries learn types from inserts, and nothing overflows
         if (!getMenu().isCreative()) {
             // Right aligned on the row of the type count
-            int y = topPos + getTypesY() - 2;
+            int y = topPos + getTypesY() - 3;
             addRenderableWidget(new ToggleButton(leftPos + 166 - 2 * TOGGLE_SIZE, y,
                     getMenu().getLockedValueId(), "gui.integratedstorage.battery.locked", ICON_LOCK_U));
             addRenderableWidget(new ToggleButton(leftPos + 168 - TOGGLE_SIZE, y,
@@ -189,7 +189,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     // The type count is the heading of the strip
     protected int getTypesY() {
-        return getStripY() - 10;
+        return getStripY() - 12;
     }
 
     protected int getCellX(int cell) {
