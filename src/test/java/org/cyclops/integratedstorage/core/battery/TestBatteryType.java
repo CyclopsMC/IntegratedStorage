@@ -62,4 +62,9 @@ public class TestBatteryType implements IBatteryType<TestStack, Integer> {
         return TestIngredients.STREAM_CODEC;
     }
 
+    @Override
+    public Component getName(TestStack prototype) {
+        return Component.literal(prototype.type().getName());
+    }
+
 }

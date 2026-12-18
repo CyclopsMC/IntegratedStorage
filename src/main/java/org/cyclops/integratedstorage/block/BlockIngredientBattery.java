@@ -4,7 +4,10 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -59,10 +62,30 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     }
 
     /**
-     * @return If this battery offers an infinite quantity of everything that was ever inserted.
+     * @return If this battery offers an infinite quantity of each type that it is configured with.
      */
     public boolean isCreative() {
         return creative;
+    }
+
+    @Override
+    public ItemInteractionResult useItemOn(ItemStack heldItem, BlockState state, Level level, BlockPos pos, Player player,
+                                           InteractionHand hand, BlockHitResult hit) {
+        ItemInteractionResult result = super.useItemOn(heldItem, state, level, pos, player, hand, hit);
+        if (result != ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION || !isCreative() || !player.isCreative()
+                || !BlockEntityIngredientBattery.canProvide(batteryType, heldItem)) {
+            return result;
+        }
+        // Creative players toggle the ingredient of the held item, which is not consumed
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
+            BlockEntityIngredientBattery.ProvidedToggle toggle = battery.toggleProvided(heldItem);
+            if (toggle != null) {
+                player.displayClientMessage(Component.translatable(toggle.provided()
+                        ? "general.integratedstorage.battery.provided" : "general.integratedstorage.battery.not_provided",
+                        toggle.name()), true);
+            }
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide());
     }
 
     @Override

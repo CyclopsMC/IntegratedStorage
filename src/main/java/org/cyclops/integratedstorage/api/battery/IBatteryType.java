@@ -5,6 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 
@@ -64,5 +65,20 @@ public interface IBatteryType<T, M> {
     public default boolean canStore(T instance) {
         return true;
     }
+
+    /**
+     * Creative batteries can be bound to the prototype of a held item.
+     * @param itemStack An item, such as a held item.
+     * @return The prototype that the item represents, or the empty instance if it represents none.
+     */
+    public default T getPrototype(ItemStack itemStack) {
+        return getIngredientComponent().getMatcher().getEmptyInstance();
+    }
+
+    /**
+     * @param prototype An instance with a quantity of one.
+     * @return The name of the prototype, which is also available on the server.
+     */
+    public Component getName(T prototype);
 
 }

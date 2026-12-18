@@ -99,7 +99,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         super.init();
         numberFieldPriority = createNumberField(FIELD_PRIORITY_Y, "gui.integratedstorage.battery.priority");
         numberFieldChannel = createNumberField(FIELD_CHANNEL_Y, "gui.integratedstorage.battery.channel");
-        // Creative batteries learn types from inserts, and nothing overflows
+        // Creative batteries only accept the types they provide, and nothing overflows
         if (!getMenu().isCreative()) {
             // Right aligned on the row of the type count
             int y = topPos + getTypesY() - 3;

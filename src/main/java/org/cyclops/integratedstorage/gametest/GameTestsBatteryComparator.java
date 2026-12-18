@@ -89,7 +89,7 @@ public class GameTestsBatteryComparator {
     public void testCreativeBattery(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
         helper.assertValueEqual(signal(helper, POS), 0, "empty");
-        itemStore(battery).insert(new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.<ItemStack, Integer>creativeStore(battery).add(new ItemStack(Items.STONE));
         helper.assertValueEqual(signal(helper, POS), 15, "with contents");
         helper.succeed();
     }

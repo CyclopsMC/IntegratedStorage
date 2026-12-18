@@ -5,7 +5,9 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
@@ -58,6 +60,16 @@ public class FluidBatteryType implements IBatteryType<FluidStack, Integer> {
     @Override
     public Component formatQuantity(long quantity) {
         return Component.translatable("general.integratedstorage.fluid_amount", String.format(Locale.ROOT, "%,d", quantity));
+    }
+
+    @Override
+    public FluidStack getPrototype(ItemStack itemStack) {
+        return FluidUtil.getFluidContained(itemStack).map(fluidStack -> fluidStack.copyWithAmount(1)).orElse(FluidStack.EMPTY);
+    }
+
+    @Override
+    public Component getName(FluidStack prototype) {
+        return prototype.getHoverName();
     }
 
 }

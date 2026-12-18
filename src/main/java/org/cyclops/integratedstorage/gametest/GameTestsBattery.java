@@ -35,6 +35,7 @@ import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
+import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import java.util.List;
@@ -80,6 +81,11 @@ public class GameTestsBattery {
     @SuppressWarnings("unchecked")
     static IIngredientStore<ItemStack, Integer> itemStore(BlockEntityIngredientBattery battery) {
         return (IIngredientStore<ItemStack, Integer>) battery.getStore();
+    }
+
+    @SuppressWarnings("unchecked")
+    static <T, M> CreativeIngredientStore<T, M> creativeStore(BlockEntityIngredientBattery battery) {
+        return (CreativeIngredientStore<T, M>) battery.getStore();
     }
 
     static void breakBlock(GameTestHelper helper, BlockPos pos, GameType gameType) {
@@ -317,8 +323,10 @@ public class GameTestsBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeBattery(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
-        IIngredientStore<ItemStack, Integer> store = itemStore(battery);
-        helper.assertTrue(store.insert(new ItemStack(Items.STONE, 1), false).isEmpty(), "insert voids");
+        CreativeIngredientStore<ItemStack, Integer> store = creativeStore(battery);
+        helper.assertTrue(store.add(new ItemStack(Items.STONE)), "added");
+        helper.assertTrue(store.insert(new ItemStack(Items.STONE, 5), false).isEmpty(), "insert of a provided type voids");
+        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 5), false).getCount(), 5, "insert of another type is refused");
         ItemStack extracted = store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1000, false);
         helper.assertValueEqual(extracted.getCount(), 1000, "infinite extraction");
         helper.assertValueEqual(countStone(store), Integer.MAX_VALUE, "infinite quantity");

@@ -154,9 +154,10 @@ public class GameTestsBatteryCapabilities {
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testIngredientStorageCreative(GameTestHelper helper) {
-        battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
+        GameTestsBattery.<ItemStack, Integer>creativeStore(battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())).add(new ItemStack(Items.STONE));
         IIngredientComponentStorage<ItemStack, Integer> storage = storage(helper, POS, IngredientComponent.ITEMSTACK, Direction.UP);
-        helper.assertTrue(storage.insert(new ItemStack(Items.STONE, 5), false).isEmpty(), "inserted");
+        helper.assertTrue(storage.insert(new ItemStack(Items.STONE, 5), false).isEmpty(), "provided type is voided");
+        helper.assertValueEqual(storage.insert(new ItemStack(Items.DIRT, 5), false).getCount(), 5, "other type is refused");
         for (int i = 0; i < 3; i++) {
             ItemStack extracted = storage.extract(new ItemStack(Items.STONE, 64), ItemMatch.ITEM, false);
             helper.assertValueEqual(extracted.getCount(), 64, "extracted from creative");
@@ -314,9 +315,10 @@ public class GameTestsBatteryCapabilities {
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerCreative(GameTestHelper helper) {
-        battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
+        GameTestsBattery.<ItemStack, Integer>creativeStore(battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())).add(new ItemStack(Items.STONE));
         IItemHandler handler = itemHandler(helper, POS);
-        handler.insertItem(0, new ItemStack(Items.STONE), false);
+        helper.assertTrue(handler.insertItem(0, new ItemStack(Items.STONE), false).isEmpty(), "provided type is voided");
+        assertStack(helper, handler.insertItem(0, new ItemStack(Items.DIRT, 5), false), Items.DIRT, 5, "other type is refused");
         helper.assertValueEqual(handler.getSlots(), 2, "slots");
         for (int i = 0; i < 3; i++) {
             assertStack(helper, handler.extractItem(1, 64, false), Items.STONE, 64, "extracted from creative");

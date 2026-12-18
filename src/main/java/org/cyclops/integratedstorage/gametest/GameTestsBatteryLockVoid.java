@@ -361,7 +361,8 @@ public class GameTestsBatteryLockVoid {
         battery.setVoidOverflow(true);
         helper.assertFalse(battery.isLocked(), "creative battery is not locked");
         helper.assertFalse(battery.isVoidOverflow(), "creative battery does not void");
-        helper.assertTrue(storage(battery).insert(new ItemStack(Items.DIRT, 1), false).isEmpty(), "creative battery accepts dirt");
+        GameTestsBattery.<ItemStack, Integer>creativeStore(battery).add(new ItemStack(Items.DIRT));
+        helper.assertTrue(storage(battery).insert(new ItemStack(Items.DIRT, 1), false).isEmpty(), "creative battery accepts provided dirt despite the lock");
         helper.succeed();
     }
 

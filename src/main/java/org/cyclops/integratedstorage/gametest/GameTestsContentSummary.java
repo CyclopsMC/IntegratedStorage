@@ -27,6 +27,7 @@ import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.ContentSummarySync;
+import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 
@@ -91,9 +92,9 @@ public class GameTestsContentSummary {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeSummary(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
-        IIngredientStore<ItemStack, Integer> store = itemStore(battery);
-        store.insert(new ItemStack(Items.STONE), false);
-        store.insert(new ItemStack(Items.DIRT), false);
+        CreativeIngredientStore<ItemStack, Integer> store = GameTestsBattery.creativeStore(battery);
+        store.add(new ItemStack(Items.STONE));
+        store.add(new ItemStack(Items.DIRT));
         helper.assertValueEqual(battery.getContentSummary(), summary(Long.MAX_VALUE, 2, BatteryTypes.ITEM,
                 item(new ItemStack(Items.STONE), Integer.MAX_VALUE), item(new ItemStack(Items.DIRT), Integer.MAX_VALUE)), "summary");
         helper.succeed();
