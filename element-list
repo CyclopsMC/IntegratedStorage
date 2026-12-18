@@ -8,6 +8,7 @@ org.cyclops.integratedstorage.capability.ingredient
 org.cyclops.integratedstorage.capability.item
 org.cyclops.integratedstorage.client.battery
 org.cyclops.integratedstorage.client.gui.container
+org.cyclops.integratedstorage.client.gui.tooltip
 org.cyclops.integratedstorage.client.render.blockentity
 org.cyclops.integratedstorage.component
 org.cyclops.integratedstorage.core.battery
