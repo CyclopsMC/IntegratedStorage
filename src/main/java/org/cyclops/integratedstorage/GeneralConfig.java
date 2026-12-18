@@ -28,6 +28,9 @@ public class GeneralConfig extends DummyConfig {
     @ConfigurableProperty(category = "general", comment = "The capacity (in mB) that each distinct fluid type takes up in fluid batteries, on top of fluid amount.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
     public static int fluidBatteryTypeOverhead = 0;
 
+    @ConfigurableProperty(category = "general", comment = "The maximum number of item types that the Item Battery Contents aspect of Inventory Readers lists.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
+    public static int aspectBatteryItemsLimit = 1024;
+
     @ConfigurableProperty(category = "general", comment = "The number of minutes after which stores that are not used by any loaded battery are unloaded from memory. 0 disables unloading.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
     public static int unusedStoreUnloadMinutes = 0;
 

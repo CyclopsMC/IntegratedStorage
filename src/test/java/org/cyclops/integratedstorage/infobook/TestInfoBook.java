@@ -95,6 +95,18 @@ public class TestInfoBook {
     }
 
     @Test
+    public void testAspectsExist() {
+        for (Element appendix : elements("appendix")) {
+            if (appendix.getAttribute("type").equals("integrateddynamics:aspect")) {
+                String[] id = appendix.getTextContent().trim().split(":");
+                assertThat(id[0], is("integratedstorage"));
+                String key = "aspect.integratedstorage." + id[1].replace('_', '.');
+                assertThat("Unknown aspect " + id[1], lang.has(key), is(true));
+            }
+        }
+    }
+
+    @Test
     public void testTagsAreBlocks() {
         for (Element tag : elements("tag")) {
             String[] id = tag.getTextContent().trim().split(":");

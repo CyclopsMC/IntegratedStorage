@@ -43,6 +43,7 @@ import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.item.BatteryItemChanges;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBatteryConfig;
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
+import org.cyclops.integratedstorage.part.aspect.BatteryAspects;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
 import org.cyclops.integratedstorage.recipe.RecipeBatteryCombinationConfig;
@@ -121,6 +122,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     }
 
     protected void onSetup(IntegratedDynamicsSetupEvent event) {
+        BatteryAspects.register();
         IntegratedDynamics._instance.getRegistryManager().getRegistry(IInfoBookRegistry.class)
                 .registerSection(this,
                         OnTheDynamicsOfIntegrationBook.getInstance(), "info_book.integrateddynamics.manual",

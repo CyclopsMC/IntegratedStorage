@@ -23,6 +23,18 @@
         <paragraph>info_book.integratedstorage.networks.text3</paragraph>
     </section>
 
+    <section name="info_book.integratedstorage.reading">
+        <paragraph>info_book.integratedstorage.reading.text1</paragraph>
+        <paragraph>info_book.integratedstorage.reading.text2</paragraph>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_inventory_batterycapacity</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_inventory_batteryused</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_double_inventory_batteryfillratio</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_list_inventory_batteryitems</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_fluid_batterycapacity</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_fluid_batteryused</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_double_fluid_batteryfillratio</appendix>
+    </section>
+
     <section name="info_book.integratedstorage.upgrading">
         <paragraph>info_book.integratedstorage.upgrading.text1</paragraph>
         <paragraph>info_book.integratedstorage.upgrading.text2</paragraph>
