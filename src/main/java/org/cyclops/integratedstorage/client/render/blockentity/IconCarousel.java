@@ -32,8 +32,15 @@ public final class IconCarousel {
             return 0;
         }
         long turns = Math.floorDiv(ticks, PERIOD_TICKS);
-        float t = Mth.clamp((Math.floorMod(ticks, PERIOD_TICKS) + partialTicks - HOLD_TICKS) / TURN_TICKS, 0, 1);
-        return Math.floorMod(turns, count) + t * t * (3 - 2 * t);
+        return Math.floorMod(turns, count) + ease(Mth.clamp((Math.floorMod(ticks, PERIOD_TICKS) + partialTicks - HOLD_TICKS) / TURN_TICKS, 0, 1));
+    }
+
+    /**
+     * @param t A fraction of a movement, from 0 to 1.
+     * @return The fraction of the distance, which starts and ends slowly.
+     */
+    public static float ease(float t) {
+        return t * t * (3 - 2 * t);
     }
 
     /**

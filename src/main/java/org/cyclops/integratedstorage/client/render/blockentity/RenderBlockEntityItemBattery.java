@@ -23,7 +23,8 @@ import java.util.List;
 
 /**
  * Renders the fill level of an item battery in the color of its largest item type,
- * and the icons of its largest item types, at once or one after another, in the window of its side faces.
+ * and the icons of its largest item types, in the window of its side faces.
+ * While the player looks at the battery, its icons change into a turning drum that shows all of its largest item types.
  * Creative batteries only show the icons, in front of their own window.
  * @author rubensworks
  */
@@ -124,13 +125,20 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         float minY = getFillHeightMin();
         float bandHeight = Math.max(MIN_BAND_HEIGHT, getFillHeight(contents.fill()) - minY);
         float iconsHeight = Math.min(WINDOW_HEIGHT, Math.max(MIN_ICONS_HEIGHT, bandHeight));
-        // Battery items do not turn
-        boolean carousel = renderIcons && GeneralConfig.itemBatteryIconCarousel && !entries.isEmpty() && battery != null;
-        List<IconLayout.Icon> icons = renderIcons && !carousel ? getIcons(entries, minY, iconsHeight) : List.of();
-        if (!renderFill && !carousel && icons.isEmpty()) {
+        List<IconLayout.Icon> icons = renderIcons ? getIcons(entries, minY, iconsHeight) : List.of();
+        // Only the battery that the player looks at changes into a drum, battery items never do
+        float morph = 0;
+        float drumTime = 0;
+        if (renderIcons && GeneralConfig.itemBatteryIconCarousel && !entries.isEmpty() && battery != null && battery.getLevel() != null) {
+            long time = battery.getLevel().getGameTime();
+            morph = BatteryFocus.getInstance().getMorph(battery.getBlockPos(), time, partialTicks);
+            drumTime = BatteryFocus.getInstance().getDrumTime(battery.getBlockPos(), time, partialTicks);
+        }
+        if (!renderFill && icons.isEmpty() && morph <= 0) {
             return;
         }
-        float maxY = minY + (carousel ? WINDOW_HEIGHT : icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight));
+        float maxY = Mth.lerp(IconCarousel.ease(morph), minY + (icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight)),
+                minY + WINDOW_HEIGHT);
 
         int color = renderFill ? getColor(entries) : COLOR_WHITE;
         TextureAtlasSprite fill = getSprite(TEXTURE_FILL);
@@ -141,8 +149,8 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
                 renderWindowBand(poseStack, buffer, getRenderType(battery, fill), side, WINDOW, minY, minY + bandHeight, OFFSET_CONTENTS,
                         fill, getShadedColor(battery, side, color), sideLight);
             }
-            if (carousel) {
-                renderCarousel(battery, partialTicks, poseStack, buffer, side, entries, sideLight);
+            if (morph > 0) {
+                renderCarousel(battery, poseStack, buffer, side, entries, icons, morph, drumTime, sideLight);
             } else if (!icons.isEmpty()) {
                 renderIcons(battery, poseStack, buffer, side, entries, icons, sideLight);
             }
@@ -163,47 +171,73 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
                                List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, int light) {
         pushIconsPose(poseStack, side);
         for (IconLayout.Icon icon : icons) {
-            poseStack.pushPose();
-            poseStack.translate(icon.x() + icon.size() / 2, icon.y() + icon.size() / 2, 0);
-            poseStack.scale(icon.size(), icon.size(), icon.size());
-            // Flatten the model, but keep its normals, so that the sides of blocks are lit differently
-            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
-            itemRenderer.renderStatic(entries.get(icon.index()).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
-                    poseStack, buffer, battery == null ? null : battery.getLevel(), 0);
-            poseStack.popPose();
+            renderIcon(battery, poseStack, buffer, entries.get(icon.index()).prototype(),
+                    icon.x() + icon.size() / 2, icon.y() + icon.size() / 2, 0, icon.size(), light);
         }
         poseStack.popPose();
     }
 
-    protected void renderCarousel(BlockEntityIngredientBattery battery, float partialTicks, PoseStack poseStack, MultiBufferSource buffer,
-                                  Direction side, List<ContentSummary.Entry<ItemStack>> entries, int light) {
+    /**
+     * Render the icons on the faces of a drum, or on their way between their static place and the drum.
+     * Icons that are only in one of both grow from or shrink to nothing in place.
+     */
+    protected void renderCarousel(BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
+                                  List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, float morph,
+                                  float drumTime, int light) {
         int count = entries.size();
-        // Batteries next to each other do not turn at the same time
-        long ticks = battery.getLevel().getGameTime() + Math.floorMod(Mth.getSeed(battery.getBlockPos()), IconCarousel.PERIOD_TICKS);
-        float position = IconCarousel.getPosition(ticks, partialTicks, count);
+        float floorTime = (float) Math.floor(drumTime);
+        float position = IconCarousel.getPosition((long) floorTime, drumTime - floorTime, count);
         float size = IconCarousel.getFaceSize(WINDOW_HEIGHT);
         float apothem = IconCarousel.getApothem(size);
         float centerX = WINDOW_X + WINDOW_WIDTH / 2;
         float centerY = getFillHeightMin() + WINDOW_HEIGHT / 2;
+        float t = IconCarousel.ease(morph);
+        IconLayout.Icon[] iconsByEntry = new IconLayout.Icon[count];
+        for (IconLayout.Icon icon : icons) {
+            iconsByEntry[icon.index()] = icon;
+        }
         pushIconsPose(poseStack, side);
         for (int i = 0; i < count; i++) {
+            IconLayout.Icon icon = iconsByEntry[i];
             float offset = IconCarousel.getOffset(i, position, count);
-            if (!IconCarousel.isVisible(offset, count)) {
+            boolean onDrum = IconCarousel.isVisible(offset, count);
+            if (icon == null && !onDrum) {
                 continue;
             }
-            float angle = offset * IconCarousel.STEP;
-            poseStack.pushPose();
-            // Project the drum onto the face
-            poseStack.translate(centerX, centerY + apothem * Mth.sin(angle), 0);
-            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
-            poseStack.mulPose(Axis.XP.rotation(-angle));
-            // Flatten the model onto its face of the drum, but keep its normals, so that it is shaded like in a GUI
-            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
-            poseStack.scale(size, size, size);
-            itemRenderer.renderStatic(entries.get(i).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
-                    poseStack, buffer, battery.getLevel(), 0);
-            poseStack.popPose();
+            float angle = onDrum ? offset * IconCarousel.STEP : 0;
+            float drumY = centerY + apothem * Mth.sin(angle);
+            float staticX = icon == null ? centerX : icon.x() + icon.size() / 2;
+            float staticY = icon == null ? drumY : icon.y() + icon.size() / 2;
+            renderIcon(battery, poseStack, buffer, entries.get(i).prototype(),
+                    Mth.lerp(t, staticX, onDrum ? centerX : staticX),
+                    Mth.lerp(t, staticY, onDrum ? drumY : staticY),
+                    t * angle,
+                    Mth.lerp(t, icon == null ? 0 : icon.size(), onDrum ? size : 0), light);
         }
+        poseStack.popPose();
+    }
+
+    /**
+     * Render an item model flat on the face, around the given center.
+     * @param angle The angle around the horizontal axis of a drum, where the face of the drum is projected onto the face.
+     */
+    protected void renderIcon(@Nullable BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer,
+                              ItemStack prototype, float x, float y, float angle, float size, int light) {
+        if (size <= 0) {
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.translate(x, y, 0);
+        // Flatten the model, but keep its normals, so that the sides of blocks are lit differently
+        poseStack.last().pose().scale(1, 1, ICON_DEPTH);
+        if (angle != 0) {
+            poseStack.mulPose(Axis.XP.rotation(-angle));
+            // Also flatten the model onto its face of the drum
+            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
+        }
+        poseStack.scale(size, size, size);
+        itemRenderer.renderStatic(prototype, ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
+                poseStack, buffer, battery == null ? null : battery.getLevel(), 0);
         poseStack.popPose();
     }
 
