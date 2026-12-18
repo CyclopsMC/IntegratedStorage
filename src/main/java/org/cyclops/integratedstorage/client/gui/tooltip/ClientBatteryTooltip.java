@@ -69,8 +69,7 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
             } else if (cell == shown && tooltip.getHiddenTypes() > 0) {
                 // Like the battery screen, the last cell counts the types that are not shown
                 String text = BatteryTooltip.getHiddenTypesText(tooltip.getHiddenTypes());
-                guiGraphics.drawString(font, text, slotX + 1 + Math.min(8 - font.width(text) / 2, 16 - font.width(text)),
-                        slotY + 5, 0xFFFFFF, true);
+                guiGraphics.drawString(font, text, slotX + 9 - font.width(text) / 2, slotY + 5, 0xFFFFFF, true);
             }
         }
     }

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 /**
  * @author rubensworks
@@ -48,8 +49,13 @@ public class TestBatteryTooltip {
     @Test
     public void testHiddenTypesText() {
         assertEquals("+1", BatteryTooltip.getHiddenTypesText(1));
-        assertEquals("+99", BatteryTooltip.getHiddenTypesText(99));
-        assertEquals("99+", BatteryTooltip.getHiddenTypesText(100));
+        assertEquals("+9", BatteryTooltip.getHiddenTypesText(9));
+        assertEquals("9+", BatteryTooltip.getHiddenTypesText(10));
+        assertEquals("9+", BatteryTooltip.getHiddenTypesText(Integer.MAX_VALUE));
+        // Two characters of the default font fit in a cell
+        for (int hidden = 1; hidden <= 1000; hidden++) {
+            assertTrue(BatteryTooltip.getHiddenTypesText(hidden).length() <= 2);
+        }
     }
 
 }
