@@ -58,6 +58,16 @@ public class ItemBlockIngredientBattery extends BlockItem {
     }
 
     /**
+     * @param itemStack An item of this battery.
+     * @return The used fraction of the capacity, between 0 and 1, where creative batteries are full once they have contents.
+     */
+    public double getFill(ItemStack itemStack) {
+        ContentSummary summary = itemStack.getOrDefault(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.EMPTY);
+        // Like placed creative batteries, which have an infinite capacity
+        return summary.getFill(isCreative() ? Long.MAX_VALUE : getCapacity(itemStack));
+    }
+
+    /**
      * @param itemStack A battery item.
      * @return The ids of the store and the pending stores of the item.
      */
