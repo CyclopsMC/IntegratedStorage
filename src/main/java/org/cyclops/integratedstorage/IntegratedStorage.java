@@ -14,10 +14,14 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.apache.logging.log4j.Level;
 import org.cyclops.cyclopscore.config.ConfigHandler;
 import org.cyclops.cyclopscore.helper.MinecraftHelpers;
+import org.cyclops.cyclopscore.infobook.IInfoBookRegistry;
 import org.cyclops.cyclopscore.init.ModBaseVersionable;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
+import org.cyclops.integrateddynamics.IntegratedDynamics;
+import org.cyclops.integrateddynamics.core.event.IntegratedDynamicsSetupEvent;
+import org.cyclops.integrateddynamics.infobook.OnTheDynamicsOfIntegrationBook;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
@@ -84,6 +88,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerTick);
         NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerTick);
         NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerStopped);
+        modEventBus.addListener(this::onSetup);
     }
 
     @Override
@@ -113,6 +118,13 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     protected void setup(FMLCommonSetupEvent event) {
         super.setup(event);
         BatteryTypeRegistry.getInstance().indexComponents();
+    }
+
+    protected void onSetup(IntegratedDynamicsSetupEvent event) {
+        IntegratedDynamics._instance.getRegistryManager().getRegistry(IInfoBookRegistry.class)
+                .registerSection(this,
+                        OnTheDynamicsOfIntegrationBook.getInstance(), "info_book.integrateddynamics.manual",
+                        "/data/" + Reference.MOD_ID + "/info/storage_info.xml");
     }
 
     @Override
