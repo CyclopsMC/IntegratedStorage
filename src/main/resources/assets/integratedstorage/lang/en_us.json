@@ -18,9 +18,9 @@
   "gui.integratedstorage.battery.channel": "Channel",
   "gui.integratedstorage.battery.channel.info": "The network channel on which the contents of this battery are available.",
   "gui.integratedstorage.battery.locked": "Lock types",
-  "gui.integratedstorage.battery.locked.info": "Only accept the types that are in the battery when it is locked, also after they were taken out.",
+  "gui.integratedstorage.battery.locked.info": "Only accept ingredients that are locked in the battery.",
   "gui.integratedstorage.battery.void_overflow": "Void overflow",
-  "gui.integratedstorage.battery.void_overflow.info": "Destroy what does not fit, but only of the types that are in the battery or that it is locked to.",
+  "gui.integratedstorage.battery.void_overflow.info": "If stored ingredients that overflow must be voided.",
   "gui.integratedstorage.battery.absorb": "Absorb",
   "gui.integratedstorage.battery.absorb.info": "Insert compatible batteries to absorb them, which adds the given capacity and contents to this battery.",
   "gui.integratedstorage.battery.absorb.max_capacity": "Maximum capacity reached",
@@ -34,7 +34,7 @@
   "tooltip.integratedstorage.battery.priority": "Priority: %s",
   "tooltip.integratedstorage.battery.channel": "Channel: %s",
   "tooltip.integratedstorage.battery.locked": "Types locked",
-  "tooltip.integratedstorage.battery.void_overflow": "Voids overflow",
+  "tooltip.integratedstorage.battery.void_overflow": "Overflows are voided",
 
   "command.integratedstorage.testbattery.given": "Gave %s to %s with %s types, holding %s of %s",
   "command.integratedstorage.testbattery.empty": "There are no types to put in the battery"
