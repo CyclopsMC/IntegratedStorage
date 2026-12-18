@@ -48,6 +48,8 @@ public class ContainerIngredientBattery extends ContainerExtended {
     private final Supplier<Tag> variableCapacity;
     private final int priorityValueId;
     private final int channelValueId;
+    private final int lockedValueId;
+    private final int voidOverflowValueId;
     private final Supplier<Integer> variableAbsorbResult;
     @Nullable
     private BlockEntityIngredientBattery.AbsorbResult absorbResult;
@@ -84,6 +86,8 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.variableCapacity = registerSyncedVariable(Tag.class, () -> LongTag.valueOf(getStore().map(IIngredientStore::getCapacity).orElse(0L)));
         this.priorityValueId = getNextValueId();
         this.channelValueId = getNextValueId();
+        this.lockedValueId = getNextValueId();
+        this.voidOverflowValueId = getNextValueId();
         this.variableAbsorbResult = registerSyncedVariable(Integer.class, () -> absorbResult == null ? -1 : absorbResult.ordinal());
     }
 
@@ -185,6 +189,22 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return channelValueId;
     }
 
+    public int getLockedValueId() {
+        return lockedValueId;
+    }
+
+    public int getVoidOverflowValueId() {
+        return voidOverflowValueId;
+    }
+
+    public boolean isLocked() {
+        return ValueNotifierHelpers.getValueBoolean(this, lockedValueId);
+    }
+
+    public boolean isVoidOverflow() {
+        return ValueNotifierHelpers.getValueBoolean(this, voidOverflowValueId);
+    }
+
     public int getPriority() {
         return ValueNotifierHelpers.getValueInt(this, priorityValueId);
     }
@@ -197,6 +217,8 @@ public class ContainerIngredientBattery extends ContainerExtended {
     protected void initializeValues() {
         ValueNotifierHelpers.setValue(this, priorityValueId, battery.map(BlockEntityIngredientBattery::getPriority).orElse(BlockEntityIngredientBattery.DEFAULT_PRIORITY));
         ValueNotifierHelpers.setValue(this, channelValueId, battery.map(BlockEntityIngredientBattery::getChannel).orElse(BlockEntityIngredientBattery.DEFAULT_CHANNEL));
+        ValueNotifierHelpers.setValue(this, lockedValueId, battery.map(BlockEntityIngredientBattery::isLocked).orElse(false));
+        ValueNotifierHelpers.setValue(this, voidOverflowValueId, battery.map(BlockEntityIngredientBattery::isVoidOverflow).orElse(false));
     }
 
     @Override
@@ -204,6 +226,10 @@ public class ContainerIngredientBattery extends ContainerExtended {
         super.onUpdate(valueId, value);
         if (valueId == priorityValueId || valueId == channelValueId) {
             battery.ifPresent(b -> b.setPriorityAndChannel(getPriority(), getChannel()));
+        } else if (valueId == lockedValueId) {
+            battery.ifPresent(b -> b.setLocked(isLocked()));
+        } else if (valueId == voidOverflowValueId) {
+            battery.ifPresent(b -> b.setVoidOverflow(isVoidOverflow()));
         }
     }
 

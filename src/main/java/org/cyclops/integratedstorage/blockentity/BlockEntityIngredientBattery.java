@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Unit;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -41,6 +42,7 @@ import org.cyclops.integratedstorage.capability.item.ItemHandlerBattery;
 import org.cyclops.integratedstorage.capability.item.SlotlessItemHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.ContentSummarySync;
+import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.persist.IStoreHolder;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
@@ -65,13 +67,16 @@ import java.util.function.Supplier;
  *
  * @author rubensworks
  */
-public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder, MenuProvider {
+public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder, MenuProvider,
+        IngredientComponentStorageBattery.IInsertSettings {
 
     public static final String NBT_STORE_ID = "StoreId";
     public static final String NBT_CAPACITY = "Capacity";
     public static final String NBT_PRIORITY = "Priority";
     public static final String NBT_CHANNEL = "Channel";
     public static final String NBT_CONTENT_SUMMARY = "ContentSummary";
+    public static final String NBT_LOCKED_TYPES = "LockedTypes";
+    public static final String NBT_VOID_OVERFLOW = "VoidOverflow";
     public static final int DEFAULT_PRIORITY = 0;
     public static final int DEFAULT_CHANNEL = IPositionedAddonsNetwork.DEFAULT_CHANNEL;
     private static final long CAPACITY_UNSET = -1;
@@ -80,6 +85,9 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     private long capacity = CAPACITY_UNSET;
     private int priority = DEFAULT_PRIORITY;
     private int channel = DEFAULT_CHANNEL;
+    @Nullable
+    private LockedTypes<?> lockedTypes;
+    private boolean voidOverflow;
     private boolean claimed;
     private boolean unloading;
     private boolean dropped;
@@ -173,6 +181,52 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         this.priority = priority;
         this.channel = channel;
         setChanged();
+    }
+
+    /**
+     * Creative batteries can not be locked, since they learn types from inserts.
+     * @return The types that this battery accepts besides the ones it holds, or null if it is not locked.
+     */
+    @Nullable
+    @Override
+    public LockedTypes<?> getLockedTypes() {
+        return isCreative() ? null : lockedTypes;
+    }
+
+    public boolean isLocked() {
+        return getLockedTypes() != null;
+    }
+
+    /**
+     * Lock this battery to the types it holds now, or unlock it.
+     * @param locked If this battery must be locked.
+     */
+    public void setLocked(boolean locked) {
+        if (locked == isLocked() || isCreative()) {
+            return;
+        }
+        IIngredientStore<?, ?> currentStore = getStore();
+        if (locked && currentStore == null) {
+            return;
+        }
+        lockedTypes = locked ? LockedTypes.of(getBatteryType(), currentStore) : null;
+        setChanged();
+    }
+
+    /**
+     * Creative batteries hold an infinite quantity, so nothing overflows.
+     * @return If what does not fit is destroyed, for types that this battery holds or is locked to.
+     */
+    @Override
+    public boolean isVoidOverflow() {
+        return voidOverflow && !isCreative();
+    }
+
+    public void setVoidOverflow(boolean voidOverflow) {
+        if (voidOverflow != this.voidOverflow && !isCreative()) {
+            this.voidOverflow = voidOverflow;
+            setChanged();
+        }
     }
 
     /**
@@ -324,8 +378,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     @SuppressWarnings("unchecked")
-    protected static <T, M> IngredientComponentStorageBattery<T, M> createIngredientStorage(IIngredientStore<?, ?> store, IBatteryType<T, M> batteryType) {
-        return new IngredientComponentStorageBattery<>((IIngredientStore<T, M>) store, batteryType);
+    protected <T, M> IngredientComponentStorageBattery<T, M> createIngredientStorage(IIngredientStore<?, ?> store, IBatteryType<T, M> batteryType) {
+        return new IngredientComponentStorageBattery<>((IIngredientStore<T, M>) store, batteryType, this);
     }
 
     @Nullable
@@ -544,6 +598,12 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (channel != DEFAULT_CHANNEL) {
             itemStack.set(RegistryEntries.COMPONENT_CHANNEL, channel);
         }
+        if (lockedTypes != null) {
+            itemStack.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTypes);
+        }
+        if (voidOverflow) {
+            itemStack.set(RegistryEntries.COMPONENT_VOID_OVERFLOW, Unit.INSTANCE);
+        }
     }
 
     @Override
@@ -553,6 +613,14 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         capacity = componentInput.getOrDefault(RegistryEntries.COMPONENT_CAPACITY, CAPACITY_UNSET);
         priority = componentInput.getOrDefault(RegistryEntries.COMPONENT_PRIORITY, DEFAULT_PRIORITY);
         channel = componentInput.getOrDefault(RegistryEntries.COMPONENT_CHANNEL, DEFAULT_CHANNEL);
+        lockedTypes = filterLockedTypes(componentInput.get(RegistryEntries.COMPONENT_LOCKED_TYPES));
+        voidOverflow = componentInput.get(RegistryEntries.COMPONENT_VOID_OVERFLOW) != null;
+    }
+
+    // Items of another battery type can be applied through commands
+    @Nullable
+    protected LockedTypes<?> filterLockedTypes(@Nullable LockedTypes<?> lockedTypes) {
+        return lockedTypes != null && lockedTypes.getType() == getBatteryType() ? lockedTypes : null;
     }
 
     @Override
@@ -570,6 +638,12 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (channel != DEFAULT_CHANNEL) {
             components.set(RegistryEntries.COMPONENT_CHANNEL, channel);
         }
+        if (lockedTypes != null) {
+            components.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTypes);
+        }
+        if (voidOverflow) {
+            components.set(RegistryEntries.COMPONENT_VOID_OVERFLOW, Unit.INSTANCE);
+        }
     }
 
     @Override
@@ -579,6 +653,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         tag.remove(NBT_CAPACITY);
         tag.remove(NBT_PRIORITY);
         tag.remove(NBT_CHANNEL);
+        tag.remove(NBT_LOCKED_TYPES);
+        tag.remove(NBT_VOID_OVERFLOW);
     }
 
     @Override
@@ -588,6 +664,14 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         capacity = tag.contains(NBT_CAPACITY, Tag.TAG_LONG) ? tag.getLong(NBT_CAPACITY) : CAPACITY_UNSET;
         priority = tag.contains(NBT_PRIORITY, Tag.TAG_INT) ? tag.getInt(NBT_PRIORITY) : DEFAULT_PRIORITY;
         channel = tag.contains(NBT_CHANNEL, Tag.TAG_INT) ? tag.getInt(NBT_CHANNEL) : DEFAULT_CHANNEL;
+        voidOverflow = tag.getBoolean(NBT_VOID_OVERFLOW);
+        // Update tags do not contain the locked types
+        lockedTypes = null;
+        if (tag.contains(NBT_LOCKED_TYPES)) {
+            lockedTypes = filterLockedTypes(LockedTypes.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.get(NBT_LOCKED_TYPES))
+                    .resultOrPartial(error -> IntegratedStorage.clog(Level.WARN, "Could not read the locked types of the battery at " + getBlockPos() + ": " + error))
+                    .orElse(null));
+        }
         // Only update tags contain the summary
         if (tag.contains(NBT_CONTENT_SUMMARY)) {
             contentSummary = ContentSummary.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.get(NBT_CONTENT_SUMMARY))
@@ -598,6 +682,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
         CompoundTag tag = super.getUpdateTag(provider);
+        // Clients do not need them, and there can be many
+        tag.remove(NBT_LOCKED_TYPES);
         ContentSummary.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), getContentSummary())
                 .ifSuccess(summaryTag -> tag.put(NBT_CONTENT_SUMMARY, summaryTag));
         return tag;
@@ -617,6 +703,13 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         }
         if (channel != DEFAULT_CHANNEL) {
             tag.putInt(NBT_CHANNEL, channel);
+        }
+        if (voidOverflow) {
+            tag.putBoolean(NBT_VOID_OVERFLOW, true);
+        }
+        if (lockedTypes != null) {
+            LockedTypes.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), lockedTypes)
+                    .ifSuccess(lockedTypesTag -> tag.put(NBT_LOCKED_TYPES, lockedTypesTag));
         }
     }
 

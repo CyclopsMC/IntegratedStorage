@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import org.cyclops.integrateddynamics.core.recipe.type.RecipeCapacityCombinationBase;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
@@ -94,7 +95,27 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
 
         combineSetting(inputs, output, RegistryEntries.COMPONENT_PRIORITY.get());
         combineSetting(inputs, output, RegistryEntries.COMPONENT_CHANNEL.get());
+        combineSetting(inputs, output, RegistryEntries.COMPONENT_VOID_OVERFLOW.get());
+        combineLockedTypes(inputs, output);
         return true;
+    }
+
+    /**
+     * The output is only locked if all inputs are, to the types of all inputs.
+     */
+    @SuppressWarnings("unchecked")
+    protected <T> void combineLockedTypes(List<ItemStack> inputs, ItemStack output) {
+        LockedTypes<T> combined = null;
+        for (ItemStack input : inputs) {
+            LockedTypes<T> lockedTypes = (LockedTypes<T>) input.get(RegistryEntries.COMPONENT_LOCKED_TYPES);
+            if (lockedTypes == null || (combined != null && lockedTypes.getType() != combined.getType())) {
+                return;
+            }
+            combined = combined == null ? lockedTypes : combined.union(lockedTypes);
+        }
+        if (combined != null) {
+            output.set(RegistryEntries.COMPONENT_LOCKED_TYPES, combined);
+        }
     }
 
     /**
