@@ -32,6 +32,34 @@ public class TestBatteryWindow {
         return window.spans().stream().anyMatch(span -> y >= span.top() && y < span.bottom() && x >= span.left() && x < span.right());
     }
 
+    private static boolean borders(BatteryWindow window, int x, int y) {
+        for (int dy = -1; dy <= 1; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                if (contains(window, x + dx, y + dy)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPurple(int argb) {
+        int r = (argb >> 16) & 0xFF;
+        int g = (argb >> 8) & 0xFF;
+        int b = argb & 0xFF;
+        return r > g && b > g;
+    }
+
+    // Outside their window, creative textures only differ in the purple frame around it
+    private static void assertCreativeFrame(BatteryWindow window, BufferedImage normal, BufferedImage creative, int x, int y) {
+        String pixel = x + "," + y;
+        if (normal.getRGB(x, y) != creative.getRGB(x, y)) {
+            assertTrue(pixel, borders(window, x, y));
+            assertTrue(pixel, isPurple(creative.getRGB(x, y)));
+            assertTrue(pixel, !isPurple(normal.getRGB(x, y)));
+        }
+    }
+
     @Test
     public void testSpanBounds() {
         BatteryWindow.Span span = new BatteryWindow.Span(2, 14, 4, 12);
@@ -71,8 +99,8 @@ public class TestBatteryWindow {
                 boolean isGlass = (glass.getRGB(x, y) >>> 24) != 0;
                 String pixel = x + "," + y;
                 if (!inWindow) {
-                    // The textures only differ in their window, and the glass only covers the window
-                    assertEquals(pixel, normal.getRGB(x, y), creative.getRGB(x, y));
+                    // The glass only covers the window
+                    assertCreativeFrame(window, normal, creative, x, y);
                     assertTrue(pixel, !isGlass);
                 } else if (isGlass) {
                     assertEquals(pixel, normal.getRGB(x, y), glass.getRGB(x, y));
@@ -93,11 +121,11 @@ public class TestBatteryWindow {
         for (int y = 0; y < BatteryWindow.TEXTURE_SIZE; y++) {
             for (int x = 0; x < BatteryWindow.TEXTURE_SIZE; x++) {
                 String pixel = x + "," + y;
-                // The textures differ exactly in their window
-                assertEquals(pixel, contains(window, x, y), normal.getRGB(x, y) != creative.getRGB(x, y));
                 if (contains(window, x, y)) {
+                    assertNotEquals(pixel, normal.getRGB(x, y), creative.getRGB(x, y));
                     assertEquals(pixel, 0xFF, fill.getRGB(x, y) >>> 24);
                 } else {
+                    assertCreativeFrame(window, normal, creative, x, y);
                     assertEquals(pixel, 0, shade.getRGB(x, y) >>> 24);
                 }
             }
