@@ -14,7 +14,8 @@ import org.cyclops.integratedstorage.core.battery.ContentSummary;
 public record BatteryTooltip(IBatteryType<?, ?> batteryType, ContentSummary summary, boolean infinite) implements TooltipComponent {
 
     public static final int MAX_CELLS = ContentSummary.MAX_TOP_ENTRIES;
-    public static final int MAX_SHOWN_HIDDEN_TYPES = 99;
+    // Larger counts do not fit in the 16 pixels of a cell
+    public static final int MAX_SHOWN_HIDDEN_TYPES = 9;
 
     /**
      * @return The number of entries that are shown.

@@ -4,7 +4,9 @@ import net.minecraft.Util;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -50,15 +52,21 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int FILL_WIDTH = 160;
     private static final int FILL_HEIGHT = 10;
     private static final int STRIP_X = 7;
-    private static final int STRIP_Y = 77;
-    private static final int STRIP_Y_NO_ABSORB = 55;
+    private static final int STRIP_Y = 81;
+    private static final int STRIP_Y_NO_ABSORB = 57;
     private static final int STRIP_CELLS = 9;
     private static final int STRIP_WIDTH = STRIP_CELLS * 18;
     private static final int FIELD_X = 98;
-    private static final int FIELD_PRIORITY_Y = 100;
-    private static final int FIELD_CHANNEL_Y = 120;
+    private static final int FIELD_PRIORITY_Y = 104;
+    private static final int FIELD_CHANNEL_Y = 124;
     private static final int SLOT_SPRITE_U = 176;
     private static final int SLOT_SPRITE_V = 0;
+    private static final int TOGGLE_SIZE = 12;
+    private static final int TOGGLE_U = 176;
+    private static final int TOGGLE_V = 18;
+    private static final int ICON_LOCK_U = 200;
+    private static final int ICON_VOID_U = 216;
+    private static final int ICON_SIZE = 8;
 
     private final AbsorbAnimation absorbAnimation = new AbsorbAnimation();
     private final AbsorbDust absorbDust;
@@ -91,6 +99,15 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         super.init();
         numberFieldPriority = createNumberField(FIELD_PRIORITY_Y, "gui.integratedstorage.battery.priority");
         numberFieldChannel = createNumberField(FIELD_CHANNEL_Y, "gui.integratedstorage.battery.channel");
+        // Creative batteries learn types from inserts, and nothing overflows
+        if (!getMenu().isCreative()) {
+            // Right aligned on the row of the type count
+            int y = topPos + getTypesY() - 3;
+            addRenderableWidget(new ToggleButton(leftPos + 166 - 2 * TOGGLE_SIZE, y,
+                    getMenu().getLockedValueId(), "gui.integratedstorage.battery.locked", ICON_LOCK_U));
+            addRenderableWidget(new ToggleButton(leftPos + 168 - TOGGLE_SIZE, y,
+                    getMenu().getVoidOverflowValueId(), "gui.integratedstorage.battery.void_overflow", ICON_VOID_U));
+        }
         refreshValues();
     }
 
@@ -172,7 +189,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     // The type count is the heading of the strip
     protected int getTypesY() {
-        return getStripY() - 10;
+        return getStripY() - 12;
     }
 
     protected int getCellX(int cell) {
@@ -214,8 +231,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
             int hidden = summary.typeCount() - shown;
             String text = BatteryTooltip.getHiddenTypesText(hidden);
             int x = leftPos + getCellX(STRIP_CELLS - 1);
-            // Wide text uses the gap before the cell instead of overlapping the border of the strip
-            guiGraphics.drawString(font, text, x + Math.min(8 - font.width(text) / 2, 16 - font.width(text)), y + 4, 0xFFFFFF, true);
+            guiGraphics.drawString(font, text, x + 8 - font.width(text) / 2, y + 4, 0xFFFFFF, true);
             if (isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY)) {
                 AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
             }
@@ -439,6 +455,56 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         }
         if (valueId == getMenu().getChannelValueId()) {
             numberFieldChannel.setValue(Integer.toString(getMenu().getChannel()));
+        }
+    }
+
+    /**
+     * Toggles a boolean setting of the battery right away, it is raised when off and pressed when on.
+     */
+    protected class ToggleButton extends AbstractButton {
+
+        private final int valueId;
+        private final String translationKey;
+        private final int iconU;
+        @Nullable
+        private Boolean tooltipState;
+
+        public ToggleButton(int x, int y, int valueId, String translationKey, int iconU) {
+            super(x, y, TOGGLE_SIZE, TOGGLE_SIZE, Component.translatable(translationKey));
+            this.valueId = valueId;
+            this.translationKey = translationKey;
+            this.iconU = iconU;
+        }
+
+        public boolean isOn() {
+            return ValueNotifierHelpers.getValueBoolean(getMenu(), valueId);
+        }
+
+        @Override
+        public void onPress() {
+            ValueNotifierHelpers.setValue(getMenu(), valueId, !isOn());
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+            boolean on = isOn();
+            if (!Boolean.valueOf(on).equals(tooltipState)) {
+                tooltipState = on;
+                setTooltip(Tooltip.create(Component.translatable(translationKey).append(": ")
+                        .append(Component.translatable(on ? "options.on" : "options.off"))
+                        .append("\n").append(Component.translatable(translationKey + ".info").withStyle(ChatFormatting.GRAY))));
+            }
+            guiGraphics.blit(getGuiTexture(), getX(), getY(), TOGGLE_U + (on ? TOGGLE_SIZE : 0), TOGGLE_V, TOGGLE_SIZE, TOGGLE_SIZE);
+            guiGraphics.blit(getGuiTexture(), getX() + 2, getY() + 2, iconU + (on ? ICON_SIZE : 0), TOGGLE_V, ICON_SIZE, ICON_SIZE);
+            // Focus stays after clicking, so only hovering is shown
+            if (isHovered()) {
+                guiGraphics.renderOutline(getX(), getY(), TOGGLE_SIZE, TOGGLE_SIZE, 0xFFFFFFFF);
+            }
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
+            defaultButtonNarrationText(narrationElementOutput);
         }
     }
 

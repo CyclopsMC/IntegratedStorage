@@ -75,7 +75,7 @@ public class ItemHandlerBattery implements IItemHandler {
 
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
-        return storage.getBatteryType().canStore(stack);
+        return storage.canAccept(stack);
     }
 
 }

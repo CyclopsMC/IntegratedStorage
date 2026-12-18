@@ -131,6 +131,12 @@ public class ItemBlockIngredientBattery extends BlockItem {
         if (channel != BlockEntityIngredientBattery.DEFAULT_CHANNEL) {
             lines.add(Component.translatable("tooltip.integratedstorage.battery.channel", channel).withStyle(ChatFormatting.GRAY));
         }
+        if (itemStack.has(RegistryEntries.COMPONENT_LOCKED_TYPES) && !isCreative()) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.locked").withStyle(ChatFormatting.GRAY));
+        }
+        if (itemStack.has(RegistryEntries.COMPONENT_VOID_OVERFLOW) && !isCreative()) {
+            lines.add(Component.translatable("tooltip.integratedstorage.battery.void_overflow").withStyle(ChatFormatting.GRAY));
+        }
         return lines;
     }
 
