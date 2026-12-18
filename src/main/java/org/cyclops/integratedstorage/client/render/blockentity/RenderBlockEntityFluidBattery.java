@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,6 +17,7 @@ import org.cyclops.integratedstorage.core.battery.ContentSummary;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Renders the largest fluids of a fluid battery as stacked bands in the capsule of its side faces, largest at the bottom.
@@ -39,13 +41,11 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBa
     // One pixel, so that small amounts remain visible
     public static final float MIN_BAND_HEIGHT = 1F / BatteryWindow.TEXTURE_SIZE;
 
+    // The band heights of each summary that is rendered, until it is replaced by a new summary
+    private final Map<ContentSummary, Bands> bands = new MapMaker().weakKeys().makeMap();
+
     public RenderBlockEntityFluidBattery(BlockEntityRendererProvider.Context context) {
-
-    }
-
-    @Override
-    protected BatteryWindow getWindow() {
-        return WINDOW;
+        super(WINDOW);
     }
 
     @SuppressWarnings("unchecked")
@@ -85,28 +85,47 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBa
         return fluidLight > 0 ? LightTexture.pack(Math.max(LightTexture.block(light), fluidLight), LightTexture.sky(light)) : light;
     }
 
-    @Override
-    public void renderContents(@Nullable BlockEntityIngredientBattery battery, Contents contents, float partialTicks,
-                               PoseStack poseStack, MultiBufferSource buffer, int light) {
-        if (contents.fill() <= 0) {
-            return;
+    /**
+     * @param summary The summary of the contents.
+     * @param fill How full the battery is.
+     * @return The heights of the bands of the largest fluids.
+     */
+    protected float[] getHeights(ContentSummary summary, float fill) {
+        Bands cached = bands.get(summary);
+        if (cached != null && cached.fill() == fill) {
+            return cached.heights();
         }
-        List<ContentSummary.Entry<FluidStack>> entries = getEntries(contents.summary());
+        List<ContentSummary.Entry<FluidStack>> entries = getEntries(summary);
         long[] quantities = new long[entries.size()];
         for (int i = 0; i < quantities.length; i++) {
             quantities[i] = entries.get(i).quantity();
         }
         // Batteries with a little fluid show at least one pixel of it
-        float height = Math.max(MIN_BAND_HEIGHT, getFillHeight(contents.fill()) - getFillHeightMin());
+        float height = Math.max(MIN_BAND_HEIGHT, getFillHeight(fill) - getFillHeightMin());
         float[] heights = FillBands.divide(quantities, height, MIN_BAND_HEIGHT);
+        bands.put(summary, new Bands(fill, heights));
+        return heights;
+    }
+
+    @Override
+    public void renderContents(@Nullable BlockEntityIngredientBattery battery, ContentSummary summary, float fill, boolean creative,
+                               float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int light) {
+        if (fill <= 0) {
+            return;
+        }
+        List<ContentSummary.Entry<FluidStack>> entries = getEntries(summary);
+        float[] heights = getHeights(summary, fill);
         TextureAtlasSprite glass = getSprite(TEXTURE_GLASS);
-        for (Direction side : Direction.Plane.HORIZONTAL) {
+        for (Direction side : SIDES) {
+            if (!isSideVisible(battery, side)) {
+                continue;
+            }
             int sideLight = getLight(battery, side, light);
             float y = getFillHeightMin();
             int glassColor = getShadedColor(battery, side, COLOR_WHITE);
             for (int i = 0; i < heights.length; i++) {
                 FluidStack fluidStack = entries.get(i).prototype();
-                TextureAtlasSprite sprite = contents.creative() ? getFlowingSprite(fluidStack) : getSprite(fluidStack);
+                TextureAtlasSprite sprite = creative ? getFlowingSprite(fluidStack) : getSprite(fluidStack);
                 int fluidLight = getLight(fluidStack, sideLight);
                 renderWindowBand(poseStack, buffer, getRenderType(battery, sprite), side, WINDOW, y, y + heights[i], OFFSET_CONTENTS,
                         sprite, getShadedColor(battery, side, getColor(fluidStack)), fluidLight);
@@ -116,6 +135,10 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBa
                 y += heights[i];
             }
         }
+    }
+
+    private record Bands(float fill, float[] heights) {
+
     }
 
 }

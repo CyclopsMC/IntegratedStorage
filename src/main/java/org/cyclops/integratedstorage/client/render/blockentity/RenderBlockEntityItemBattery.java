@@ -1,29 +1,35 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Renders the fill level of an item battery in the color of its largest item type,
  * and the icons of its largest item types, in the window of its side faces.
  * The icons of the battery that the player looks at slowly float around their place.
+ * Icons are rendered from {@link IconMesh}es where possible, and their layout is kept until the summary is replaced.
  * Creative batteries only show the icons, in front of their own window.
  * @author rubensworks
  */
@@ -55,14 +61,14 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
     public static final float ICON_DEPTH = 0.0005F;
 
     private final ItemRenderer itemRenderer;
+    private final Map<ContentSummary, Layout> layouts = new MapMaker().weakKeys().makeMap();
+    private final Matrix4f facePose = new Matrix4f();
+    private final Matrix3f faceNormal = new Matrix3f();
+    private final Matrix4f iconPose = new Matrix4f();
 
     public RenderBlockEntityItemBattery(BlockEntityRendererProvider.Context context) {
+        super(WINDOW);
         this.itemRenderer = context.getItemRenderer();
-    }
-
-    @Override
-    protected BatteryWindow getWindow() {
-        return WINDOW;
     }
 
     @SuppressWarnings("unchecked")
@@ -110,45 +116,71 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         return IconLayout.layout(quantities, count, WINDOW_X, minY, WINDOW_WIDTH, height, MIN_ICON_SIZE);
     }
 
-    @Override
-    public void renderContents(@Nullable BlockEntityIngredientBattery battery, Contents contents, float partialTicks,
-                               PoseStack poseStack, MultiBufferSource buffer, int light) {
+    /**
+     * @param summary The summary of the contents.
+     * @param fill How full the battery is, above 0.
+     * @param creative If a creative battery.
+     * @return The layout of the contents, which is kept for as long as the summary and settings stay the same.
+     */
+    protected Layout getLayout(ContentSummary summary, float fill, boolean creative) {
         // Creative batteries are never full or empty, so they show their own window instead of a fill level
-        boolean renderFill = GeneralConfig.itemBatteryRenderFill && !contents.creative();
+        boolean renderFill = GeneralConfig.itemBatteryRenderFill && !creative;
         boolean renderIcons = GeneralConfig.itemBatteryRenderIcons;
-        if (contents.fill() <= 0 || (!renderFill && !renderIcons)) {
-            return;
+        Layout layout = layouts.get(summary);
+        if (layout != null && layout.fill == fill && layout.renderFill == renderFill && layout.renderIcons == renderIcons) {
+            return layout;
         }
-        List<ContentSummary.Entry<ItemStack>> entries = getEntries(contents.summary());
+        List<ContentSummary.Entry<ItemStack>> entries = getEntries(summary);
         // Batteries with a few items show at least one pixel of them
         float minY = getFillHeightMin();
-        float bandHeight = Math.max(MIN_BAND_HEIGHT, getFillHeight(contents.fill()) - minY);
+        float bandHeight = Math.max(MIN_BAND_HEIGHT, getFillHeight(fill) - minY);
         float iconsHeight = Math.min(WINDOW_HEIGHT, Math.max(MIN_ICONS_HEIGHT, bandHeight));
         List<IconLayout.Icon> icons = renderIcons ? getIcons(entries, minY, iconsHeight) : List.of();
-        if (!renderFill && icons.isEmpty()) {
+        float maxY = minY + (icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight));
+        ItemStack[] stacks = new ItemStack[icons.size()];
+        for (int i = 0; i < stacks.length; i++) {
+            stacks[i] = entries.get(icons.get(i).index()).prototype();
+        }
+        layout = new Layout(fill, renderFill, renderIcons, minY, bandHeight, maxY, icons.toArray(IconLayout.Icon[]::new), stacks);
+        layouts.put(summary, layout);
+        return layout;
+    }
+
+    @Override
+    public void renderContents(@Nullable BlockEntityIngredientBattery battery, ContentSummary summary, float fill, boolean creative,
+                               float partialTicks, PoseStack poseStack, MultiBufferSource buffer, int light) {
+        if (fill <= 0) {
             return;
         }
-        float maxY = minY + (icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight));
-
-        int color = renderFill ? getColor(entries) : COLOR_WHITE;
-        TextureAtlasSprite fill = getSprite(TEXTURE_FILL);
+        Layout layout = getLayout(summary, fill, creative);
+        if (!layout.renderFill && layout.icons.length == 0) {
+            return;
+        }
+        if (layout.icons.length > 0) {
+            layout.updateMeshes(itemRenderer, battery == null ? null : battery.getLevel());
+        }
+        int color = layout.renderFill ? getColor(getEntries(summary)) : COLOR_WHITE;
+        TextureAtlasSprite fillSprite = getSprite(TEXTURE_FILL);
         TextureAtlasSprite shade = getSprite(TEXTURE_SHADE);
-        for (Direction side : Direction.Plane.HORIZONTAL) {
+        for (Direction side : SIDES) {
+            if (!isSideVisible(battery, side)) {
+                continue;
+            }
             int sideLight = getLight(battery, side, light);
-            if (renderFill) {
-                renderWindowBand(poseStack, buffer, getRenderType(battery, fill), side, WINDOW, minY, minY + bandHeight, OFFSET_CONTENTS,
-                        fill, getShadedColor(battery, side, color), sideLight);
+            if (layout.renderFill) {
+                renderWindowBand(poseStack, buffer, getRenderType(battery, fillSprite), side, WINDOW, layout.minY,
+                        layout.minY + layout.bandHeight, OFFSET_CONTENTS, fillSprite, getShadedColor(battery, side, color), sideLight);
             }
-            if (!icons.isEmpty()) {
-                renderIcons(battery, poseStack, buffer, side, entries, icons, partialTicks, sideLight);
+            if (layout.icons.length > 0) {
+                renderIcons(battery, poseStack, buffer, side, layout, partialTicks, sideLight);
             }
-            renderWindowBand(poseStack, buffer, getRenderType(battery, shade), side, WINDOW, minY, maxY, OFFSET_SHADE, shade,
+            renderWindowBand(poseStack, buffer, getRenderType(battery, shade), side, WINDOW, layout.minY, layout.maxY, OFFSET_SHADE, shade,
                     COLOR_WHITE, sideLight);
         }
     }
 
     protected void renderIcons(@Nullable BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
-                               List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, float partialTicks, int light) {
+                               Layout layout, float partialTicks, int light) {
         long time = 0;
         float focus = 0;
         if (GeneralConfig.itemBatteryIconDrift && battery != null && battery.getLevel() != null) {
@@ -158,22 +190,73 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         float scale = IconDrift.getScale(focus);
 
         // Move to the face, where x is the face width as seen from outside, y the block height, and z the distance in front
-        poseStack.pushPose();
-        poseStack.translate(0.5F, 0, 0.5F);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-side.toYRot()));
-        poseStack.translate(-0.5F, 0, 0.5F + OFFSET_ICONS);
-        for (IconLayout.Icon icon : icons) {
-            poseStack.pushPose();
-            poseStack.translate(icon.x() + icon.size() * (0.5F + IconDrift.getOffsetX(icon.index(), time, partialTicks, focus)),
-                    icon.y() + icon.size() * (0.5F + IconDrift.getOffsetY(icon.index(), time, partialTicks, focus)), 0);
-            poseStack.scale(icon.size() * scale, icon.size() * scale, icon.size() * scale);
+        float angle = (float) Math.toRadians(-side.toYRot());
+        facePose.set(poseStack.last().pose()).translate(0.5F, 0, 0.5F).rotateY(angle).translate(-0.5F, 0, 0.5F + OFFSET_ICONS);
+        faceNormal.set(poseStack.last().normal()).rotateY(angle);
+        for (int i = 0; i < layout.icons.length; i++) {
+            IconLayout.Icon icon = layout.icons[i];
+            float size = icon.size() * scale;
             // Flatten the model, but keep its normals, so that the sides of blocks are lit differently
-            poseStack.last().pose().scale(1, 1, ICON_DEPTH);
-            itemRenderer.renderStatic(entries.get(icon.index()).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
-                    poseStack, buffer, battery == null ? null : battery.getLevel(), 0);
-            poseStack.popPose();
+            iconPose.set(facePose)
+                    .translate(icon.x() + icon.size() * (0.5F + IconDrift.getOffsetX(icon.index(), time, partialTicks, focus)),
+                            icon.y() + icon.size() * (0.5F + IconDrift.getOffsetY(icon.index(), time, partialTicks, focus)), 0)
+                    .scale(size, size, size * ICON_DEPTH);
+            IconMesh mesh = layout.meshes[i];
+            if (mesh != null) {
+                mesh.render(buffer, iconPose, faceNormal, light);
+            } else {
+                poseStack.pushPose();
+                poseStack.last().pose().set(iconPose);
+                poseStack.last().normal().set(faceNormal);
+                itemRenderer.render(layout.stacks[i], ItemDisplayContext.GUI, false, poseStack, buffer, light, OverlayTexture.NO_OVERLAY,
+                        layout.models[i]);
+                poseStack.popPose();
+            }
         }
-        poseStack.popPose();
+    }
+
+    /**
+     * The placement of the contents of a summary.
+     */
+    protected static final class Layout {
+
+        private final float fill;
+        private final boolean renderFill;
+        private final boolean renderIcons;
+        private final float minY;
+        private final float bandHeight;
+        private final float maxY;
+        private final IconLayout.Icon[] icons;
+        private final ItemStack[] stacks;
+        private final BakedModel[] models;
+        // Null for items that are rendered through their model
+        private final IconMesh[] meshes;
+
+        Layout(float fill, boolean renderFill, boolean renderIcons, float minY, float bandHeight, float maxY,
+               IconLayout.Icon[] icons, ItemStack[] stacks) {
+            this.fill = fill;
+            this.renderFill = renderFill;
+            this.renderIcons = renderIcons;
+            this.minY = minY;
+            this.bandHeight = bandHeight;
+            this.maxY = maxY;
+            this.icons = icons;
+            this.stacks = stacks;
+            this.models = new BakedModel[icons.length];
+            this.meshes = new IconMesh[icons.length];
+        }
+
+        // Models are replaced by overrides, and when resources are reloaded
+        void updateMeshes(ItemRenderer itemRenderer, @Nullable Level level) {
+            for (int i = 0; i < stacks.length; i++) {
+                BakedModel model = itemRenderer.getModel(stacks[i], level, null, 0);
+                if (models[i] != model) {
+                    models[i] = model;
+                    meshes[i] = IconMeshCache.getInstance().get(itemRenderer, stacks[i], model);
+                }
+            }
+        }
+
     }
 
 }

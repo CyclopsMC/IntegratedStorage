@@ -18,6 +18,7 @@ import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
+import javax.annotation.Nullable;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -42,14 +43,15 @@ public class ItemStackBlockEntityIngredientBatteryRender extends BlockEntityWith
         }
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(item.getBlock().defaultBlockState(), poseStack, buffer,
                 combinedLight, combinedOverlay, ModelData.EMPTY, null);
-        getRenderer(item.getBatteryType()).ifPresent(renderer -> renderer.renderContents(null,
-                new RenderBlockEntityIngredientBatteryBase.Contents(
-                        itemStack.getOrDefault(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.EMPTY),
-                        (float) item.getFill(itemStack), item.isCreative()),
-                0, poseStack, buffer, combinedLight));
+        RenderBlockEntityIngredientBatteryBase renderer = getRenderer(item.getBatteryType());
+        if (renderer != null) {
+            renderer.renderContents(null, itemStack.getOrDefault(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.EMPTY),
+                    (float) item.getFill(itemStack), item.isCreative(), 0, poseStack, buffer, combinedLight);
+        }
     }
 
-    protected Optional<RenderBlockEntityIngredientBatteryBase> getRenderer(IBatteryType<?, ?> batteryType) {
+    @Nullable
+    protected RenderBlockEntityIngredientBatteryBase getRenderer(IBatteryType<?, ?> batteryType) {
         return renderers.computeIfAbsent(batteryType, type -> {
             IBatteryTypeClient<?> client = IntegratedStorage._instance.getRegistryManager()
                     .getRegistry(IBatteryTypeClientRegistry.class).getClient(type);
@@ -62,7 +64,7 @@ public class ItemStackBlockEntityIngredientBatteryRender extends BlockEntityWith
                     mc.getBlockEntityRenderDispatcher(), mc.getBlockRenderer(), mc.getItemRenderer(), mc.getEntityRenderDispatcher(),
                     mc.getEntityModels(), mc.font));
             return renderer instanceof RenderBlockEntityIngredientBatteryBase base ? Optional.of(base) : Optional.empty();
-        });
+        }).orElse(null);
     }
 
 }
