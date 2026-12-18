@@ -24,6 +24,7 @@ import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegist
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
+import org.cyclops.integratedstorage.item.BatteryTooltip;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
@@ -53,7 +54,6 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int STRIP_Y_NO_ABSORB = 55;
     private static final int STRIP_CELLS = 9;
     private static final int STRIP_WIDTH = STRIP_CELLS * 18;
-    private static final int MAX_SHOWN_HIDDEN_TYPES = 99;
     private static final int FIELD_X = 98;
     private static final int FIELD_PRIORITY_Y = 100;
     private static final int FIELD_CHANNEL_Y = 120;
@@ -212,7 +212,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         // Like bundles, the last cell counts the types that are not shown
         if (summary.typeCount() > shown && shown < STRIP_CELLS) {
             int hidden = summary.typeCount() - shown;
-            String text = hidden > MAX_SHOWN_HIDDEN_TYPES ? MAX_SHOWN_HIDDEN_TYPES + "+" : "+" + hidden;
+            String text = BatteryTooltip.getHiddenTypesText(hidden);
             int x = leftPos + getCellX(STRIP_CELLS - 1);
             // Wide text uses the gap before the cell instead of overlapping the border of the strip
             guiGraphics.drawString(font, text, x + Math.min(8 - font.width(text) / 2, 16 - font.width(text)), y + 4, 0xFFFFFF, true);

@@ -3,12 +3,15 @@ package org.cyclops.integratedstorage.client.battery;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import org.cyclops.cyclopscore.init.ModBase;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
+import org.cyclops.integratedstorage.client.gui.tooltip.ClientBatteryTooltip;
 import org.cyclops.integratedstorage.client.render.blockentity.ItemStackBlockEntityIngredientBatteryRender;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
+import org.cyclops.integratedstorage.item.BatteryTooltip;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 /**
@@ -29,6 +32,8 @@ public final class BatteryTypeClients {
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.ITEM, new ItemBatteryTypeClient());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.FLUID, new FluidBatteryTypeClient());
         mod.getModEventBus().addListener((RegisterClientExtensionsEvent event) -> registerItemRenderers(mod, event));
+        mod.getModEventBus().addListener((RegisterClientTooltipComponentFactoriesEvent event)
+                -> event.register(BatteryTooltip.class, ClientBatteryTooltip::new));
     }
 
     // Battery items of other mods are left to them, as their models need to use the renderer

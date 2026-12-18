@@ -89,6 +89,8 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     private IngredientComponentStorageBattery<?, ?> ingredientStorage;
     private final IngredientComponentStorageHandlerBattery ingredientStorageHandler = new IngredientComponentStorageHandlerBattery(this);
     private final ContentSummarySync contentSummarySync = new ContentSummarySync();
+    // The last signal that comparators were told about
+    private int comparatorSignal = -1;
     // On the server, the summary of summaryStore at summaryModificationCount, on the client, the last received summary
     private ContentSummary contentSummary = ContentSummary.EMPTY;
     @Nullable
@@ -338,6 +340,46 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     public boolean hasContents() {
         IIngredientStore<?, ?> currentStore = getStore();
         return currentStore != null && currentStore.getTypeCount() > 0;
+    }
+
+    /**
+     * Like containers, the signal is 1 as soon as there are contents, and 15 only when full.
+     * Creative batteries are full as soon as they have contents.
+     * @return The comparator signal of this battery.
+     */
+    public int getComparatorSignal() {
+        IIngredientStore<?, ?> currentStore = getStore();
+        if (currentStore == null || currentStore.getTypeCount() == 0) {
+            return 0;
+        }
+        if (isCreative()) {
+            return 15;
+        }
+        return getComparatorSignal(currentStore.getUsed(), getCapacity());
+    }
+
+    /**
+     * @param used The used quantity.
+     * @param capacity The capacity.
+     * @return The comparator signal, from 0 when empty to 15 when full.
+     */
+    public static int getComparatorSignal(long used, long capacity) {
+        if (used <= 0) {
+            return 0;
+        }
+        if (used >= capacity) {
+            return 15;
+        }
+        // Rounded down, so that 15 always means full, even for very large capacities
+        return 1 + (int) Math.min(13, (long) (14D * used / capacity));
+    }
+
+    protected void updateComparatorSignal() {
+        int signal = getComparatorSignal();
+        if (signal != comparatorSignal) {
+            comparatorSignal = signal;
+            level.updateNeighbourForOutputSignal(getBlockPos(), getBlockState().getBlock());
+        }
     }
 
     /**
@@ -611,6 +653,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         protected void update(net.minecraft.world.level.Level level, BlockPos pos, BlockState blockState, BlockEntityIngredientBattery blockEntity) {
             super.update(level, pos, blockState, blockEntity);
             blockEntity.updateContentSummarySync();
+            blockEntity.updateComparatorSignal();
         }
     }
 
