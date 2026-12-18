@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "integratedstorage:item_battery"
+    },
+    "title": {
+      "translate": "advancement.integratedstorage.combining"
+    },
+    "description": {
+      "translate": "advancement.integratedstorage.combining.desc"
+    }
+  },
+  "parent": "integratedstorage:batteries/item_battery",
+  "criteria": {
+    "criteria_0": {
+      "trigger": "integratedstorage:battery_upgraded",
+      "conditions": {
+        "method": "crafting"
+      }
+    }
+  }
+}

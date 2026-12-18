@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "integratedstorage:fluid_battery"
+    },
+    "title": {
+      "translate": "advancement.integratedstorage.fluid_battery"
+    },
+    "description": {
+      "translate": "advancement.integratedstorage.fluid_battery.desc"
+    }
+  },
+  "parent": "integratedstorage:root",
+  "criteria": {
+    "criteria_0": {
+      "trigger": "cyclopscore:item_crafted",
+      "conditions": {
+        "item": {
+          "items": [
+            "integratedstorage:fluid_battery"
+          ]
+        }
+      }
+    }
+  }
+}

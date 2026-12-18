@@ -1,0 +1,36 @@
+{
+  "display": {
+    "icon": {
+      "id": "integratedstorage:item_battery"
+    },
+    "title": {
+      "translate": "itemGroup.integratedstorage"
+    },
+    "description": {
+      "translate": "general.integratedstorage.description"
+    },
+    "show_toast": false,
+    "announce_to_chat": false
+  },
+  "parent": "integrateddynamics:meneglin_basics/menril_production",
+  "rewards": {
+    "recipes": [
+      "integratedstorage:crafting/item_battery",
+      "integratedstorage:crafting/fluid_battery"
+    ]
+  },
+  "criteria": {
+    "criteria_0": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "integrateddynamics:crystalized_menril_block"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

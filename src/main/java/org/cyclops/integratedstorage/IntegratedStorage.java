@@ -22,6 +22,8 @@ import org.cyclops.cyclopscore.proxy.ICommonProxy;
 import org.cyclops.integrateddynamics.IntegratedDynamics;
 import org.cyclops.integrateddynamics.core.event.IntegratedDynamicsSetupEvent;
 import org.cyclops.integrateddynamics.infobook.OnTheDynamicsOfIntegrationBook;
+import org.cyclops.integratedstorage.advancement.criterion.BatteryFilterSetTriggerConfig;
+import org.cyclops.integratedstorage.advancement.criterion.BatteryUpgradedTriggerConfig;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
@@ -110,6 +112,9 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
 
+        configHandler.addConfigurable(new BatteryUpgradedTriggerConfig());
+        configHandler.addConfigurable(new BatteryFilterSetTriggerConfig());
+
         configHandler.addConfigurable(new ContainerIngredientBatteryConfig());
 
         configHandler.addConfigurable(new RecipeBatteryCombinationConfig());
@@ -127,6 +132,10 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
                 .registerSection(this,
                         OnTheDynamicsOfIntegrationBook.getInstance(), "info_book.integrateddynamics.manual",
                         "/data/" + Reference.MOD_ID + "/info/storage_info.xml");
+        IntegratedDynamics._instance.getRegistryManager().getRegistry(IInfoBookRegistry.class)
+                .registerSection(this,
+                        OnTheDynamicsOfIntegrationBook.getInstance(), "info_book.integrateddynamics.tutorials",
+                        "/data/" + Reference.MOD_ID + "/info/storage_tutorials.xml");
     }
 
     @Override

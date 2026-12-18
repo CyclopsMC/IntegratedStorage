@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<section name="info_book.integratedstorage.section.tutorials">
+    <section name="info_book.integratedstorage.tutorials.introduction">
+        <paragraph>info_book.integratedstorage.tutorials.introduction.text1</paragraph>
+    </section>
+
+    <section name="info_book.integratedstorage.tutorials.batteries">
+        <paragraph>info_book.integratedstorage.tutorials.batteries.text1</paragraph>
+        <appendix type="minecraft:crafting">integratedstorage:crafting/item_battery</appendix>
+        <appendix type="minecraft:crafting">integratedstorage:crafting/fluid_battery</appendix>
+        <appendix type="advancement_rewards" id="integratedstorage:batteries">
+            <advancements>
+                <advancement id="integratedstorage:batteries/item_battery" />
+                <advancement id="integratedstorage:batteries/fluid_battery" />
+            </advancements>
+            <rewards>
+                <reward type="item" amount="16">integrateddynamics:cable</reward>
+            </rewards>
+        </appendix>
+    </section>
+
+    <section name="info_book.integratedstorage.tutorials.upgrading">
+        <paragraph>info_book.integratedstorage.tutorials.upgrading.text1</paragraph>
+        <paragraph>info_book.integratedstorage.tutorials.upgrading.text2</paragraph>
+        <appendix type="advancement_rewards" id="integratedstorage:upgrading">
+            <advancements>
+                <advancement id="integratedstorage:upgrading/combining" />
+                <advancement id="integratedstorage:upgrading/absorbing" />
+            </advancements>
+            <rewards>
+                <reward type="item" amount="4">integrateddynamics:crystalized_menril_block</reward>
+            </rewards>
+        </appendix>
+    </section>
+
+    <section name="info_book.integratedstorage.tutorials.reading">
+        <paragraph>info_book.integratedstorage.tutorials.reading.text1</paragraph>
+        <paragraph>info_book.integratedstorage.tutorials.reading.text2</paragraph>
+        <appendix type="minecraft:crafting">integrateddynamics:crafting/part_inventory_reader</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_double_inventory_batteryfillratio</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_list_inventory_batteryitems</appendix>
+        <appendix type="minecraft:crafting">integrateddynamics:crafting/part_display_panel</appendix>
+        <appendix type="advancement_rewards" id="integratedstorage:reading">
+            <advancements>
+                <advancement id="integratedstorage:reading/fill_ratio" />
+                <advancement id="integratedstorage:reading/contents_displaying" />
+            </advancements>
+            <rewards>
+                <reward type="item" amount="2">integrateddynamics:part_display_panel</reward>
+            </rewards>
+        </appendix>
+    </section>
+
+    <section name="info_book.integratedstorage.tutorials.filtering">
+        <paragraph>info_book.integratedstorage.tutorials.filtering.text1</paragraph>
+        <paragraph>info_book.integratedstorage.tutorials.filtering.text2</paragraph>
+        <appendix type="integrateddynamics:operator">integrateddynamics:itemstack_canburn</appendix>
+        <appendix type="advancement_rewards" id="integratedstorage:filtering">
+            <advancements>
+                <advancement id="integratedstorage:filtering/filter" />
+            </advancements>
+            <rewards>
+                <reward type="item" amount="8">integrateddynamics:variable</reward>
+            </rewards>
+        </appendix>
+    </section>
+</section>

@@ -1,0 +1,26 @@
+{
+  "display": {
+    "icon": {
+      "id": "integratedstorage:item_battery"
+    },
+    "title": {
+      "translate": "advancement.integratedstorage.item_battery"
+    },
+    "description": {
+      "translate": "advancement.integratedstorage.item_battery.desc"
+    }
+  },
+  "parent": "integratedstorage:root",
+  "criteria": {
+    "criteria_0": {
+      "trigger": "cyclopscore:item_crafted",
+      "conditions": {
+        "item": {
+          "items": [
+            "integratedstorage:item_battery"
+          ]
+        }
+      }
+    }
+  }
+}

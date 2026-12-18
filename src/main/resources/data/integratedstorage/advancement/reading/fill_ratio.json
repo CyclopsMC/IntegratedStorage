@@ -1,0 +1,31 @@
+{
+  "display": {
+    "icon": {
+      "id": "integrateddynamics:variable",
+      "components": {
+        "integrateddynamics:variable_facade": {
+          "partId": 1,
+          "_id": 1,
+          "_type": "integrateddynamics:aspect",
+          "aspectName": "integratedstorage:read_double_inventory_batteryfillratio"
+        }
+      }
+    },
+    "title": {
+      "translate": "advancement.integratedstorage.fill_ratio"
+    },
+    "description": {
+      "translate": "advancement.integratedstorage.fill_ratio.desc"
+    }
+  },
+  "parent": "integratedstorage:batteries/item_battery",
+  "criteria": {
+    "criteria_0": {
+      "trigger": "integrateddynamics:part_reader_aspect",
+      "conditions": {
+        "parttype": "integrateddynamics:inventory_reader",
+        "aspect": "integratedstorage:read_double_inventory_batteryfillratio"
+      }
+    }
+  }
+}

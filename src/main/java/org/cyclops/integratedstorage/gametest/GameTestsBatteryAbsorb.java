@@ -7,6 +7,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
@@ -83,7 +84,7 @@ public class GameTestsBatteryAbsorb {
                 .index;
     }
 
-    static ContainerIngredientBattery openContainer(FakePlayer player, BlockEntityIngredientBattery battery) {
+    static ContainerIngredientBattery openContainer(Player player, BlockEntityIngredientBattery battery) {
         ContainerIngredientBattery container = new ContainerIngredientBattery(0, player.getInventory(), battery);
         // Like a server player opening the container, which initializes its values
         container.addSlotListener(new ContainerListener() {

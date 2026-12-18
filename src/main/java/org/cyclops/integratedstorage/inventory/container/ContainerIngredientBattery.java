@@ -8,6 +8,7 @@ import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -18,6 +19,7 @@ import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.cyclopscore.inventory.container.ContainerExtended;
 import org.cyclops.integrateddynamics.core.inventory.container.slot.SlotVariable;
 import org.cyclops.integratedstorage.RegistryEntries;
+import org.cyclops.integratedstorage.advancement.criterion.BatteryUpgradedTrigger;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BatteryFilter;
@@ -111,6 +113,9 @@ public class ContainerIngredientBattery extends ContainerExtended {
         try {
             ItemStack itemStack = absorbInventory.getItem(0);
             BlockEntityIngredientBattery.AbsorbResult result = itemStack.isEmpty() ? null : battery.orElseThrow().absorb(itemStack);
+            if (result == BlockEntityIngredientBattery.AbsorbResult.ABSORBED && player instanceof ServerPlayer serverPlayer) {
+                RegistryEntries.CRITERION_TRIGGER_BATTERY_UPGRADED.get().trigger(serverPlayer, BatteryUpgradedTrigger.Method.ABSORBING);
+            }
             if (itemStack.isEmpty()) {
                 absorbInventory.setItem(0, ItemStack.EMPTY);
                 result = null;
@@ -118,6 +123,15 @@ public class ContainerIngredientBattery extends ContainerExtended {
             absorbResult = result;
         } finally {
             absorbing = false;
+        }
+    }
+
+    protected void onFilterChanged() {
+        if (player instanceof ServerPlayer serverPlayer && battery.isPresent()) {
+            BatteryFilter filter = battery.get().getFilter();
+            if (filter.getVariable() != null && filter.getErrors().isEmpty()) {
+                RegistryEntries.CRITERION_TRIGGER_BATTERY_FILTER_SET.get().trigger(serverPlayer);
+            }
         }
     }
 
@@ -288,6 +302,12 @@ public class ContainerIngredientBattery extends ContainerExtended {
         @Override
         public boolean mayPlace(ItemStack itemStack) {
             return isActive() && super.mayPlace(itemStack);
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            onFilterChanged();
         }
 
         @Override

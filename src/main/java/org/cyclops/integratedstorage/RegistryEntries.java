@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage;
 
+import net.minecraft.advancements.CriterionTrigger;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -10,6 +11,8 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
+import org.cyclops.integratedstorage.advancement.criterion.BatteryFilterSetTrigger;
+import org.cyclops.integratedstorage.advancement.criterion.BatteryUpgradedTrigger;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
@@ -44,6 +47,9 @@ public class RegistryEntries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<StagedChanges<?>>> COMPONENT_STAGED_CHANGES = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, ResourceLocation.parse("integratedstorage:staged_changes"));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ContainerIngredientBattery>> CONTAINER_BATTERY = DeferredHolder.create(Registries.MENU, ResourceLocation.parse("integratedstorage:battery"));
+
+    public static final DeferredHolder<CriterionTrigger<?>, BatteryUpgradedTrigger> CRITERION_TRIGGER_BATTERY_UPGRADED = DeferredHolder.create(Registries.TRIGGER_TYPE, ResourceLocation.parse("integratedstorage:battery_upgraded"));
+    public static final DeferredHolder<CriterionTrigger<?>, BatteryFilterSetTrigger> CRITERION_TRIGGER_BATTERY_FILTER_SET = DeferredHolder.create(Registries.TRIGGER_TYPE, ResourceLocation.parse("integratedstorage:battery_filter_set"));
 
     public static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<RecipeBatteryCombination>> RECIPESERIALIZER_BATTERY_COMBINATION = DeferredHolder.create(Registries.RECIPE_SERIALIZER, ResourceLocation.parse("integratedstorage:crafting_special_battery_combination"));
 
