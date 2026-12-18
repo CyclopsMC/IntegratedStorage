@@ -156,9 +156,20 @@ public class ItemBlockIngredientBattery extends BlockItem {
             itemStack.remove(RegistryEntries.COMPONENT_STORE_ID);
             itemStack.remove(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
         } else {
-            itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
-            itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(getBatteryType(), store));
+            setStore(itemStack, getBatteryType(), storeId, store);
         }
+    }
+
+    /**
+     * Make the given item refer to a store, like the item that a broken battery drops.
+     * @param itemStack A battery item.
+     * @param batteryType The battery type of the item.
+     * @param storeId The id of a store that is held by an item.
+     * @param store The contents to summarize, which is the store itself, or a view on it for creative batteries.
+     */
+    public static void setStore(ItemStack itemStack, IBatteryType<?, ?> batteryType, int storeId, IIngredientStore<?, ?> store) {
+        itemStack.set(RegistryEntries.COMPONENT_STORE_ID, storeId);
+        itemStack.set(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(batteryType, store));
     }
 
 }

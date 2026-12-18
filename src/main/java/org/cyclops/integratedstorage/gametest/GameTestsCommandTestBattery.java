@@ -1,0 +1,249 @@
+package org.cyclops.integratedstorage.gametest;
+
+import com.google.common.collect.Lists;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
+import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
+import org.cyclops.integratedstorage.GeneralConfig;
+import org.cyclops.integratedstorage.Reference;
+import org.cyclops.integratedstorage.RegistryEntries;
+import org.cyclops.integratedstorage.command.CommandTestBattery;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
+import org.cyclops.integratedstorage.core.persist.StoreOwner;
+import org.cyclops.integratedstorage.core.store.IIngredientStore;
+
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.TEMPLATE_EMPTY;
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.manager;
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.place;
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.player;
+
+/**
+ * Game tests for the command that gives test batteries.
+ * @author rubensworks
+ */
+@GameTestHolder(Reference.MOD_ID)
+@PrefixGameTestTemplate(false)
+public class GameTestsCommandTestBattery {
+
+    private static final BlockPos POS = new BlockPos(2, 1, 2);
+
+    static CommandSourceStack source(FakePlayer player, int permission) {
+        return player.createCommandSourceStack().withPermission(permission).withSuppressedOutput();
+    }
+
+    static int run(GameTestHelper helper, CommandSourceStack source, String command) {
+        try {
+            return helper.getLevel().getServer().getCommands().getDispatcher().execute(command, source);
+        } catch (CommandSyntaxException e) {
+            throw new GameTestAssertException("Command failed: " + e.getMessage());
+        }
+    }
+
+    static ItemStack given(GameTestHelper helper, FakePlayer player) {
+        List<ItemStack> items = player.getInventory().items.stream()
+                .filter(itemStack -> !itemStack.isEmpty())
+                .toList();
+        helper.assertValueEqual(items.size(), 1, "given items");
+        return items.get(0);
+    }
+
+    static <T, M> IIngredientStore<T, M> store(ItemStack itemStack, IngredientComponent<T, M> component) {
+        return manager().get(itemStack.get(RegistryEntries.COMPONENT_STORE_ID), component);
+    }
+
+    static <T, M> IIngredientComponentStorage<T, M> storage(GameTestHelper helper, BlockPos pos, IngredientComponent<T, M> component) {
+        BlockPos absolutePos = helper.absolutePos(pos);
+        return component.getBlockStorage(helper.getLevel(), absolutePos, helper.getLevel().getBlockState(absolutePos),
+                helper.getLevel().getBlockEntity(absolutePos), Direction.UP);
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemBattery(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        helper.assertValueEqual(run(helper, source(player, 2), "integratedstorage testbattery item 20"), 20, "result");
+
+        ItemStack battery = given(helper, player);
+        helper.assertTrue(battery.is(RegistryEntries.BLOCK_ITEM_BATTERY.get().asItem()), "item battery");
+        helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CAPACITY), 20_000L, "capacity");
+        ContentSummary summary = battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
+        helper.assertValueEqual(summary.typeCount(), 20, "summary types");
+        helper.assertValueEqual(summary.used(), 20_000L, "summary used");
+        helper.assertValueEqual(manager().getMeta(battery.get(RegistryEntries.COMPONENT_STORE_ID)).owner(), StoreOwner.ITEM, "owner");
+
+        place(helper, POS, battery);
+        IIngredientComponentStorage<ItemStack, Integer> storage = storage(helper, POS, IngredientComponent.ITEMSTACK);
+        List<ItemStack> contents = Lists.newArrayList(storage.iterator());
+        helper.assertValueEqual(contents.size(), 20, "types in the storage");
+        List<ItemStack> expected = CommandTestBattery.getItemPrototypes(helper.getLevel()).subList(0, 20);
+        for (ItemStack prototype : expected) {
+            helper.assertTrue(contents.stream().anyMatch(content -> ItemStack.isSameItemSameComponents(content, prototype)
+                    && content.getCount() == 1000), "1000 of " + prototype);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemBatteryAllTypes(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        int types = CommandTestBattery.getItemPrototypes(helper.getLevel()).size();
+        helper.assertValueEqual(run(helper, source(player, 2), "integratedstorage testbattery item"), types, "result");
+
+        ItemStack battery = given(helper, player);
+        helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CAPACITY), types * 1000L, "capacity");
+        IIngredientStore<ItemStack, Integer> store = store(battery, IngredientComponent.ITEMSTACK);
+        helper.assertValueEqual(store.getTypeCount(), types, "distinct types");
+
+        ItemStack damaged = new ItemStack(Items.DIAMOND_SWORD);
+        damaged.setDamageValue(Items.DIAMOND_SWORD.getDefaultInstance().getMaxDamage() / 2);
+        ItemStack named = new ItemStack(Items.DIAMOND_SWORD);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("Test"));
+        ItemStack book = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(
+                helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SHARPNESS), 5));
+        for (ItemStack prototype : List.of(new ItemStack(Items.STONE), new ItemStack(Items.DIAMOND_SWORD), damaged, named, book,
+                PotionContents.createItemStack(Items.POTION, Potions.STRENGTH),
+                PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.SWIFTNESS))) {
+            helper.assertValueEqual(store.getQuantity(prototype, ItemMatch.EXACT), 1000L, "amount of " + prototype);
+        }
+        helper.assertValueEqual(store.getQuantity(new ItemStack(Items.AIR), ItemMatch.EXACT), 0L, "no air");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemBatterySeed(GameTestHelper helper) {
+        FakePlayer playerA = player(helper, GameType.SURVIVAL);
+        FakePlayer playerB = player(helper, GameType.SURVIVAL);
+        run(helper, source(playerA, 2), "integratedstorage testbattery item 50 64 42");
+        run(helper, source(playerB, 2), "integratedstorage testbattery item 50 64 42");
+        ItemStack batteryA = given(helper, playerA);
+        ItemStack batteryB = given(helper, playerB);
+        helper.assertFalse(batteryA.get(RegistryEntries.COMPONENT_STORE_ID).equals(batteryB.get(RegistryEntries.COMPONENT_STORE_ID)), "separate stores");
+        // 50 types of at most 64 fit in the base capacity
+        helper.assertValueEqual(batteryA.get(RegistryEntries.COMPONENT_CAPACITY), (long) GeneralConfig.itemBatteryCapacity, "capacity");
+
+        IIngredientStore<ItemStack, Integer> storeA = store(batteryA, IngredientComponent.ITEMSTACK);
+        IIngredientStore<ItemStack, Integer> storeB = store(batteryB, IngredientComponent.ITEMSTACK);
+        helper.assertValueEqual(storeA.getTypeCount(), 50, "types");
+        helper.assertValueEqual(storeB.getTypeCount(), 50, "types of the second battery");
+        long first = -1;
+        boolean varied = false;
+        for (Iterator<Map.Entry<ItemStack, Long>> it = storeA.iterate(); it.hasNext(); ) {
+            Map.Entry<ItemStack, Long> entry = it.next();
+            long amount = entry.getValue();
+            helper.assertTrue(amount >= 1 && amount <= 64, "amount " + amount + " in range");
+            helper.assertValueEqual(storeB.getQuantity(entry.getKey(), ItemMatch.EXACT), amount, "same amount of " + entry.getKey());
+            varied |= first != -1 && amount != first;
+            first = amount;
+        }
+        helper.assertTrue(varied, "random amounts");
+        // The types are picked at random from all items
+        helper.assertFalse(storeA.contains(CommandTestBattery.getItemPrototypes(helper.getLevel()).get(0), ItemMatch.EXACT)
+                && storeA.contains(CommandTestBattery.getItemPrototypes(helper.getLevel()).get(1), ItemMatch.EXACT), "not the first types");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemBatteryTypeOverhead(GameTestHelper helper) {
+        int overhead = GeneralConfig.itemBatteryTypeOverhead;
+        GeneralConfig.itemBatteryTypeOverhead = 100;
+        try {
+            FakePlayer player = player(helper, GameType.SURVIVAL);
+            run(helper, source(player, 2), "integratedstorage testbattery item 10");
+            ItemStack battery = given(helper, player);
+            helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CAPACITY), 11_000L, "capacity with overhead");
+            helper.assertValueEqual(store(battery, IngredientComponent.ITEMSTACK).getTypeCount(), 10, "all types fit");
+            helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).used(), 11_000L, "full");
+        } finally {
+            GeneralConfig.itemBatteryTypeOverhead = overhead;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemBatteryLargeAmount(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        long amount = Long.MAX_VALUE / 2 + 1;
+        run(helper, source(player, 2), "integratedstorage testbattery item 2 " + amount);
+        ItemStack battery = given(helper, player);
+        helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CAPACITY), Long.MAX_VALUE, "capped capacity");
+        IIngredientStore<ItemStack, Integer> store = store(battery, IngredientComponent.ITEMSTACK);
+        List<ItemStack> prototypes = CommandTestBattery.getItemPrototypes(helper.getLevel());
+        helper.assertValueEqual(store.getQuantity(prototypes.get(0), ItemMatch.EXACT), amount, "first type");
+        helper.assertValueEqual(store.getQuantity(prototypes.get(1), ItemMatch.EXACT), amount - 1, "second type up to the capacity");
+        helper.assertValueEqual(store.getUsed(), Long.MAX_VALUE, "full");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFluidBattery(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        int types = CommandTestBattery.getFluidPrototypes().size();
+        helper.assertValueEqual(run(helper, source(player, 2), "integratedstorage testbattery fluid"), types, "result");
+
+        ItemStack battery = given(helper, player);
+        helper.assertTrue(battery.is(RegistryEntries.BLOCK_FLUID_BATTERY.get().asItem()), "fluid battery");
+        helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CAPACITY),
+                Math.max((long) GeneralConfig.fluidBatteryCapacity, types * 1000L), "capacity");
+        IIngredientStore<FluidStack, Integer> store = store(battery, IngredientComponent.FLUIDSTACK);
+        helper.assertValueEqual(store.getTypeCount(), types, "types");
+        helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.FLOWING_WATER, 1), FluidMatch.FLUID), 0L, "no flowing water");
+
+        place(helper, POS, battery);
+        IIngredientComponentStorage<FluidStack, Integer> storage = storage(helper, POS, IngredientComponent.FLUIDSTACK);
+        helper.assertValueEqual(storage.extract(new FluidStack(Fluids.WATER, 1000), FluidMatch.FLUID | FluidMatch.AMOUNT, true).getAmount(), 1000, "water");
+        helper.assertValueEqual(storage.extract(new FluidStack(Fluids.LAVA, 1000), FluidMatch.FLUID | FluidMatch.AMOUNT, true).getAmount(), 1000, "lava");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testPlayerArgument(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        CommandSourceStack source = helper.getLevel().getServer().createCommandSourceStack().withEntity(player).withSuppressedOutput();
+        helper.assertValueEqual(run(helper, source, "integratedstorage testbattery fluid 1 5 1 @s"), 1, "result");
+        ItemStack battery = given(helper, player);
+        helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).typeCount(), 1, "types");
+        helper.assertTrue(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).used() <= 5, "amount");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testNotOp(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        try {
+            helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery item 1", source(player, 0));
+            throw new GameTestAssertException("Expected the command to be refused");
+        } catch (CommandSyntaxException e) {
+            // Commands that the source may not use are unknown to it
+        }
+        helper.assertTrue(player.getInventory().isEmpty(), "nothing given");
+        helper.succeed();
+    }
+
+}

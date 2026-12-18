@@ -1,5 +1,9 @@
 package org.cyclops.integratedstorage;
 
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
@@ -19,6 +23,7 @@ import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
 import org.cyclops.integratedstorage.client.battery.BatteryTypeClients;
+import org.cyclops.integratedstorage.command.CommandTestBattery;
 import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
@@ -99,6 +104,13 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     protected void setup(FMLCommonSetupEvent event) {
         super.setup(event);
         BatteryTypeRegistry.getInstance().indexComponents();
+    }
+
+    @Override
+    protected LiteralArgumentBuilder<CommandSourceStack> constructBaseCommand(Commands.CommandSelection selection, CommandBuildContext context) {
+        LiteralArgumentBuilder<CommandSourceStack> root = super.constructBaseCommand(selection, context);
+        root.then(CommandTestBattery.make());
+        return root;
     }
 
     @Override
