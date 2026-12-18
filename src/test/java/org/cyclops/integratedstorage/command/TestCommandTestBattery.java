@@ -25,27 +25,4 @@ public class TestCommandTestBattery {
         assertEquals(Long.MAX_VALUE, CommandTestBattery.getRequiredCapacity(IStoreCapacityPolicy.ofTypeOverhead(Long.MAX_VALUE), List.of("a"), new long[]{1}));
     }
 
-    @Test
-    public void testKinds() {
-        assertEquals(CommandTestBattery.ITEM, CommandTestBattery.getKinds().get(0));
-        assertEquals(CommandTestBattery.FLUID, CommandTestBattery.getKinds().get(1));
-    }
-
-    @Test
-    public void testRegisterKind() {
-        CommandTestBattery.Kind<String, Integer> kind = new CommandTestBattery.Kind<>("test", () -> null, () -> null, level -> List.of());
-        CommandTestBattery.registerKind(kind);
-        assertEquals(kind, CommandTestBattery.getKinds().get(CommandTestBattery.getKinds().size() - 1));
-    }
-
-    @Test(expected = IllegalArgumentException.class)
-    public void testRegisterKindDuplicateName() {
-        CommandTestBattery.registerKind(new CommandTestBattery.Kind<>("item", () -> null, () -> null, level -> List.of()));
-    }
-
-    @Test(expected = UnsupportedOperationException.class)
-    public void testKindsUnmodifiable() {
-        CommandTestBattery.getKinds().clear();
-    }
-
 }

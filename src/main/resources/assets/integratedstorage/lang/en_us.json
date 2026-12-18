@@ -44,5 +44,7 @@
   "tooltip.integratedstorage.battery.void_overflow": "Overflows are voided",
 
   "command.integratedstorage.testbattery.given": "Gave %s to %s with %s types, holding %s of %s",
-  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery"
+  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery",
+  "command.integratedstorage.testbattery.unknown": "Unknown battery type %s",
+  "command.integratedstorage.testbattery.no_battery": "There is no battery of battery type %s"
 }

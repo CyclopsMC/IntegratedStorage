@@ -6,8 +6,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
+
+import java.util.List;
 
 /**
  * A kind of battery, which stores ingredients of a single ingredient component.
@@ -73,6 +76,15 @@ public interface IBatteryType<T, M> {
      */
     public default T getPrototype(ItemStack itemStack) {
         return getIngredientComponent().getMatcher().getEmptyInstance();
+    }
+
+    /**
+     * @param level A level, for its registries and enabled features.
+     * @return Prototypes of the instances that this type knows of, such as one of each registered item, in a fixed order.
+     *         Empty if this type can not list them.
+     */
+    public default List<T> getKnownPrototypes(Level level) {
+        return List.of();
     }
 
     /**
