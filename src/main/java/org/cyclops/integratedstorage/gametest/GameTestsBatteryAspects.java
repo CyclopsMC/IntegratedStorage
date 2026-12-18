@@ -1,5 +1,14 @@
 package org.cyclops.integratedstorage.gametest;
 
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.Tag;
+import org.cyclops.cyclopscore.datastructure.DimPos;
+import org.cyclops.integrateddynamics.api.evaluate.variable.IValueTypeListProxyFactoryTypeRegistry;
+import org.cyclops.integrateddynamics.api.evaluate.variable.ValueDeseralizationContext;
+import org.cyclops.integratedstorage.command.CommandTestBattery;
+import org.cyclops.integratedstorage.core.battery.BatteryTypes;
+import org.cyclops.integratedstorage.part.aspect.ValueTypeListProxyPositionedBatteryItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -22,10 +31,13 @@ import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.part.aspect.BatteryAspects;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.battery;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.store;
+
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.place;
 
 /**
  * Tests for the battery aspects of Integrated Dynamics' readers.
@@ -136,10 +148,46 @@ public class GameTestsBatteryAspects {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
-    public void testItemItemsLimit(GameTestHelper helper) {
+    public void testItemItemsManyTypes(GameTestHelper helper) {
+        List<ItemStack> prototypes = BuiltInRegistries.ITEM.stream()
+                .filter(item -> item != Items.AIR)
+                .limit(1200)
+                .map(ItemStack::new)
+                .toList();
+        helper.assertValueEqual(prototypes.size(), 1200, "item types");
+        long[] amounts = new long[prototypes.size()];
+        Arrays.fill(amounts, 100);
+        place(helper, BATTERY, CommandTestBattery.createBattery(BatteryTypes.ITEM, RegistryEntries.BLOCK_ITEM_BATTERY.get(),
+                prototypes, amounts, prototypes.size() * 100L));
+        GameTestHelpersIntegratedDynamics.testReadAspectPredicate(CABLE, helper, PartTypes.INVENTORY_READER, BatteryAspects.Item.LIST_ITEMS,
+                list -> itemsEqual(list, prototypes.stream().map(prototype -> prototype.copyWithCount(100)).toList()));
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemItemsProxy(GameTestHelper helper) throws IValueTypeListProxyFactoryTypeRegistry.SerializationException {
         IIngredientStore<ItemStack, Integer> store = itemBattery(helper, partlyFilled());
-        helper.assertTrue(itemsEqual(BatteryAspects.getItems(store, 2), List.of(new ItemStack(Items.COBBLESTONE, 130), new ItemStack(Items.DIAMOND, 10))),
-                "only the first types are listed");
+        ValueTypeListProxyPositionedBatteryItems proxy = new ValueTypeListProxyPositionedBatteryItems(
+                DimPos.of(helper.getLevel(), helper.absolutePos(BATTERY)), Direction.EAST);
+
+        // The battery is read when the list is accessed
+        store.insert(new ItemStack(Items.APPLE, 5), false);
+        ValueTypeList.ValueList<?, ?> list = ValueTypeList.ValueList.ofFactory(proxy);
+        helper.assertTrue(itemsEqual(list, List.of(new ItemStack(Items.COBBLESTONE, 130), new ItemStack(Items.DIAMOND, 10),
+                new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.APPLE, 5))), "current contents");
+        helper.assertTrue(proxy.get(4).getRawValue().isEmpty(), "out of range");
+
+        // Only the position is serialized
+        ValueDeseralizationContext context = ValueDeseralizationContext.of(helper.getLevel());
+        Tag tag = BatteryAspects.PROXY_BATTERY_ITEMS.serialize(context, proxy);
+        helper.assertFalse(tag.toString().contains("cobblestone"), "no contents in " + tag);
+        ValueTypeListProxyPositionedBatteryItems deserialized = BatteryAspects.PROXY_BATTERY_ITEMS.deserialize(context, tag);
+        helper.assertTrue(deserialized.equals(proxy), "deserialized proxy has the same contents");
+        store.clear();
+        helper.assertValueEqual(deserialized.getLength(), 0, "deserialized proxy reads the battery");
+
+        ValueTypeListProxyPositionedBatteryItems elsewhere = new ValueTypeListProxyPositionedBatteryItems(
+                DimPos.of(helper.getLevel(), helper.absolutePos(CABLE.above())), Direction.EAST);
+        helper.assertValueEqual(elsewhere.getLength(), 0, "no battery");
         helper.succeed();
     }
 
