@@ -146,13 +146,29 @@ public class CommandTestBattery {
             amounts[i] = random == null ? amount : 1 + random.nextLong(amount);
         }
         long capacity = Math.max(batteryType.getBaseCapacity(), getRequiredCapacity(batteryType.getCapacityPolicy(), prototypes, amounts));
+        return createBattery(batteryType, kind.block().get(), prototypes, amounts, capacity);
+    }
 
+    /**
+     * Create a non-creative battery item with a new store that holds the given prototypes.
+     * @param batteryType The battery type.
+     * @param block The battery block.
+     * @param prototypes The prototypes to store.
+     * @param amounts The amount per prototype.
+     * @param capacity The capacity of the store.
+     * @return The battery item.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     */
+    public static <T, M> ItemStack createBattery(IBatteryType<T, M> batteryType, BlockIngredientBattery block,
+                                                 List<T> prototypes, long[] amounts, long capacity) {
         StoreManager manager = StoreManager.getInstance();
-        int storeId = manager.create(kind.component().get(), capacity, store -> fill(store, prototypes, amounts));
+        IngredientComponent<T, M> component = batteryType.getIngredientComponent();
+        int storeId = manager.create(component, capacity, store -> fill(store, prototypes, amounts));
         manager.releaseToItem(storeId);
-        IIngredientStore<T, M> store = manager.get(storeId, kind.component().get());
+        IIngredientStore<T, M> store = manager.get(storeId, component);
 
-        ItemStack itemStack = new ItemStack(kind.block().get());
+        ItemStack itemStack = new ItemStack(block);
         itemStack.set(RegistryEntries.COMPONENT_CAPACITY, capacity);
         ItemBlockIngredientBattery.setStore(itemStack, batteryType, storeId, store);
         return itemStack;
