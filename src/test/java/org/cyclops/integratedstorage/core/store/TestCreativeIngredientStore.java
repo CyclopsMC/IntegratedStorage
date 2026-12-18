@@ -126,4 +126,24 @@ public class TestCreativeIngredientStore {
         assertThat(listener.events, is(List.of(new Event(Change.DELETION, ImmutableMultiset.of(stack(STONE, MAX), stack(DIRT, MAX))))));
     }
 
+    @Test
+    public void testRemove() {
+        store.insert(stack(STONE, "a", 1), false);
+        store.insert(stack(STONE, "b", 1), false);
+        listener.events.clear();
+        assertThat(store.remove(stack(STONE, "a", 64)), is(true));
+        assertThat(contents(prototypes), is(List.of(stack(STONE, "b", 1))));
+        assertThat(store.extract(stack(STONE, "a", 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
+        assertThat(listener.events, is(List.of(new Event(Change.DELETION, ImmutableMultiset.of(stack(STONE, "a", MAX))))));
+    }
+
+    @Test
+    public void testRemoveUnknownChangesNothing() {
+        store.insert(stack(STONE, "a", 1), false);
+        listener.events.clear();
+        assertThat(store.remove(stack(STONE, "b", 1)), is(false));
+        assertThat(store.getTypeCount(), is(1));
+        assertThat(listener.events, is(List.of()));
+    }
+
 }

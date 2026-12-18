@@ -61,6 +61,16 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
         return Component.literal(String.format(Locale.ROOT, "%,d", quantity));
     }
 
+    @Override
+    public ItemStack getPrototype(ItemStack itemStack) {
+        return itemStack.copyWithCount(1);
+    }
+
+    @Override
+    public Component getName(ItemStack prototype) {
+        return prototype.getHoverName();
+    }
+
     /**
      * Batteries that hold stores can not be stored in other batteries.
      */

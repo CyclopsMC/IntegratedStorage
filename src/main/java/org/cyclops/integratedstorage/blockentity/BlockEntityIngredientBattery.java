@@ -222,6 +222,48 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         return itemStack.isEmpty() ? AbsorbResult.ABSORBED : AbsorbResult.MAX_CAPACITY;
     }
 
+    /**
+     * @param batteryType A battery type.
+     * @param itemStack An item, such as a held item or fluid container.
+     * @return If creative batteries of the given type can provide the ingredient of the item.
+     */
+    public static boolean canProvide(IBatteryType<?, ?> batteryType, ItemStack itemStack) {
+        return getProvidablePrototype(batteryType, itemStack) != null;
+    }
+
+    @Nullable
+    protected static <T> T getProvidablePrototype(IBatteryType<T, ?> batteryType, ItemStack itemStack) {
+        T prototype = batteryType.getPrototype(itemStack);
+        return batteryType.getIngredientComponent().getMatcher().isEmpty(prototype) || !batteryType.canStore(prototype) ? null : prototype;
+    }
+
+    /**
+     * Toggle whether this creative battery provides the ingredient of an item.
+     * @param itemStack An item, such as a held item or fluid container.
+     * @return The name of the ingredient and if it is provided now, or null if this is not creative,
+     *         its store is unavailable, or the item represents no ingredient that can be stored.
+     */
+    @Nullable
+    public ProvidedToggle toggleProvided(ItemStack itemStack) {
+        return isCreative() && getStore() instanceof CreativeIngredientStore<?, ?> creativeStore
+                ? toggleProvided(creativeStore, getBatteryType(), itemStack) : null;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Nullable
+    protected static <T, M> ProvidedToggle toggleProvided(CreativeIngredientStore<?, ?> store, IBatteryType<T, M> batteryType, ItemStack itemStack) {
+        T prototype = getProvidablePrototype(batteryType, itemStack);
+        if (prototype == null) {
+            return null;
+        }
+        CreativeIngredientStore<T, M> typedStore = (CreativeIngredientStore<T, M>) store;
+        boolean provided = !typedStore.remove(prototype);
+        if (provided) {
+            typedStore.insert(prototype, false);
+        }
+        return new ProvidedToggle(batteryType.getName(prototype), provided);
+    }
+
     @Override
     public boolean holdsStore(int id) {
         return storeId == id && !isRemoved();
@@ -629,6 +671,13 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     @Override
     public AbstractContainerMenu createMenu(int id, Inventory playerInventory, Player player) {
         return new ContainerIngredientBattery(id, playerInventory, this);
+    }
+
+    /**
+     * @param name The name of the ingredient.
+     * @param provided If the ingredient is provided now.
+     */
+    public record ProvidedToggle(Component name, boolean provided) {
     }
 
     /**

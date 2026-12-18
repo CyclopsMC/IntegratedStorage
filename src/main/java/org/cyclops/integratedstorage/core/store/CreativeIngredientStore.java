@@ -91,6 +91,20 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
         return matcher.getEmptyInstance();
     }
 
+    /**
+     * Stop offering a prototype.
+     * @param prototype A prototype, of which the quantity is ignored.
+     * @return If the prototype was offered.
+     */
+    public boolean remove(T prototype) {
+        T removed = prototypes.extract(prototype, exactPrototypeCondition, 1, false);
+        if (matcher.isEmpty(removed)) {
+            return false;
+        }
+        changeEmitter.emitDeletion(removed, quantity);
+        return true;
+    }
+
     @Override
     public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
         if (maxQuantity <= 0) {
