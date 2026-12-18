@@ -15,8 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Renders the largest types of a battery as stacked bands in the capsule of its side faces, largest at the bottom.
- * Other mods can extend this for batteries whose side texture has the same capsule as the fluid battery.
+ * Renders a capsule-style a battery.
  * @param <T> The instance type.
  * @author rubensworks
  */
