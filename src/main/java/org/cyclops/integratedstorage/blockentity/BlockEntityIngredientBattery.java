@@ -26,11 +26,14 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHa
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
 import org.cyclops.integrateddynamics.api.network.INetworkElement;
+import org.cyclops.integrateddynamics.api.network.INetworkEventListener;
 import org.cyclops.integrateddynamics.api.network.INetworkElementProvider;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
+import org.cyclops.integrateddynamics.api.network.event.INetworkEvent;
 import org.cyclops.integrateddynamics.capability.networkelementprovider.NetworkElementProviderSingleton;
 import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
+import org.cyclops.integrateddynamics.core.network.event.VariableContentsUpdatedEvent;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -57,6 +60,7 @@ import org.cyclops.integratedstorage.recipe.RecipeBatteryCombination;
 import javax.annotation.Nullable;
 import java.util.Locale;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -68,7 +72,7 @@ import java.util.function.Supplier;
  * @author rubensworks
  */
 public class BlockEntityIngredientBattery extends BlockEntityCableConnectable implements IStoreHolder, MenuProvider,
-        IngredientComponentStorageBattery.IInsertSettings {
+        IngredientComponentStorageBattery.IInsertSettings, INetworkEventListener<IngredientBatteryNetworkElement> {
 
     public static final String NBT_STORE_ID = "StoreId";
     public static final String NBT_CAPACITY = "Capacity";
@@ -85,6 +89,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     private long capacity = CAPACITY_UNSET;
     private int priority = DEFAULT_PRIORITY;
     private int channel = DEFAULT_CHANNEL;
+    private final BatteryFilter filter = new BatteryFilter(this::getLevel, () -> getNetworkCarrier().getNetwork());
     @Nullable
     private LockedTypes<?> lockedTypes;
     private boolean voidOverflow;
@@ -156,6 +161,10 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         return priority;
     }
 
+    public BatteryFilter getFilter() {
+        return filter;
+    }
+
     /**
      * @return The network channel on which the contents of this battery are available.
      */
@@ -181,6 +190,27 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         this.priority = priority;
         this.channel = channel;
         setChanged();
+    }
+
+    @Override
+    public <T, M> boolean isAllowed(IngredientComponent<T, M> component, T instance) {
+        // Creative batteries only accept the types they provide
+        return isCreative() || level == null || filter.accepts(component, instance, level.getGameTime());
+    }
+
+    @Override
+    public boolean hasEventSubscriptions() {
+        return true;
+    }
+
+    @Override
+    public Set<Class<? extends INetworkEvent>> getSubscribedEvents() {
+        return Set.of(VariableContentsUpdatedEvent.class);
+    }
+
+    @Override
+    public void onEvent(INetworkEvent event, IngredientBatteryNetworkElement networkElement) {
+        filter.markDirty();
     }
 
     /**
@@ -721,6 +751,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         capacity = tag.contains(NBT_CAPACITY, Tag.TAG_LONG) ? tag.getLong(NBT_CAPACITY) : CAPACITY_UNSET;
         priority = tag.contains(NBT_PRIORITY, Tag.TAG_INT) ? tag.getInt(NBT_PRIORITY) : DEFAULT_PRIORITY;
         channel = tag.contains(NBT_CHANNEL, Tag.TAG_INT) ? tag.getInt(NBT_CHANNEL) : DEFAULT_CHANNEL;
+        filter.read(provider, tag);
         voidOverflow = tag.getBoolean(NBT_VOID_OVERFLOW);
         // Update tags do not contain the locked types
         lockedTypes = null;
@@ -741,6 +772,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         CompoundTag tag = super.getUpdateTag(provider);
         // Clients do not need them, and there can be many
         tag.remove(NBT_LOCKED_TYPES);
+        tag.remove(BatteryFilter.NBT_INVENTORY);
         ContentSummary.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), getContentSummary())
                 .ifSuccess(summaryTag -> tag.put(NBT_CONTENT_SUMMARY, summaryTag));
         return tag;
@@ -764,6 +796,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (voidOverflow) {
             tag.putBoolean(NBT_VOID_OVERFLOW, true);
         }
+        filter.write(provider, tag);
         if (lockedTypes != null) {
             LockedTypes.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), lockedTypes)
                     .ifSuccess(lockedTypesTag -> tag.put(NBT_LOCKED_TYPES, lockedTypesTag));

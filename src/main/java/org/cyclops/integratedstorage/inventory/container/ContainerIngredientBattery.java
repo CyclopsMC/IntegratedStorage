@@ -6,6 +6,7 @@ import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -15,21 +16,24 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.cyclopscore.inventory.container.ContainerExtended;
+import org.cyclops.integrateddynamics.core.inventory.container.slot.SlotVariable;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
+import org.cyclops.integratedstorage.blockentity.BatteryFilter;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
  * Container for the network settings and a summary of the contents of a battery,
- * with a slot that absorbs battery items into the battery.
+ * with a slot that absorbs battery items into the battery, and slots for its filter and priority variables.
  * @author rubensworks
  */
 public class ContainerIngredientBattery extends ContainerExtended {
@@ -37,12 +41,15 @@ public class ContainerIngredientBattery extends ContainerExtended {
     public static final int ABSORB_SLOT_X = 152;
     public static final int ABSORB_SLOT_Y = 46;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 154;
+    public static final int INVENTORY_Y = 174;
+    public static final int FILTER_SLOT_X = 152;
+    public static final int FILTER_SLOT_Y = 142;
 
     private final BlockIngredientBattery block;
     private final Optional<BlockEntityIngredientBattery> battery;
     private final SimpleContainer absorbInventory = new SimpleContainer(1);
     private final Slot absorbSlot;
+    private final Slot filterSlot;
 
     private final Supplier<Tag> variableContentSummary;
     private final Supplier<Tag> variableCapacity;
@@ -50,6 +57,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     private final int channelValueId;
     private final int lockedValueId;
     private final int voidOverflowValueId;
+    private final int filterErrorsValueId;
     private final Supplier<Integer> variableAbsorbResult;
     @Nullable
     private BlockEntityIngredientBattery.AbsorbResult absorbResult;
@@ -76,6 +84,8 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.battery = battery;
 
         this.absorbSlot = addSlot(new SlotAbsorb(absorbInventory, ABSORB_SLOT_X, ABSORB_SLOT_Y));
+        Container filterInventory = battery.<Container>map(b -> b.getFilter().getInventory()).orElseGet(() -> new SimpleContainer(1));
+        this.filterSlot = addSlot(new SlotFilter(filterInventory, BatteryFilter.SLOT, FILTER_SLOT_X, FILTER_SLOT_Y));
         addPlayerInventory(playerInventory, INVENTORY_X, INVENTORY_Y);
         if (battery.isPresent()) {
             absorbInventory.addListener(container -> absorbSlotItem());
@@ -88,6 +98,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.channelValueId = getNextValueId();
         this.lockedValueId = getNextValueId();
         this.voidOverflowValueId = getNextValueId();
+        this.filterErrorsValueId = getNextValueId();
         this.variableAbsorbResult = registerSyncedVariable(Integer.class, () -> absorbResult == null ? -1 : absorbResult.ordinal());
     }
 
@@ -153,6 +164,14 @@ public class ContainerIngredientBattery extends ContainerExtended {
 
     public Slot getAbsorbSlot() {
         return absorbSlot;
+    }
+
+    public Slot getFilterSlot() {
+        return filterSlot;
+    }
+
+    public List<MutableComponent> getFilterErrors() {
+        return ValueNotifierHelpers.getValueTextComponentList(this, filterErrorsValueId);
     }
 
     /**
@@ -234,6 +253,12 @@ public class ContainerIngredientBattery extends ContainerExtended {
     }
 
     @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        battery.ifPresent(b -> ValueNotifierHelpers.setValue(this, filterErrorsValueId, b.getFilter().getErrors()));
+    }
+
+    @Override
     public boolean stillValid(Player player) {
         return battery.map(b -> Container.stillValidBlockEntity(b, player)).orElse(true);
     }
@@ -248,7 +273,27 @@ public class ContainerIngredientBattery extends ContainerExtended {
 
     @Override
     protected int getSizeInventory() {
-        return 1;
+        return 2;
+    }
+
+    /**
+     * Slot for the filter variable, which creative batteries do not have, since they only accept the types they provide.
+     */
+    protected class SlotFilter extends SlotVariable {
+
+        public SlotFilter(Container container, int index, int x, int y) {
+            super(container, index, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack itemStack) {
+            return isActive() && super.mayPlace(itemStack);
+        }
+
+        @Override
+        public boolean isActive() {
+            return !isCreative();
+        }
     }
 
     /**

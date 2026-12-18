@@ -75,6 +75,14 @@ public class GameTestsBatteryAbsorb {
         helper.assertValueEqual(manager().getMeta(battery.getStoreId()).capacity(), capacity, "capacity of the store meta");
     }
 
+    static int playerSlotIndex(ContainerIngredientBattery container, FakePlayer player, int inventorySlot) {
+        return container.slots.stream()
+                .filter(slot -> slot.container == player.getInventory() && slot.getContainerSlot() == inventorySlot)
+                .findFirst()
+                .orElseThrow()
+                .index;
+    }
+
     static ContainerIngredientBattery openContainer(FakePlayer player, BlockEntityIngredientBattery battery) {
         ContainerIngredientBattery container = new ContainerIngredientBattery(0, player.getInventory(), battery);
         // Like a server player opening the container, which initializes its values
@@ -317,8 +325,7 @@ public class GameTestsBatteryAbsorb {
         player.getInventory().setItem(0, emptyItemBatteries(2));
         ContainerIngredientBattery container = openContainer(player, battery);
 
-        // The absorb slot comes first, then the hotbar
-        container.quickMoveStack(player, 1);
+        container.quickMoveStack(player, playerSlotIndex(container, player, 0));
         helper.assertTrue(player.getInventory().getItem(0).isEmpty(), "items moved");
         helper.assertTrue(!container.getAbsorbSlot().hasItem(), "slot emptied");
         assertCapacity(helper, battery, 3 * BASE);

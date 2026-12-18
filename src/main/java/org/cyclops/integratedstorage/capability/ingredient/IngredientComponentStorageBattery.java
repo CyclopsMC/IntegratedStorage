@@ -20,7 +20,7 @@ import java.util.NoSuchElementException;
  *
  * Changes are emitted by the store itself, so networks can listen to this storage instead of polling it.
  * Instances that the battery type can not store are refused.
- * The lock and void overflow settings of the battery only apply to inserts through this storage.
+ * The lock, filter and void overflow settings of the battery only apply to inserts through this storage.
  *
  * @param <T> The instance type.
  * @param <M> The matching condition parameter.
@@ -88,11 +88,11 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
         LockedTypes<T> lockedTypes = getLockedTypes();
         boolean voidOverflow = settings.isVoidOverflow();
         if (lockedTypes == null && !voidOverflow) {
-            return store.insert(ingredient, simulate);
+            return settings.isAllowed(getComponent(), ingredient) ? store.insert(ingredient, simulate) : ingredient;
         }
         // Checked before inserting, so that the overflow of a new type is not destroyed
         boolean known = isKnown(ingredient, lockedTypes);
-        if (lockedTypes != null && !known) {
+        if ((lockedTypes != null && !known) || !settings.isAllowed(getComponent(), ingredient)) {
             return ingredient;
         }
         T remaining = store.insert(ingredient, simulate);
@@ -109,7 +109,7 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
             return false;
         }
         LockedTypes<T> lockedTypes = getLockedTypes();
-        return lockedTypes == null || isKnown(instance, lockedTypes);
+        return (lockedTypes == null || isKnown(instance, lockedTypes)) && settings.isAllowed(getComponent(), instance);
     }
 
     /**
@@ -214,6 +214,17 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
          * @return If what does not fit is destroyed, for types that are held or locked.
          */
         public boolean isVoidOverflow();
+
+        /**
+         * @param component The ingredient component.
+         * @param instance An instance to insert.
+         * @return If the instance passes the filter of the battery.
+         * @param <T> The instance type.
+         * @param <M> The matching condition parameter.
+         */
+        public default <T, M> boolean isAllowed(IngredientComponent<T, M> component, T instance) {
+            return true;
+        }
 
     }
 

@@ -19,6 +19,7 @@ import org.cyclops.cyclopscore.client.gui.component.input.WidgetNumberField;
 import org.cyclops.cyclopscore.client.gui.container.ContainerScreenExtended;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
+import org.cyclops.integrateddynamics.core.client.gui.container.DisplayErrorsComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
@@ -56,9 +57,16 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int STRIP_Y_NO_ABSORB = 57;
     private static final int STRIP_CELLS = 9;
     private static final int STRIP_WIDTH = STRIP_CELLS * 18;
-    private static final int FIELD_X = 98;
-    private static final int FIELD_PRIORITY_Y = 104;
+    private static final int FILL_TILE_U = 176;
+    private static final int FILL_TILE_V = 40;
+    private static final int FILL_TILE_WIDTH = 16;
+    private static final int FIELD_X = 58;
+    private static final int FIELD_WIDTH = 74;
+    private static final int FIELD_PRIORITY_Y = 105;
     private static final int FIELD_CHANNEL_Y = 124;
+    private static final int FILTER_LABEL_Y = 146;
+    private static final int STATUS_ERROR_X = 136;
+    private static final int STATUS_OK_X = 135;
     private static final int SLOT_SPRITE_U = 176;
     private static final int SLOT_SPRITE_V = 0;
     private static final int TOGGLE_SIZE = 12;
@@ -69,6 +77,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     private static final int ICON_SIZE = 8;
 
     private final AbsorbAnimation absorbAnimation = new AbsorbAnimation();
+    private final DisplayErrorsComponent displayErrors = new DisplayErrorsComponent();
     private final AbsorbDust absorbDust;
     private WidgetNumberField numberFieldPriority = null;
     private WidgetNumberField numberFieldChannel = null;
@@ -91,7 +100,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
     @Override
     protected int getBaseYSize() {
-        return 236;
+        return 256;
     }
 
     @Override
@@ -112,7 +121,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
     }
 
     protected WidgetNumberField createNumberField(int y, String translationKey) {
-        WidgetNumberField field = new WidgetNumberField(font, leftPos + FIELD_X, topPos + y, 70, 14, true, Component.translatable(translationKey), true);
+        WidgetNumberField field = new WidgetNumberField(font, leftPos + FIELD_X, topPos + y, FIELD_WIDTH, 14, true, Component.translatable(translationKey), true);
         field.setTooltip(Tooltip.create(Component.translatable(translationKey + ".info")));
         field.setPositiveOnly(false);
         field.setMaxLength(15);
@@ -167,12 +176,15 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
         double fill = AbsorbAnimation.getFill(getMenu().getUsed(), getMenu().getCapacity());
         fill = absorbAnimation.getShownFill(fill, absorbAnimation.getProgress(Util.getMillis()));
         int fillWidth = (int) Math.ceil(FILL_WIDTH * fill);
-        guiGraphics.blit(getGuiTexture(), leftPos + FILL_X, topPos + FILL_Y, 0, getBaseYSize(), fillWidth, FILL_HEIGHT);
+        for (int dx = 0; dx < fillWidth; dx += FILL_TILE_WIDTH) {
+            guiGraphics.blit(getGuiTexture(), leftPos + FILL_X + dx, topPos + FILL_Y, FILL_TILE_U, FILL_TILE_V, Math.min(FILL_TILE_WIDTH, fillWidth - dx), FILL_HEIGHT);
+        }
         renderEntries(guiGraphics, mouseX, mouseY);
+        renderFilterSlot(guiGraphics);
 
         Slot slot = getMenu().getAbsorbSlot();
         if (slot.isActive()) {
-            guiGraphics.blit(getGuiTexture(), leftPos + slot.x - 1, topPos + slot.y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, 18, 18);
+            renderSlotFrame(guiGraphics, slot);
             float progress = absorbAnimation.getProgress(Util.getMillis());
             boolean dissolving = progress >= 0 && progress < AbsorbDust.END;
             if (!slot.hasItem() && !dissolving) {
@@ -180,6 +192,18 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
                 guiGraphics.renderFakeItem(new ItemStack(getMenu().getBlock()), leftPos + slot.x, topPos + slot.y);
                 guiGraphics.fill(RenderType.guiGhostRecipeOverlay(), leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, COLOR_GHOST);
             }
+        }
+    }
+
+    protected void renderSlotFrame(GuiGraphics guiGraphics, Slot slot) {
+        guiGraphics.blit(getGuiTexture(), leftPos + slot.x - 1, topPos + slot.y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, 18, 18);
+    }
+
+    protected void renderFilterSlot(GuiGraphics guiGraphics) {
+        Slot slot = getMenu().getFilterSlot();
+        if (slot.isActive()) {
+            renderSlotFrame(guiGraphics, slot);
+            displayErrors.drawBackground(guiGraphics, getMenu().getFilterErrors(), STATUS_ERROR_X, slot.y + 1, STATUS_OK_X, slot.y + 2, this, leftPos, topPos, slot.hasItem());
         }
     }
 
@@ -291,12 +315,27 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
             guiGraphics.renderComponentTooltip(font, cellTooltip, mouseX, mouseY);
             return;
         }
-        Slot slot = getMenu().getAbsorbSlot();
-        if (hoveredSlot == slot && !slot.hasItem() && getMenu().getCarried().isEmpty()) {
-            guiGraphics.renderTooltip(font, font.split(Component.translatable("gui.integratedstorage.battery.absorb.info"), 200), mouseX, mouseY);
+        Component slotInfo = getEmptySlotInfo();
+        if (slotInfo != null && getMenu().getCarried().isEmpty()) {
+            guiGraphics.renderTooltip(font, font.split(slotInfo, 200), mouseX, mouseY);
             return;
         }
         super.renderTooltip(guiGraphics, mouseX, mouseY);
+    }
+
+    // Empty slots explain what they are for
+    @Nullable
+    protected Component getEmptySlotInfo() {
+        if (hoveredSlot == null || hoveredSlot.hasItem()) {
+            return null;
+        }
+        if (hoveredSlot == getMenu().getAbsorbSlot()) {
+            return Component.translatable("gui.integratedstorage.battery.absorb.info");
+        }
+        if (hoveredSlot == getMenu().getFilterSlot()) {
+            return Component.translatable("gui.integratedstorage.battery.filter.info");
+        }
+        return null;
     }
 
     @Override
@@ -327,6 +366,11 @@ public class ContainerScreenIngredientBattery extends ContainerScreenExtended<Co
 
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.priority"), 8, FIELD_PRIORITY_Y + 3, COLOR_TEXT, false);
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.channel"), 8, FIELD_CHANNEL_Y + 3, COLOR_TEXT, false);
+        Slot filterSlot = getMenu().getFilterSlot();
+        if (filterSlot.isActive()) {
+            guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.filter"), 8, FILTER_LABEL_Y, COLOR_TEXT, false);
+            displayErrors.drawForeground(guiGraphics.pose(), getMenu().getFilterErrors(), STATUS_ERROR_X, filterSlot.y + 1, mouseX, mouseY, this, leftPos, topPos);
+        }
 
         guiGraphics.drawString(font, playerInventoryTitle, ContainerIngredientBattery.INVENTORY_X, ContainerIngredientBattery.INVENTORY_Y - 11, COLOR_TEXT, false);
 

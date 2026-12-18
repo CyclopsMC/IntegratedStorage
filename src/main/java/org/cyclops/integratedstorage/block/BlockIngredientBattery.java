@@ -7,6 +7,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.Containers;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -111,6 +112,15 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     @Override
     protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery ? battery.getComparatorSignal() : 0;
+    }
+
+    @Override
+    public void onRemove(BlockState oldState, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        // Like the variables of parts, the filter is dropped instead of being kept in the battery item
+        if (!oldState.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
+            Containers.dropContents(level, pos, battery.getFilter().getInventory());
+        }
+        super.onRemove(oldState, level, pos, newState, isMoving);
     }
 
     @Override
