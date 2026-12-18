@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.gametest;
 
 import com.google.common.collect.Lists;
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -219,6 +220,29 @@ public class GameTestsCommandTestBattery {
         IIngredientComponentStorage<FluidStack, Integer> storage = storage(helper, POS, IngredientComponent.FLUIDSTACK);
         helper.assertValueEqual(storage.extract(new FluidStack(Fluids.WATER, 1000), FluidMatch.FLUID | FluidMatch.AMOUNT, true).getAmount(), 1000, "water");
         helper.assertValueEqual(storage.extract(new FluidStack(Fluids.LAVA, 1000), FluidMatch.FLUID | FluidMatch.AMOUNT, true).getAmount(), 1000, "lava");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testCustomKind(GameTestHelper helper) throws CommandSyntaxException {
+        CommandTestBattery.Kind<FluidStack, Integer> kind = new CommandTestBattery.Kind<>("lava", () -> IngredientComponent.FLUIDSTACK,
+                () -> RegistryEntries.BLOCK_FLUID_BATTERY.get(), level -> List.of(new FluidStack(Fluids.LAVA, 1)));
+        CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
+        dispatcher.register(CommandTestBattery.make(List.of(CommandTestBattery.ITEM, kind)));
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        helper.assertValueEqual(dispatcher.execute("testbattery lava 5 7", source(player, 2)), 1, "result");
+
+        ItemStack battery = given(helper, player);
+        helper.assertTrue(battery.is(RegistryEntries.BLOCK_FLUID_BATTERY.get().asItem()), "fluid battery");
+        IIngredientStore<FluidStack, Integer> store = store(battery, IngredientComponent.FLUIDSTACK);
+        helper.assertValueEqual(store.getTypeCount(), 1, "types");
+        helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID), 7L, "lava");
+        try {
+            dispatcher.execute("testbattery fluid", source(player, 2));
+            throw new GameTestAssertException("Expected only the given kinds");
+        } catch (CommandSyntaxException e) {
+            // Kinds that were not given have no subcommand
+        }
         helper.succeed();
     }
 

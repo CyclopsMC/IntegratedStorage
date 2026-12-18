@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -64,11 +65,42 @@ public class CommandTestBattery {
     public static final Kind<FluidStack, Integer> FLUID = new Kind<>("fluid", () -> IngredientComponent.FLUIDSTACK,
             () -> RegistryEntries.BLOCK_FLUID_BATTERY.get(), level -> getFluidPrototypes());
 
+    private static final List<Kind<?, ?>> KINDS = new CopyOnWriteArrayList<>(List.of(ITEM, FLUID));
+
+    /**
+     * Add a kind of battery to this command, such as the battery of another mod.
+     * This must be called before commands are registered.
+     * @param kind The kind, whose name must be unique.
+     */
+    public static synchronized void registerKind(Kind<?, ?> kind) {
+        if (KINDS.stream().anyMatch(registered -> registered.name().equals(kind.name()))) {
+            throw new IllegalArgumentException("A test battery kind is already registered with name " + kind.name());
+        }
+        KINDS.add(kind);
+    }
+
+    /**
+     * @return The kinds of batteries that this command can give.
+     */
+    public static List<Kind<?, ?>> getKinds() {
+        return Collections.unmodifiableList(KINDS);
+    }
+
     public static LiteralArgumentBuilder<CommandSourceStack> make() {
-        return Commands.literal("testbattery")
-                .requires(source -> source.hasPermission(2))
-                .then(make(ITEM))
-                .then(make(FLUID));
+        return make(getKinds());
+    }
+
+    /**
+     * @param kinds The kinds of batteries to give.
+     * @return The command with a subcommand per kind.
+     */
+    public static LiteralArgumentBuilder<CommandSourceStack> make(List<Kind<?, ?>> kinds) {
+        LiteralArgumentBuilder<CommandSourceStack> command = Commands.literal("testbattery")
+                .requires(source -> source.hasPermission(2));
+        for (Kind<?, ?> kind : kinds) {
+            command.then(make(kind));
+        }
+        return command;
     }
 
     protected static LiteralArgumentBuilder<CommandSourceStack> make(Kind<?, ?> kind) {
@@ -257,6 +289,7 @@ public class CommandTestBattery {
 
     /**
      * A kind of battery that this command can give.
+     * Other mods can add kinds with {@link #registerKind(Kind)}.
      * @param name The name in the command.
      * @param component The ingredient component.
      * @param block The non-creative battery block.
