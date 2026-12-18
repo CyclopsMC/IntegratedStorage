@@ -337,7 +337,7 @@ public class GameTestsBatteryNetwork {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeBatteryInNetwork(GameTestHelper helper) {
         cable(helper, CABLE);
-        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())).insert(new ItemStack(Items.STONE), false);
+        GameTestsBattery.<ItemStack, Integer>creativeStore(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())).add(new ItemStack(Items.STONE));
         store(battery(helper, CABLE.west(), RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), Integer.MAX_VALUE + 10L, "stone in the network"))

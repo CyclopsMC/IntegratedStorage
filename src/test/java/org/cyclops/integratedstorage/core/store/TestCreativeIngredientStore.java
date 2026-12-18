@@ -36,45 +36,64 @@ public class TestCreativeIngredientStore {
     }
 
     @Test
-    public void testInsertIsAcceptedAndRemembersPrototype() {
-        assertThat(store.insert(stack(STONE, 500), false), is(EMPTY_STACK));
+    public void testAddRemembersPrototype() {
+        assertThat(store.add(stack(STONE, 500)), is(true));
         assertThat(store.getTypeCount(), is(1));
         assertThat(contents(prototypes), is(List.of(stack(STONE, 1))));
         assertThat(contents(store), is(List.of(stack(STONE, MAX))));
         assertThat(store.getSlotQuantity(0), is(MAX));
         assertThat(store.getCapacity(), is(Long.MAX_VALUE));
         assertThat(store.getUsed(), is(Long.MAX_VALUE));
+        assertThat(store.add(EMPTY_STACK), is(false));
     }
 
     @Test
-    public void testInsertKnownPrototypeChangesNothing() {
-        store.insert(stack(STONE, 5), false);
-        store.insert(stack(STONE, 7), false);
+    public void testAddKnownPrototypeChangesNothing() {
+        assertThat(store.add(stack(STONE, 5)), is(true));
+        assertThat(store.add(stack(STONE, 7)), is(false));
         assertThat(contents(prototypes), is(List.of(stack(STONE, 1))));
         assertThat(listener.events, is(List.of(new Event(Change.ADDITION, ImmutableMultiset.of(stack(STONE, MAX))))));
     }
 
     @Test
-    public void testModificationCountFollowsPrototypes() {
-        store.insert(stack(STONE, 5), false);
+    public void testInsertKnownIsVoided() {
+        store.add(stack(STONE, 1));
+        listener.events.clear();
+        assertThat(store.insert(stack(STONE, 500), true), is(EMPTY_STACK));
+        assertThat(store.insert(stack(STONE, 500), false), is(EMPTY_STACK));
+        assertThat(contents(prototypes), is(List.of(stack(STONE, 1))));
         assertThat(store.getModificationCount(), is(1L));
-        store.insert(stack(STONE, 7), false);
-        store.extract(stack(STONE, 1), ANY, 5, false);
-        assertThat(store.getModificationCount(), is(1L));
-        store.insert(stack(DIRT, 1), false);
-        assertThat(store.getModificationCount(), is(2L));
-    }
-
-    @Test
-    public void testSimulatedInsertIsAcceptedButNotRemembered() {
-        assertThat(store.insert(stack(STONE, 5), true), is(EMPTY_STACK));
-        assertThat(store.getTypeCount(), is(0));
         assertThat(listener.events, is(List.of()));
     }
 
     @Test
+    public void testInsertUnknownIsRefused() {
+        store.add(stack(STONE, "a", 1));
+        listener.events.clear();
+        assertThat(store.insert(stack(DIRT, 5), true), is(stack(DIRT, 5)));
+        assertThat(store.insert(stack(DIRT, 5), false), is(stack(DIRT, 5)));
+        assertThat(store.insert(stack(STONE, "b", 5), false), is(stack(STONE, "b", 5)));
+        assertThat(store.insert(EMPTY_STACK, false), is(EMPTY_STACK));
+        assertThat(contents(prototypes), is(List.of(stack(STONE, "a", 1))));
+        assertThat(listener.events, is(List.of()));
+    }
+
+    @Test
+    public void testModificationCountFollowsPrototypes() {
+        store.add(stack(STONE, 5));
+        assertThat(store.getModificationCount(), is(1L));
+        store.insert(stack(STONE, 7), false);
+        store.extract(stack(STONE, 1), ANY, 5, false);
+        assertThat(store.getModificationCount(), is(1L));
+        store.add(stack(DIRT, 1));
+        assertThat(store.getModificationCount(), is(2L));
+        store.remove(stack(DIRT, 1));
+        assertThat(store.getModificationCount(), is(3L));
+    }
+
+    @Test
     public void testExtractIsInfinite() {
-        store.insert(stack(STONE, 1), false);
+        store.add(stack(STONE, 1));
         assertThat(store.extract(stack(STONE, 1), EXACT & ~QUANTITY, 1000, false), is(stack(STONE, 1000)));
         assertThat(store.extract(stack(STONE, 1), EXACT & ~QUANTITY, Long.MAX_VALUE, false), is(stack(STONE, MAX)));
         assertThat(store.extract(1000, false), is(stack(STONE, 1000)));
@@ -84,14 +103,14 @@ public class TestCreativeIngredientStore {
 
     @Test
     public void testExtractExactQuantity() {
-        store.insert(stack(STONE, 1), false);
+        store.add(stack(STONE, 1));
         assertThat(store.extract(stack(STONE, 1), EXACT, 1000, false), is(stack(STONE, 1000)));
         assertThat(store.extract(stack(STONE, 1), EXACT, MAX + 1, false), is(EMPTY_STACK));
     }
 
     @Test
     public void testExtractUnknownIsEmpty() {
-        store.insert(stack(STONE, "a", 1), false);
+        store.add(stack(STONE, "a", 1));
         assertThat(store.extract(stack(DIRT, 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
         assertThat(store.extract(stack(STONE, "b", 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
         assertThat(store.extract(stack(STONE, "b", 1), TYPE, 10, false), is(stack(STONE, "a", 10)));
@@ -101,7 +120,7 @@ public class TestCreativeIngredientStore {
 
     @Test
     public void testContainsAndQuantity() {
-        store.insert(stack(STONE, 1), false);
+        store.add(stack(STONE, 1));
         assertThat(store.contains(stack(STONE, 5000), EXACT), is(true));
         assertThat(store.contains(stack(STONE, MAX + 1), EXACT), is(false));
         assertThat(store.contains(stack(STONE, MAX + 1), TYPE), is(true));
@@ -118,8 +137,8 @@ public class TestCreativeIngredientStore {
 
     @Test
     public void testClear() {
-        store.insert(stack(STONE, 1), false);
-        store.insert(stack(DIRT, 1), false);
+        store.add(stack(STONE, 1));
+        store.add(stack(DIRT, 1));
         listener.events.clear();
         store.clear();
         assertThat(store.getTypeCount(), is(0));
@@ -128,8 +147,8 @@ public class TestCreativeIngredientStore {
 
     @Test
     public void testRemove() {
-        store.insert(stack(STONE, "a", 1), false);
-        store.insert(stack(STONE, "b", 1), false);
+        store.add(stack(STONE, "a", 1));
+        store.add(stack(STONE, "b", 1));
         listener.events.clear();
         assertThat(store.remove(stack(STONE, "a", 64)), is(true));
         assertThat(contents(prototypes), is(List.of(stack(STONE, "b", 1))));
@@ -139,7 +158,7 @@ public class TestCreativeIngredientStore {
 
     @Test
     public void testRemoveUnknownChangesNothing() {
-        store.insert(stack(STONE, "a", 1), false);
+        store.add(stack(STONE, "a", 1));
         listener.events.clear();
         assertThat(store.remove(stack(STONE, "b", 1)), is(false));
         assertThat(store.getTypeCount(), is(1));

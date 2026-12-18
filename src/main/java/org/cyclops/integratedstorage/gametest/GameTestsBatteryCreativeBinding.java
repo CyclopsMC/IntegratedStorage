@@ -23,9 +23,11 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
+import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
-import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ import java.util.UUID;
 
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.battery;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.cable;
+import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.ingredientNetwork;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.itemsInChannel;
 import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.store;
 
@@ -170,19 +173,34 @@ public class GameTestsBatteryCreativeBinding {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
-    public void testInsertsAndRightClicksBothBind(GameTestHelper helper) {
-        BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
-        IIngredientStore<ItemStack, Integer> store = store(battery);
-        store.insert(new ItemStack(Items.DIRT, 3), false);
+    public void testInsertsDoNotBind(GameTestHelper helper) {
+        IIngredientStore<ItemStack, Integer> store = itemStore(helper, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
+        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is refused");
+        helper.assertValueEqual(store.getTypeCount(), 0, "types");
+
         RecordingPlayer player = player(helper, GameType.CREATIVE);
         rightClick(helper, player, BATTERY, new ItemStack(Items.STONE));
-        helper.assertValueEqual(store.getTypeCount(), 2, "types");
-
-        // Inserted types can be unbound by right-click as well
-        rightClick(helper, player, BATTERY, new ItemStack(Items.DIRT, 64));
+        helper.assertTrue(store.insert(new ItemStack(Items.STONE, 3), false).isEmpty(), "provided type is voided");
+        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is still refused");
         helper.assertValueEqual(store.getTypeCount(), 1, "types");
-        helper.assertTrue(store.contains(new ItemStack(Items.STONE), ItemMatch.ITEM), "stone is provided");
         helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testNetworkInsertsOnlyVoidProvidedTypes(GameTestHelper helper) {
+        cable(helper, CABLE);
+        IIngredientStore<ItemStack, Integer> store = itemStore(helper, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
+        rightClick(helper, player(helper, GameType.CREATIVE), BATTERY, new ItemStack(Items.STONE));
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), (long) Integer.MAX_VALUE, "stone in the network"))
+                .thenExecute(() -> {
+                    IIngredientComponentStorage<ItemStack, Integer> channel = ingredientNetwork(helper, CABLE, IngredientComponent.ITEMSTACK)
+                            .getChannel(IPositionedAddonsNetwork.DEFAULT_CHANNEL);
+                    helper.assertValueEqual(channel.insert(new ItemStack(Items.DIAMOND, 10), false).getCount(), 10, "unknown type is not lost");
+                    helper.assertTrue(channel.insert(new ItemStack(Items.STONE, 10), false).isEmpty(), "provided type is voided");
+                    helper.assertValueEqual(store.getTypeCount(), 1, "types");
+                })
+                .thenSucceed();
     }
 
 }

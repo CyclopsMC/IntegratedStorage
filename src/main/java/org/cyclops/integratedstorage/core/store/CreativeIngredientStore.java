@@ -12,10 +12,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A store that offers an infinite quantity of every prototype that was ever inserted into it.
+ * A store that offers an infinite quantity of each of its prototypes, which are only changed by {@link #add} and {@link #remove}.
  *
- * Every known prototype is present with the component's maximum quantity.
- * Inserted instances are accepted and voided, and extractions never reduce the contents.
+ * Every prototype is present with the component's maximum quantity.
+ * Inserted instances of its prototypes are accepted and voided, other instances are refused,
+ * and extractions never reduce the contents.
  *
  * @param <T> The instance type.
  * @param <M> The matching condition parameter.
@@ -82,13 +83,27 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public T insert(T instance, boolean simulate) {
-        if (!simulate && !matcher.isEmpty(instance) && !prototypes.contains(instance, exactPrototypeCondition)) {
-            T prototype = matcher.withQuantity(instance, 1);
-            if (matcher.isEmpty(prototypes.insert(prototype, false))) {
-                changeEmitter.emitAddition(prototype, quantity);
-            }
+        if (matcher.isEmpty(instance) || prototypes.contains(instance, exactPrototypeCondition)) {
+            return matcher.getEmptyInstance();
         }
-        return matcher.getEmptyInstance();
+        return matcher.copy(instance);
+    }
+
+    /**
+     * Start offering a prototype.
+     * @param prototype A prototype, of which the quantity is ignored.
+     * @return If the prototype was not offered yet.
+     */
+    public boolean add(T prototype) {
+        if (matcher.isEmpty(prototype) || prototypes.contains(prototype, exactPrototypeCondition)) {
+            return false;
+        }
+        T unit = matcher.withQuantity(prototype, 1);
+        if (!matcher.isEmpty(prototypes.insert(unit, false))) {
+            return false;
+        }
+        changeEmitter.emitAddition(unit, quantity);
+        return true;
     }
 
     /**

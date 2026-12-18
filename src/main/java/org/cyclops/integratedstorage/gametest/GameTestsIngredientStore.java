@@ -245,9 +245,9 @@ public class GameTestsIngredientStore {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeItemStoreExtractsCopies(GameTestHelper helper) {
         CreativeIngredientStore<ItemStack, Integer> store = new CreativeIngredientStore<>(new IngredientStore<>(IngredientComponent.ITEMSTACK, Long.MAX_VALUE));
-        ItemStack inserted = new ItemStack(Items.STONE, 1);
-        store.insert(inserted, false);
-        inserted.shrink(1);
+        ItemStack added = new ItemStack(Items.STONE, 1);
+        store.add(added);
+        added.shrink(1);
         store.extract(1, false).shrink(1);
         store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
 

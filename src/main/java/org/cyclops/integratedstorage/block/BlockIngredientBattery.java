@@ -62,7 +62,7 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     }
 
     /**
-     * @return If this battery offers an infinite quantity of everything that was ever inserted.
+     * @return If this battery offers an infinite quantity of each type that it is configured with.
      */
     public boolean isCreative() {
         return creative;

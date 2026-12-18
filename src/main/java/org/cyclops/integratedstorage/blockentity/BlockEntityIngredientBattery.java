@@ -257,10 +257,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             return null;
         }
         CreativeIngredientStore<T, M> typedStore = (CreativeIngredientStore<T, M>) store;
-        boolean provided = !typedStore.remove(prototype);
-        if (provided) {
-            typedStore.insert(prototype, false);
-        }
+        boolean provided = !typedStore.remove(prototype) && typedStore.add(prototype);
         return new ProvidedToggle(batteryType.getName(prototype), provided);
     }
 
