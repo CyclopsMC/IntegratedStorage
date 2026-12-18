@@ -6,9 +6,11 @@ import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
+import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -18,6 +20,7 @@ import java.util.NoSuchElementException;
  *
  * Changes are emitted by the store itself, so networks can listen to this storage instead of polling it.
  * Instances that the battery type can not store are refused.
+ * The lock and void overflow settings of the battery only apply to inserts through this storage.
  *
  * @param <T> The instance type.
  * @param <M> The matching condition parameter.
@@ -27,10 +30,16 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
 
     private final IIngredientStore<T, M> store;
     private final IBatteryType<T, M> batteryType;
+    private final IInsertSettings settings;
 
-    public IngredientComponentStorageBattery(IIngredientStore<T, M> store, IBatteryType<T, M> batteryType) {
+    public IngredientComponentStorageBattery(IIngredientStore<T, M> store, IBatteryType<T, M> batteryType, IInsertSettings settings) {
         this.store = store;
         this.batteryType = batteryType;
+        this.settings = settings;
+    }
+
+    public IngredientComponentStorageBattery(IIngredientStore<T, M> store, IBatteryType<T, M> batteryType) {
+        this(store, batteryType, IInsertSettings.NONE);
     }
 
     public IIngredientStore<T, M> getStore() {
@@ -76,7 +85,48 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
         if (!batteryType.canStore(ingredient)) {
             return ingredient;
         }
-        return store.insert(ingredient, simulate);
+        LockedTypes<T> lockedTypes = getLockedTypes();
+        boolean voidOverflow = settings.isVoidOverflow();
+        if (lockedTypes == null && !voidOverflow) {
+            return store.insert(ingredient, simulate);
+        }
+        // Checked before inserting, so that the overflow of a new type is not destroyed
+        boolean known = isKnown(ingredient, lockedTypes);
+        if (lockedTypes != null && !known) {
+            return ingredient;
+        }
+        T remaining = store.insert(ingredient, simulate);
+        IIngredientMatcher<T, M> matcher = getComponent().getMatcher();
+        return voidOverflow && known && !matcher.isEmpty(remaining) ? matcher.getEmptyInstance() : remaining;
+    }
+
+    /**
+     * @param instance An instance.
+     * @return If the instance may be inserted at all, regardless of the available capacity.
+     */
+    public boolean canAccept(T instance) {
+        if (!batteryType.canStore(instance)) {
+            return false;
+        }
+        LockedTypes<T> lockedTypes = getLockedTypes();
+        return lockedTypes == null || isKnown(instance, lockedTypes);
+    }
+
+    /**
+     * @param instance An instance.
+     * @param lockedTypes The locked types, or null if the battery is not locked.
+     * @return If the battery holds the type of the instance, or if it is one of its locked types.
+     */
+    protected boolean isKnown(T instance, @Nullable LockedTypes<T> lockedTypes) {
+        return (lockedTypes != null && lockedTypes.contains(instance))
+                || store.getQuantity(instance, getComponent().getMatcher().getExactMatchNoQuantityCondition()) > 0;
+    }
+
+    @SuppressWarnings("unchecked")
+    @Nullable
+    protected LockedTypes<T> getLockedTypes() {
+        LockedTypes<?> lockedTypes = settings.getLockedTypes();
+        return lockedTypes != null && lockedTypes.getType() == batteryType ? (LockedTypes<T>) lockedTypes : null;
     }
 
     @Override
@@ -134,6 +184,37 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
             remaining -= quantity;
             return matcher.withQuantity(prototype, quantity);
         }
+    }
+
+    /**
+     * The settings of a battery that limit what is inserted, and what happens to what does not fit.
+     */
+    public static interface IInsertSettings {
+
+        public static final IInsertSettings NONE = new IInsertSettings() {
+            @Nullable
+            @Override
+            public LockedTypes<?> getLockedTypes() {
+                return null;
+            }
+
+            @Override
+            public boolean isVoidOverflow() {
+                return false;
+            }
+        };
+
+        /**
+         * @return The types that are accepted besides the held ones, or null if all types are accepted.
+         */
+        @Nullable
+        public LockedTypes<?> getLockedTypes();
+
+        /**
+         * @return If what does not fit is destroyed, for types that are held or locked.
+         */
+        public boolean isVoidOverflow();
+
     }
 
 }
