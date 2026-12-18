@@ -20,7 +20,7 @@ import org.cyclops.integrateddynamics.core.inventory.container.slot.SlotVariable
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
-import org.cyclops.integratedstorage.blockentity.BatteryVariables;
+import org.cyclops.integratedstorage.blockentity.BatteryFilter;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
@@ -42,8 +42,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     public static final int ABSORB_SLOT_Y = 46;
     public static final int INVENTORY_X = 8;
     public static final int INVENTORY_Y = 174;
-    public static final int VARIABLE_SLOT_X = 152;
-    public static final int PRIORITY_SLOT_Y = 104;
+    public static final int FILTER_SLOT_X = 152;
     public static final int FILTER_SLOT_Y = 142;
 
     private final BlockIngredientBattery block;
@@ -51,7 +50,6 @@ public class ContainerIngredientBattery extends ContainerExtended {
     private final SimpleContainer absorbInventory = new SimpleContainer(1);
     private final Slot absorbSlot;
     private final Slot filterSlot;
-    private final Slot prioritySlot;
 
     private final Supplier<Tag> variableContentSummary;
     private final Supplier<Tag> variableCapacity;
@@ -60,8 +58,6 @@ public class ContainerIngredientBattery extends ContainerExtended {
     private final int lockedValueId;
     private final int voidOverflowValueId;
     private final int filterErrorsValueId;
-    private final int priorityErrorsValueId;
-    private final int networkPriorityValueId;
     private final Supplier<Integer> variableAbsorbResult;
     @Nullable
     private BlockEntityIngredientBattery.AbsorbResult absorbResult;
@@ -88,9 +84,8 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.battery = battery;
 
         this.absorbSlot = addSlot(new SlotAbsorb(absorbInventory, ABSORB_SLOT_X, ABSORB_SLOT_Y));
-        Container variables = battery.<Container>map(b -> b.getVariables().getInventory()).orElseGet(() -> new SimpleContainer(2));
-        this.filterSlot = addSlot(new SlotFilter(variables, BatteryVariables.SLOT_FILTER, VARIABLE_SLOT_X, FILTER_SLOT_Y));
-        this.prioritySlot = addSlot(new SlotVariable(variables, BatteryVariables.SLOT_PRIORITY, VARIABLE_SLOT_X, PRIORITY_SLOT_Y));
+        Container filterInventory = battery.<Container>map(b -> b.getFilter().getInventory()).orElseGet(() -> new SimpleContainer(1));
+        this.filterSlot = addSlot(new SlotFilter(filterInventory, BatteryFilter.SLOT, FILTER_SLOT_X, FILTER_SLOT_Y));
         addPlayerInventory(playerInventory, INVENTORY_X, INVENTORY_Y);
         if (battery.isPresent()) {
             absorbInventory.addListener(container -> absorbSlotItem());
@@ -104,8 +99,6 @@ public class ContainerIngredientBattery extends ContainerExtended {
         this.lockedValueId = getNextValueId();
         this.voidOverflowValueId = getNextValueId();
         this.filterErrorsValueId = getNextValueId();
-        this.priorityErrorsValueId = getNextValueId();
-        this.networkPriorityValueId = getNextValueId();
         this.variableAbsorbResult = registerSyncedVariable(Integer.class, () -> absorbResult == null ? -1 : absorbResult.ordinal());
     }
 
@@ -177,23 +170,8 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return filterSlot;
     }
 
-    public Slot getPrioritySlot() {
-        return prioritySlot;
-    }
-
     public List<MutableComponent> getFilterErrors() {
         return ValueNotifierHelpers.getValueTextComponentList(this, filterErrorsValueId);
-    }
-
-    public List<MutableComponent> getPriorityErrors() {
-        return ValueNotifierHelpers.getValueTextComponentList(this, priorityErrorsValueId);
-    }
-
-    /**
-     * @return The priority with which the battery is positioned in its network, which can come from its priority variable.
-     */
-    public int getNetworkPriority() {
-        return ValueNotifierHelpers.getValueInt(this, networkPriorityValueId);
     }
 
     /**
@@ -277,12 +255,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        battery.ifPresent(b -> {
-            BatteryVariables variables = b.getVariables();
-            ValueNotifierHelpers.setValue(this, filterErrorsValueId, variables.getFilterErrors());
-            ValueNotifierHelpers.setValue(this, priorityErrorsValueId, variables.getPriorityErrors());
-            ValueNotifierHelpers.setValue(this, networkPriorityValueId, b.getNetworkPriority());
-        });
+        battery.ifPresent(b -> ValueNotifierHelpers.setValue(this, filterErrorsValueId, b.getFilter().getErrors()));
     }
 
     @Override
@@ -300,7 +273,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
 
     @Override
     protected int getSizeInventory() {
-        return 3;
+        return 2;
     }
 
     /**

@@ -116,9 +116,9 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
 
     @Override
     public void onRemove(BlockState oldState, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        // Like the variables of parts, they are dropped instead of being kept in the battery item
+        // Like the variables of parts, the filter is dropped instead of being kept in the battery item
         if (!oldState.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
-            Containers.dropContents(level, pos, battery.getVariables().getInventory());
+            Containers.dropContents(level, pos, battery.getFilter().getInventory());
         }
         super.onRemove(oldState, level, pos, newState, isMoving);
     }

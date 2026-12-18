@@ -89,10 +89,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     private long capacity = CAPACITY_UNSET;
     private int priority = DEFAULT_PRIORITY;
     private int channel = DEFAULT_CHANNEL;
-    // The settings with which this battery is positioned in its network, where the priority can come from its priority variable
-    private int networkPriority = DEFAULT_PRIORITY;
-    private int networkChannel = DEFAULT_CHANNEL;
-    private final BatteryVariables variables = new BatteryVariables(this::getLevel, () -> getNetworkCarrier().getNetwork());
+    private final BatteryFilter filter = new BatteryFilter(this::getLevel, () -> getNetworkCarrier().getNetwork());
     @Nullable
     private LockedTypes<?> lockedTypes;
     private boolean voidOverflow;
@@ -132,7 +129,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     protected IngredientBatteryNetworkElement createBatteryNetworkElement(net.minecraft.world.level.Level level) {
-        return new IngredientBatteryNetworkElement(DimPos.of(level, getBlockPos()), getBatteryType().getIngredientComponent(), networkPriority, networkChannel);
+        return new IngredientBatteryNetworkElement(DimPos.of(level, getBlockPos()), getBatteryType().getIngredientComponent(), priority, channel);
     }
 
     public IBatteryType<?, ?> getBatteryType() {
@@ -158,21 +155,14 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     /**
-     * @return The configured priority of this battery in the network, higher priorities are used first.
+     * @return The priority of this battery in the network, higher priorities are used first.
      */
     public int getPriority() {
         return priority;
     }
 
-    /**
-     * @return The priority with which this battery is positioned in its network, which comes from its priority variable if that has a value.
-     */
-    public int getNetworkPriority() {
-        return networkPriority;
-    }
-
-    public BatteryVariables getVariables() {
-        return variables;
+    public BatteryFilter getFilter() {
+        return filter;
     }
 
     /**
@@ -191,36 +181,21 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (priority == this.priority && channel == this.channel) {
             return;
         }
+        if (level != null && !level.isClientSide()) {
+            // The element is created with the old settings, so that it leaves its old position
+            IngredientBatteryNetworkElement element = createBatteryNetworkElement(level);
+            NetworkHelpers.getNetwork(level, getBlockPos(), null)
+                    .ifPresent(network -> network.setPriorityAndChannel(element, priority, channel));
+        }
         this.priority = priority;
         this.channel = channel;
         setChanged();
-        updateNetworkPosition();
-    }
-
-    /**
-     * Move this battery to its position in the network for its current settings and priority variable.
-     */
-    public void updateNetworkPosition() {
-        if (level == null || level.isClientSide()) {
-            return;
-        }
-        int newPriority = variables.getPriority().orElse(priority);
-        int newChannel = channel;
-        if (newPriority == networkPriority && newChannel == networkChannel) {
-            return;
-        }
-        // The element is created with the old settings, so that it leaves its old position
-        IngredientBatteryNetworkElement element = createBatteryNetworkElement(level);
-        NetworkHelpers.getNetwork(level, getBlockPos(), null)
-                .ifPresent(network -> network.setPriorityAndChannel(element, newPriority, newChannel));
-        networkPriority = newPriority;
-        networkChannel = newChannel;
     }
 
     @Override
     public <T, M> boolean isAllowed(IngredientComponent<T, M> component, T instance) {
         // Creative batteries only accept the types they provide
-        return isCreative() || level == null || variables.accepts(component, instance, level.getGameTime());
+        return isCreative() || level == null || filter.accepts(component, instance, level.getGameTime());
     }
 
     @Override
@@ -235,7 +210,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
 
     @Override
     public void onEvent(INetworkEvent event, IngredientBatteryNetworkElement networkElement) {
-        variables.markDirty();
+        filter.markDirty();
     }
 
     /**
@@ -723,8 +698,6 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         capacity = componentInput.getOrDefault(RegistryEntries.COMPONENT_CAPACITY, CAPACITY_UNSET);
         priority = componentInput.getOrDefault(RegistryEntries.COMPONENT_PRIORITY, DEFAULT_PRIORITY);
         channel = componentInput.getOrDefault(RegistryEntries.COMPONENT_CHANNEL, DEFAULT_CHANNEL);
-        networkPriority = priority;
-        networkChannel = channel;
         lockedTypes = filterLockedTypes(componentInput.get(RegistryEntries.COMPONENT_LOCKED_TYPES));
         voidOverflow = componentInput.get(RegistryEntries.COMPONENT_VOID_OVERFLOW) != null;
     }
@@ -776,10 +749,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         capacity = tag.contains(NBT_CAPACITY, Tag.TAG_LONG) ? tag.getLong(NBT_CAPACITY) : CAPACITY_UNSET;
         priority = tag.contains(NBT_PRIORITY, Tag.TAG_INT) ? tag.getInt(NBT_PRIORITY) : DEFAULT_PRIORITY;
         channel = tag.contains(NBT_CHANNEL, Tag.TAG_INT) ? tag.getInt(NBT_CHANNEL) : DEFAULT_CHANNEL;
-        // The priority variable is evaluated once the battery is in a network
-        networkPriority = priority;
-        networkChannel = channel;
-        variables.read(provider, tag);
+        filter.read(provider, tag);
         voidOverflow = tag.getBoolean(NBT_VOID_OVERFLOW);
         // Update tags do not contain the locked types
         lockedTypes = null;
@@ -800,7 +770,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         CompoundTag tag = super.getUpdateTag(provider);
         // Clients do not need them, and there can be many
         tag.remove(NBT_LOCKED_TYPES);
-        tag.remove(BatteryVariables.NBT_INVENTORY);
+        tag.remove(BatteryFilter.NBT_INVENTORY);
         ContentSummary.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), getContentSummary())
                 .ifSuccess(summaryTag -> tag.put(NBT_CONTENT_SUMMARY, summaryTag));
         return tag;
@@ -824,7 +794,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         if (voidOverflow) {
             tag.putBoolean(NBT_VOID_OVERFLOW, true);
         }
-        variables.write(provider, tag);
+        filter.write(provider, tag);
         if (lockedTypes != null) {
             LockedTypes.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), lockedTypes)
                     .ifSuccess(lockedTypesTag -> tag.put(NBT_LOCKED_TYPES, lockedTypesTag));
@@ -871,7 +841,6 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             super.update(level, pos, blockState, blockEntity);
             blockEntity.updateContentSummarySync();
             blockEntity.updateComparatorSignal();
-            blockEntity.updateNetworkPosition();
         }
     }
 
