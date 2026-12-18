@@ -35,6 +35,7 @@ import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integrateddynamics.core.network.IngredientObserver;
 import org.cyclops.integrateddynamics.core.network.PositionedAddonsNetworkIngredients;
+import org.cyclops.integrateddynamics.core.network.diagnostics.NetworkDiagnostics;
 import org.cyclops.integrateddynamics.core.part.PartTypes;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
@@ -46,6 +47,7 @@ import java.lang.reflect.Method;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Tests for batteries in Integrated Dynamics networks.
@@ -128,6 +130,24 @@ public class GameTestsBatteryNetwork {
         helper.succeedWhen(() -> {
             helper.assertTrue(hasPosition(helper, CABLE, IngredientComponent.ITEMSTACK, BATTERY), "battery is a position in the item network");
             helper.assertTrue(!hasPosition(helper, CABLE, IngredientComponent.FLUIDSTACK, BATTERY), "battery is no position in the fluid network");
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testBatteryHasDiagnosticsObserverTiming(GameTestHelper helper) {
+        cable(helper, CABLE);
+        BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        UUID measurement = NetworkDiagnostics.getInstance().startMeasurementWithoutPlayer("integratedstorage_battery_" + UUID.randomUUID(), 1);
+        helper.onEachTick(() -> {
+            store(battery).insert(new ItemStack(Items.STONE), false);
+            NetworkHelpers.getIngredientNetwork(NetworkHelpers.getNetwork(helper.getLevel(), helper.absolutePos(CABLE), null), IngredientComponent.ITEMSTACK)
+                    .ifPresent(IPositionedAddonsNetworkIngredients::scheduleObservation);
+        });
+        helper.succeedWhen(() -> {
+            // This is what network diagnostics show per observed position
+            Long duration = ingredientNetwork(helper, CABLE, IngredientComponent.ITEMSTACK).getLastSecondDurationIndex().get(partPos(helper, BATTERY));
+            helper.assertTrue(duration != null && duration > 0, "battery has an observer timing at its position");
+            NetworkDiagnostics.getInstance().clearMeasurement(measurement);
         });
     }
 
