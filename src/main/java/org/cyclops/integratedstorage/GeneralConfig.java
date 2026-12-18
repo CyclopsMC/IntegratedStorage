@@ -37,6 +37,9 @@ public class GeneralConfig extends DummyConfig {
     @ConfigurableProperty(category = "general", comment = "If item batteries show the icons of their largest item types.", configLocation = ModConfig.Type.CLIENT)
     public static boolean itemBatteryRenderIcons = true;
 
+    @ConfigurableProperty(category = "general", comment = "If the icons of the placed item battery that you look at slowly float around their place.", configLocation = ModConfig.Type.CLIENT)
+    public static boolean itemBatteryIconDrift = true;
+
     public GeneralConfig() {
         super(IntegratedStorage._instance, "general");
     }

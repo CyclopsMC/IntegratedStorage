@@ -23,6 +23,7 @@ import java.util.List;
 /**
  * Renders the fill level of an item battery in the color of its largest item type,
  * and the icons of its largest item types, in the window of its side faces.
+ * The icons of the battery that the player looks at slowly float around their place.
  * Creative batteries only show the icons, in front of their own window.
  * @author rubensworks
  */
@@ -139,7 +140,7 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
                         fill, getShadedColor(battery, side, color), sideLight);
             }
             if (!icons.isEmpty()) {
-                renderIcons(battery, poseStack, buffer, side, entries, icons, sideLight);
+                renderIcons(battery, poseStack, buffer, side, entries, icons, partialTicks, sideLight);
             }
             renderWindowBand(poseStack, buffer, getRenderType(battery, shade), side, WINDOW, minY, maxY, OFFSET_SHADE, shade,
                     COLOR_WHITE, sideLight);
@@ -147,7 +148,15 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
     }
 
     protected void renderIcons(@Nullable BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
-                               List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, int light) {
+                               List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, float partialTicks, int light) {
+        long time = 0;
+        float focus = 0;
+        if (GeneralConfig.itemBatteryIconDrift && battery != null && battery.getLevel() != null) {
+            time = battery.getLevel().getGameTime();
+            focus = BatteryFocus.getInstance().getFocus(battery.getBlockPos(), time + (double) partialTicks);
+        }
+        float scale = IconDrift.getScale(focus);
+
         // Move to the face, where x is the face width as seen from outside, y the block height, and z the distance in front
         poseStack.pushPose();
         poseStack.translate(0.5F, 0, 0.5F);
@@ -155,8 +164,9 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         poseStack.translate(-0.5F, 0, 0.5F + OFFSET_ICONS);
         for (IconLayout.Icon icon : icons) {
             poseStack.pushPose();
-            poseStack.translate(icon.x() + icon.size() / 2, icon.y() + icon.size() / 2, 0);
-            poseStack.scale(icon.size(), icon.size(), icon.size());
+            poseStack.translate(icon.x() + icon.size() * (0.5F + IconDrift.getOffsetX(icon.index(), time, partialTicks, focus)),
+                    icon.y() + icon.size() * (0.5F + IconDrift.getOffsetY(icon.index(), time, partialTicks, focus)), 0);
+            poseStack.scale(icon.size() * scale, icon.size() * scale, icon.size() * scale);
             // Flatten the model, but keep its normals, so that the sides of blocks are lit differently
             poseStack.last().pose().scale(1, 1, ICON_DEPTH);
             itemRenderer.renderStatic(entries.get(icon.index()).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
