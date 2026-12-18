@@ -22,7 +22,7 @@
   "gui.integratedstorage.battery.channel": "Channel",
   "gui.integratedstorage.battery.channel.info": "The network channel on which the contents of this battery are available.",
   "gui.integratedstorage.battery.filter": "Filter",
-  "gui.integratedstorage.battery.filter.info": "Insert a predicate variable to filter what is accepted.",
+  "gui.integratedstorage.battery.filter.info": "Insert a predicate-based variable to filter insertions.",
   "gui.integratedstorage.battery.filter.unsupported": "This battery can not be filtered",
   "gui.integratedstorage.battery.locked": "Lock types",
   "gui.integratedstorage.battery.locked.info": "Only accept ingredients that are locked in the battery.",
