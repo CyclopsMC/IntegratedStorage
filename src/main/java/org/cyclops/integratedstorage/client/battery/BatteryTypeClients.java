@@ -1,8 +1,15 @@
 package org.cyclops.integratedstorage.client.battery;
 
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import org.cyclops.cyclopscore.init.ModBase;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
+import org.cyclops.integratedstorage.client.render.blockentity.ItemStackBlockEntityIngredientBatteryRender;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
+import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
 
 /**
  * Client handlers of the battery types of this mod.
@@ -21,6 +28,28 @@ public final class BatteryTypeClients {
         mod.getRegistryManager().addRegistry(IBatteryTypeClientRegistry.class, BatteryTypeClientRegistry.getInstance());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.ITEM, new ItemBatteryTypeClient());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.FLUID, new FluidBatteryTypeClient());
+        mod.getModEventBus().addListener((RegisterClientExtensionsEvent event) -> registerItemRenderers(mod, event));
+    }
+
+    // Battery items of other mods are left to them, as their models need to use the renderer
+    protected static void registerItemRenderers(ModBase<?> mod, RegisterClientExtensionsEvent event) {
+        IClientItemExtensions extensions = new IClientItemExtensions() {
+            private BlockEntityWithoutLevelRenderer renderer;
+
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                if (renderer == null) {
+                    renderer = new ItemStackBlockEntityIngredientBatteryRender();
+                }
+                return renderer;
+            }
+        };
+        Item[] items = BuiltInRegistries.ITEM.entrySet().stream()
+                .filter(entry -> entry.getKey().location().getNamespace().equals(mod.getModId())
+                        && entry.getValue() instanceof ItemBlockIngredientBattery)
+                .map(java.util.Map.Entry::getValue)
+                .toArray(Item[]::new);
+        event.registerItem(extensions, items);
     }
 
 }

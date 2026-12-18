@@ -37,30 +37,6 @@ public final class BatteryColors {
     }
 
     /**
-     * @param colors ARGB colors.
-     * @param weights The non-negative weight of each color.
-     * @param count The number of colors to blend.
-     * @return The opaque ARGB weighted average of the colors, or white if the weights are zero.
-     */
-    public static int blend(int[] colors, long[] weights, int count) {
-        double total = 0;
-        double red = 0;
-        double green = 0;
-        double blue = 0;
-        for (int i = 0; i < count; i++) {
-            double weight = weights[i];
-            total += weight;
-            red += FastColor.ARGB32.red(colors[i]) * weight;
-            green += FastColor.ARGB32.green(colors[i]) * weight;
-            blue += FastColor.ARGB32.blue(colors[i]) * weight;
-        }
-        if (total <= 0) {
-            return WHITE;
-        }
-        return FastColor.ARGB32.color(255, (int) Math.round(red / total), (int) Math.round(green / total), (int) Math.round(blue / total));
-    }
-
-    /**
      * @param color An ARGB color.
      * @param tint An ARGB tint.
      * @return The opaque ARGB color multiplied by the tint.

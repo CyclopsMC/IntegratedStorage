@@ -14,10 +14,12 @@ import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
  * Renders the largest fluids of a fluid battery as stacked bands in the capsule of its side faces, largest at the bottom.
+ * Creative batteries show the flowing texture of their fluids.
  * @author rubensworks
  */
 public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBatteryBase {
@@ -47,14 +49,14 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBa
     }
 
     @SuppressWarnings("unchecked")
-    protected List<ContentSummary.Entry<FluidStack>> getEntries(BlockEntityIngredientBattery battery) {
-        return (List<ContentSummary.Entry<FluidStack>>) (List<?>) battery.getContentSummary().top().entries();
+    protected List<ContentSummary.Entry<FluidStack>> getEntries(ContentSummary summary) {
+        return (List<ContentSummary.Entry<FluidStack>>) (List<?>) summary.top().entries();
     }
 
     // The sprite of the bottom band
     @Override
     protected TextureAtlasSprite getSprite(BlockEntityIngredientBattery battery, Direction side) {
-        List<ContentSummary.Entry<FluidStack>> entries = getEntries(battery);
+        List<ContentSummary.Entry<FluidStack>> entries = getEntries(battery.getContentSummary());
         return entries.isEmpty() ? getSprite(TEXTURE_GLASS) : getSprite(entries.getFirst().prototype());
     }
 
@@ -64,6 +66,11 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBa
 
     protected TextureAtlasSprite getSprite(FluidStack fluidStack) {
         return getSprite(IClientFluidTypeExtensions.of(fluidStack.getFluid()).getStillTexture(fluidStack));
+    }
+
+    // Creative batteries are never full or empty, so their fluid flows endlessly instead
+    protected TextureAtlasSprite getFlowingSprite(FluidStack fluidStack) {
+        return getSprite(IClientFluidTypeExtensions.of(fluidStack.getFluid()).getFlowingTexture(fluidStack));
     }
 
     protected int getColor(FluidStack fluidStack) {
@@ -79,31 +86,33 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityIngredientBa
     }
 
     @Override
-    public void render(BlockEntityIngredientBattery battery, float partialTicks, PoseStack poseStack, MultiBufferSource buffer,
-                       int combinedLight, int combinedOverlay) {
-        if (getFillFraction(battery) <= 0) {
+    public void renderContents(@Nullable BlockEntityIngredientBattery battery, Contents contents, float partialTicks,
+                               PoseStack poseStack, MultiBufferSource buffer, int light) {
+        if (contents.fill() <= 0) {
             return;
         }
-        List<ContentSummary.Entry<FluidStack>> entries = getEntries(battery);
+        List<ContentSummary.Entry<FluidStack>> entries = getEntries(contents.summary());
         long[] quantities = new long[entries.size()];
         for (int i = 0; i < quantities.length; i++) {
             quantities[i] = entries.get(i).quantity();
         }
         // Batteries with a little fluid show at least one pixel of it
-        float height = Math.max(MIN_BAND_HEIGHT, getFillHeight(battery) - getFillHeightMin());
+        float height = Math.max(MIN_BAND_HEIGHT, getFillHeight(contents.fill()) - getFillHeightMin());
         float[] heights = FillBands.divide(quantities, height, MIN_BAND_HEIGHT);
         TextureAtlasSprite glass = getSprite(TEXTURE_GLASS);
-        for (Direction side : getSides(battery)) {
-            int light = getLight(battery, side);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            int sideLight = getLight(battery, side, light);
             float y = getFillHeightMin();
             int glassColor = getShadedColor(battery, side, COLOR_WHITE);
             for (int i = 0; i < heights.length; i++) {
                 FluidStack fluidStack = entries.get(i).prototype();
-                int fluidLight = getLight(fluidStack, light);
-                renderWindowBand(poseStack, buffer, side, WINDOW, y, y + heights[i], OFFSET_CONTENTS, getSprite(fluidStack),
-                        getShadedColor(battery, side, getColor(fluidStack)), fluidLight);
+                TextureAtlasSprite sprite = contents.creative() ? getFlowingSprite(fluidStack) : getSprite(fluidStack);
+                int fluidLight = getLight(fluidStack, sideLight);
+                renderWindowBand(poseStack, buffer, getRenderType(battery, sprite), side, WINDOW, y, y + heights[i], OFFSET_CONTENTS,
+                        sprite, getShadedColor(battery, side, getColor(fluidStack)), fluidLight);
                 // The glass is lit by the fluid behind it, so it does not darken glowing fluids
-                renderWindowBand(poseStack, buffer, side, WINDOW, y, y + heights[i], OFFSET_OVERLAY, glass, glassColor, fluidLight);
+                renderWindowBand(poseStack, buffer, getRenderType(battery, glass), side, WINDOW, y, y + heights[i], OFFSET_OVERLAY,
+                        glass, glassColor, fluidLight);
                 y += heights[i];
             }
         }

@@ -18,11 +18,13 @@ import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Renders the fill level of an item battery in the average color of its contents,
+ * Renders the fill level of an item battery in the color of its largest item type,
  * and the icons of its largest item types, at once or one after another, in the window of its side faces.
+ * Creative batteries only show the icons, in front of their own window.
  * @author rubensworks
  */
 public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBatteryBase {
@@ -43,8 +45,10 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
     // One pixel, so that small amounts remain visible
     public static final float MIN_BAND_HEIGHT = 1F / BatteryWindow.TEXTURE_SIZE;
     // Icons are placed in the filled part of the window, which is at least this high so that the icons remain visible
-    public static final float MIN_ICONS_HEIGHT = 4F / BatteryWindow.TEXTURE_SIZE;
+    public static final float MIN_ICONS_HEIGHT = 5F / BatteryWindow.TEXTURE_SIZE;
     public static final float MIN_ICON_SIZE = 2F / BatteryWindow.TEXTURE_SIZE;
+    // The fill is darker than the largest item type, so that its icon stands out
+    public static final int COLOR_FILL_DIM = 0xFFB0B0B0;
     public static final float OFFSET_ICONS = 0.002F;
     public static final float OFFSET_SHADE = 0.003F;
     // The depth to which item models are flattened onto the face
@@ -62,8 +66,8 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
     }
 
     @SuppressWarnings("unchecked")
-    protected List<ContentSummary.Entry<ItemStack>> getEntries(BlockEntityIngredientBattery battery) {
-        return (List<ContentSummary.Entry<ItemStack>>) (List<?>) battery.getContentSummary().top().entries();
+    protected List<ContentSummary.Entry<ItemStack>> getEntries(ContentSummary summary) {
+        return (List<ContentSummary.Entry<ItemStack>>) (List<?>) summary.top().entries();
     }
 
     @Override
@@ -77,22 +81,18 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
 
     @Override
     protected int getColor(BlockEntityIngredientBattery battery, Direction side) {
-        return getShadedColor(battery, side, getColor(getEntries(battery)));
+        return getShadedColor(battery, side, getColor(getEntries(battery.getContentSummary())));
     }
 
     /**
      * @param entries The top entries of a battery.
-     * @return The average color of the entries, weighted by their quantity.
+     * @return The color of the fill, after the largest entry.
      */
     protected int getColor(List<ContentSummary.Entry<ItemStack>> entries) {
-        int count = entries.size();
-        int[] colors = new int[count];
-        long[] weights = new long[count];
-        for (int i = 0; i < count; i++) {
-            colors[i] = ItemColorCache.getInstance().getColor(entries.get(i).prototype());
-            weights[i] = entries.get(i).quantity();
+        if (entries.isEmpty()) {
+            return COLOR_WHITE;
         }
-        return BatteryColors.blend(colors, weights, count);
+        return BatteryColors.multiply(ItemColorCache.getInstance().getColor(entries.getFirst().prototype()), COLOR_FILL_DIM);
     }
 
     /**
@@ -111,37 +111,43 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
     }
 
     @Override
-    public void render(BlockEntityIngredientBattery battery, float partialTicks, PoseStack poseStack, MultiBufferSource buffer,
-                       int combinedLight, int combinedOverlay) {
-        boolean renderFill = GeneralConfig.itemBatteryRenderFill;
+    public void renderContents(@Nullable BlockEntityIngredientBattery battery, Contents contents, float partialTicks,
+                               PoseStack poseStack, MultiBufferSource buffer, int light) {
+        // Creative batteries are never full or empty, so they show their own window instead of a fill level
+        boolean renderFill = GeneralConfig.itemBatteryRenderFill && !contents.creative();
         boolean renderIcons = GeneralConfig.itemBatteryRenderIcons;
-        if (getFillFraction(battery) <= 0 || (!renderFill && !renderIcons)) {
+        if (contents.fill() <= 0 || (!renderFill && !renderIcons)) {
             return;
         }
-        List<ContentSummary.Entry<ItemStack>> entries = getEntries(battery);
+        List<ContentSummary.Entry<ItemStack>> entries = getEntries(contents.summary());
         // Batteries with a few items show at least one pixel of them
         float minY = getFillHeightMin();
-        float bandHeight = Math.max(MIN_BAND_HEIGHT, getFillHeight(battery) - minY);
+        float bandHeight = Math.max(MIN_BAND_HEIGHT, getFillHeight(contents.fill()) - minY);
         float iconsHeight = Math.min(WINDOW_HEIGHT, Math.max(MIN_ICONS_HEIGHT, bandHeight));
-        boolean carousel = renderIcons && GeneralConfig.itemBatteryIconCarousel && !entries.isEmpty();
+        // Battery items do not turn
+        boolean carousel = renderIcons && GeneralConfig.itemBatteryIconCarousel && !entries.isEmpty() && battery != null;
         List<IconLayout.Icon> icons = renderIcons && !carousel ? getIcons(entries, minY, iconsHeight) : List.of();
+        if (!renderFill && !carousel && icons.isEmpty()) {
+            return;
+        }
         float maxY = minY + (carousel ? WINDOW_HEIGHT : icons.isEmpty() ? bandHeight : Math.max(bandHeight, iconsHeight));
 
         int color = renderFill ? getColor(entries) : COLOR_WHITE;
         TextureAtlasSprite fill = getSprite(TEXTURE_FILL);
         TextureAtlasSprite shade = getSprite(TEXTURE_SHADE);
-        for (Direction side : getSides(battery)) {
-            int light = getLight(battery, side);
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            int sideLight = getLight(battery, side, light);
             if (renderFill) {
-                renderWindowBand(poseStack, buffer, side, WINDOW, minY, minY + bandHeight, OFFSET_CONTENTS, fill,
-                        getShadedColor(battery, side, color), light);
+                renderWindowBand(poseStack, buffer, getRenderType(battery, fill), side, WINDOW, minY, minY + bandHeight, OFFSET_CONTENTS,
+                        fill, getShadedColor(battery, side, color), sideLight);
             }
             if (carousel) {
-                renderCarousel(battery, partialTicks, poseStack, buffer, side, entries, light);
+                renderCarousel(battery, partialTicks, poseStack, buffer, side, entries, sideLight);
             } else if (!icons.isEmpty()) {
-                renderIcons(battery, poseStack, buffer, side, entries, icons, light);
+                renderIcons(battery, poseStack, buffer, side, entries, icons, sideLight);
             }
-            renderWindowBand(poseStack, buffer, side, WINDOW, minY, maxY, OFFSET_SHADE, shade, COLOR_WHITE, light);
+            renderWindowBand(poseStack, buffer, getRenderType(battery, shade), side, WINDOW, minY, maxY, OFFSET_SHADE, shade,
+                    COLOR_WHITE, sideLight);
         }
     }
 
@@ -153,7 +159,7 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         poseStack.translate(-0.5F, 0, 0.5F + OFFSET_ICONS);
     }
 
-    protected void renderIcons(BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
+    protected void renderIcons(@Nullable BlockEntityIngredientBattery battery, PoseStack poseStack, MultiBufferSource buffer, Direction side,
                                List<ContentSummary.Entry<ItemStack>> entries, List<IconLayout.Icon> icons, int light) {
         pushIconsPose(poseStack, side);
         for (IconLayout.Icon icon : icons) {
@@ -163,7 +169,7 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
             // Flatten the model, but keep its normals, so that the sides of blocks are lit differently
             poseStack.last().pose().scale(1, 1, ICON_DEPTH);
             itemRenderer.renderStatic(entries.get(icon.index()).prototype(), ItemDisplayContext.GUI, light, OverlayTexture.NO_OVERLAY,
-                    poseStack, buffer, battery.getLevel(), 0);
+                    poseStack, buffer, battery == null ? null : battery.getLevel(), 0);
             poseStack.popPose();
         }
         poseStack.popPose();
