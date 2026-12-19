@@ -1,0 +1,23 @@
+{
+  "display": {
+    "icon": {
+      "id": "integratedstorage:fluid_battery"
+    },
+    "title": {
+      "translate": "advancement.integratedstorage.absorbing"
+    },
+    "description": {
+      "translate": "advancement.integratedstorage.absorbing.desc"
+    },
+    "frame": "goal"
+  },
+  "parent": "integratedstorage:upgrading/combining",
+  "criteria": {
+    "criteria_0": {
+      "trigger": "integratedstorage:battery_upgraded",
+      "conditions": {
+        "method": "absorbing"
+      }
+    }
+  }
+}

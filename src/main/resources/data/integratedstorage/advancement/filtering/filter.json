@@ -1,0 +1,21 @@
+{
+  "display": {
+    "icon": {
+      "id": "integrateddynamics:logic_programmer"
+    },
+    "title": {
+      "translate": "advancement.integratedstorage.filter"
+    },
+    "description": {
+      "translate": "advancement.integratedstorage.filter.desc"
+    },
+    "frame": "goal"
+  },
+  "parent": "integratedstorage:batteries/item_battery",
+  "criteria": {
+    "criteria_0": {
+      "trigger": "integratedstorage:battery_filter_set",
+      "conditions": {}
+    }
+  }
+}

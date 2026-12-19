@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<section name="info_book.integratedstorage.section.main">
+    <section name="info_book.integratedstorage.introduction">
+        <paragraph>info_book.integratedstorage.introduction.text1</paragraph>
+        <paragraph>info_book.integratedstorage.introduction.text2</paragraph>
+    </section>
+
+    <section name="info_book.integratedstorage.item_battery">
+        <tag>integratedstorage:item_battery</tag>
+        <paragraph>info_book.integratedstorage.item_battery.text1</paragraph>
+        <appendix type="minecraft:crafting">integratedstorage:crafting/item_battery</appendix>
+    </section>
+
+    <section name="info_book.integratedstorage.fluid_battery">
+        <tag>integratedstorage:fluid_battery</tag>
+        <paragraph>info_book.integratedstorage.fluid_battery.text1</paragraph>
+        <appendix type="minecraft:crafting">integratedstorage:crafting/fluid_battery</appendix>
+    </section>
+
+    <section name="info_book.integratedstorage.networks">
+        <paragraph>info_book.integratedstorage.networks.text1</paragraph>
+        <paragraph>info_book.integratedstorage.networks.text2</paragraph>
+        <paragraph>info_book.integratedstorage.networks.text3</paragraph>
+    </section>
+
+    <section name="info_book.integratedstorage.reading">
+        <paragraph>info_book.integratedstorage.reading.text1</paragraph>
+        <paragraph>info_book.integratedstorage.reading.text2</paragraph>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_inventory_batterycapacity</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_inventory_batteryused</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_double_inventory_batteryfillratio</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_list_inventory_batteryitems</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_fluid_batterycapacity</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_long_fluid_batteryused</appendix>
+        <appendix type="integrateddynamics:aspect">integratedstorage:read_double_fluid_batteryfillratio</appendix>
+    </section>
+
+    <section name="info_book.integratedstorage.upgrading">
+        <paragraph>info_book.integratedstorage.upgrading.text1</paragraph>
+        <paragraph>info_book.integratedstorage.upgrading.text2</paragraph>
+    </section>
+
+    <section name="info_book.integratedstorage.lock_void">
+        <paragraph>info_book.integratedstorage.lock_void.text1</paragraph>
+        <paragraph>info_book.integratedstorage.lock_void.text2</paragraph>
+    </section>
+
+    <section name="info_book.integratedstorage.filter">
+        <paragraph>info_book.integratedstorage.filter.text1</paragraph>
+        <paragraph>info_book.integratedstorage.filter.text2</paragraph>
+        <paragraph>info_book.integratedstorage.filter.text3</paragraph>
+    </section>
+
+    <section name="info_book.integratedstorage.items">
+        <paragraph>info_book.integratedstorage.items.text2</paragraph>
+    </section>
+</section>

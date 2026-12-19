@@ -117,10 +117,19 @@ public class BatteryFilter {
         return accepted;
     }
 
-    protected <T, M> boolean evaluate(IngredientComponent<T, M> component, T prototype) {
+    /**
+     * @return The filter variable, or null if there is none, or if it can not be resolved in the network of the battery.
+     */
+    @Nullable
+    public IVariable<ValueTypeOperator.ValueOperator> getVariable() {
+        refreshIfNeeded();
         INetwork currentNetwork = network.get();
         IPartNetwork partNetwork = NetworkHelpers.getPartNetwork(currentNetwork).orElse(null);
-        IVariable<ValueTypeOperator.ValueOperator> variable = partNetwork == null ? null : evaluator.getVariable(currentNetwork, partNetwork);
+        return partNetwork == null ? null : evaluator.getVariable(currentNetwork, partNetwork);
+    }
+
+    protected <T, M> boolean evaluate(IngredientComponent<T, M> component, T prototype) {
+        IVariable<ValueTypeOperator.ValueOperator> variable = getVariable();
         if (variable == null) {
             return false;
         }
