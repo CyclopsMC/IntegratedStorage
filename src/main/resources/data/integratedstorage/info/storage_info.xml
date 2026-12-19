@@ -52,14 +52,6 @@
     </section>
 
     <section name="info_book.integratedstorage.items">
-        <paragraph>info_book.integratedstorage.items.text1</paragraph>
         <paragraph>info_book.integratedstorage.items.text2</paragraph>
-    </section>
-
-    <section name="info_book.integratedstorage.creative">
-        <tag>integratedstorage:item_battery_creative</tag>
-        <tag>integratedstorage:fluid_battery_creative</tag>
-        <paragraph>info_book.integratedstorage.creative.text1</paragraph>
-        <paragraph>info_book.integratedstorage.creative.text2</paragraph>
     </section>
 </section>
