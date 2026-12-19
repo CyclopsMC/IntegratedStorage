@@ -18,6 +18,7 @@ import org.cyclops.cyclopscore.init.ModBaseVersionable;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
+import org.cyclops.integrateddynamics.core.event.IntegratedDynamicsSetupEvent;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
 import org.cyclops.integratedstorage.block.BlockIngredientBatteryConfig;
@@ -39,6 +40,7 @@ import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.item.BatteryItemChanges;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBatteryConfig;
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
+import org.cyclops.integratedstorage.part.aspect.BatteryAspects;
 import org.cyclops.integratedstorage.proxy.ClientProxy;
 import org.cyclops.integratedstorage.proxy.CommonProxy;
 import org.cyclops.integratedstorage.recipe.RecipeBatteryCombinationConfig;
@@ -84,6 +86,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerTick);
         NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerTick);
         NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerStopped);
+        modEventBus.addListener(this::onSetup);
     }
 
     @Override
@@ -113,6 +116,10 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     protected void setup(FMLCommonSetupEvent event) {
         super.setup(event);
         BatteryTypeRegistry.getInstance().indexComponents();
+    }
+
+    protected void onSetup(IntegratedDynamicsSetupEvent event) {
+        BatteryAspects.register();
     }
 
     @Override

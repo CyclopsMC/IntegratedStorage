@@ -14,6 +14,9 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
  * A type keeps its slot for as long as it is stored, and when a type runs out, the type in the last slot takes its place.
  * Items inserted into any slot go into the store.
  *
+ * TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), report true amounts without the insert slot,
+ *  so that ID's Items and Inventory Count aspects are correct, and remove {@link org.cyclops.integratedstorage.part.aspect.BatteryAspects.Item#LIST_ITEMS}.
+ *
  * @author rubensworks
  */
 public class ItemHandlerBattery implements IItemHandler {
