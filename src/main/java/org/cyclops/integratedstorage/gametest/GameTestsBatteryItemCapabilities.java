@@ -24,6 +24,7 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageHandler;
+import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
@@ -457,7 +458,7 @@ public class GameTestsBatteryItemCapabilities {
         BlockEntityIngredientBattery placed = GameTestsBattery.place(helper, POS, emptyFluidBattery());
         ItemStack battery = emptyFluidBattery();
         battery.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM).fill(water(1000), IFluidHandler.FluidAction.EXECUTE);
-        helper.assertValueEqual(placed.absorb(battery), BlockEntityIngredientBattery.AbsorbResult.ABSORBED, "absorbed");
+        helper.assertValueEqual(placed.absorb(battery), BatteryAbsorbResult.ABSORBED, "absorbed");
         @SuppressWarnings("unchecked")
         IIngredientStore<FluidStack, Integer> store = (IIngredientStore<FluidStack, Integer>) placed.getStore();
         helper.assertValueEqual(water(store), 1000L, "absorbed contents");

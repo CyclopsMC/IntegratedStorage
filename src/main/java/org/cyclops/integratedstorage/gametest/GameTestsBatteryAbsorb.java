@@ -21,12 +21,12 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
-import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery.AbsorbResult;
 import org.cyclops.integratedstorage.core.persist.PersistedStore;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreSavedData;
@@ -113,7 +113,7 @@ public class GameTestsBatteryAbsorb {
         int storeId = battery.getStoreId();
         ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 100);
 
-        helper.assertValueEqual(battery.absorb(item), AbsorbResult.ABSORBED, "result");
+        helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.ABSORBED, "result");
         helper.assertTrue(item.isEmpty(), "item consumed");
         assertCapacity(helper, battery, BASE + 100);
         helper.assertValueEqual(battery.getStoreId(), storeId, "same store");
@@ -131,7 +131,7 @@ public class GameTestsBatteryAbsorb {
         ItemStack item = itemBattery(100, new ItemStack(Items.STONE, 7), new ItemStack(Items.DIRT, 3));
         int sourceId = item.get(RegistryEntries.COMPONENT_STORE_ID);
 
-        helper.assertValueEqual(battery.absorb(item), AbsorbResult.ABSORBED, "result");
+        helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.ABSORBED, "result");
         IIngredientStore<ItemStack, Integer> store = GameTestsBattery.itemStore(battery);
         helper.assertValueEqual(count(store, new ItemStack(Items.STONE)), 27L, "merged stone");
         helper.assertValueEqual(count(store, new ItemStack(Items.DIRT)), 3L, "merged dirt");
@@ -146,7 +146,7 @@ public class GameTestsBatteryAbsorb {
     public void testAbsorbStack(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
         ItemStack items = emptyItemBatteries(3);
-        helper.assertValueEqual(battery.absorb(items), AbsorbResult.ABSORBED, "result");
+        helper.assertValueEqual(battery.absorb(items), BatteryAbsorbResult.ABSORBED, "result");
         helper.assertTrue(items.isEmpty(), "items consumed");
         assertCapacity(helper, battery, 4 * BASE);
         helper.succeed();
@@ -157,11 +157,11 @@ public class GameTestsBatteryAbsorb {
         long capacity = Integer.MAX_VALUE - 5000L;
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, POS, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), capacity));
         ItemStack items = emptyItemBatteries(3);
-        helper.assertValueEqual(battery.absorb(items), AbsorbResult.MAX_CAPACITY, "result");
+        helper.assertValueEqual(battery.absorb(items), BatteryAbsorbResult.MAX_CAPACITY, "result");
         helper.assertValueEqual(items.getCount(), 2, "remaining items");
         assertCapacity(helper, battery, capacity + BASE);
 
-        helper.assertValueEqual(battery.absorb(items), AbsorbResult.MAX_CAPACITY, "result when full");
+        helper.assertValueEqual(battery.absorb(items), BatteryAbsorbResult.MAX_CAPACITY, "result when full");
         helper.assertValueEqual(items.getCount(), 2, "remaining items when full");
         helper.succeed();
     }
@@ -174,7 +174,7 @@ public class GameTestsBatteryAbsorb {
                 store -> ((IngredientStore<ItemStack, Integer>) store).restore(new ItemStack(Items.DIRT), 30));
         int sourceId = item.get(RegistryEntries.COMPONENT_STORE_ID);
 
-        helper.assertValueEqual(battery.absorb(item), AbsorbResult.DOES_NOT_FIT, "result");
+        helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.DOES_NOT_FIT, "result");
         helper.assertValueEqual(item.getCount(), 1, "item kept");
         assertCapacity(helper, battery, BASE);
         helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.DIRT)), 0L, "nothing merged");
@@ -190,8 +190,8 @@ public class GameTestsBatteryAbsorb {
         ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
         battery.saveToItem(copy, helper.getLevel().registryAccess());
 
-        helper.assertValueEqual(battery.absorb(copy.copy()), AbsorbResult.IN_USE, "own store");
-        helper.assertValueEqual(other.absorb(copy.copy()), AbsorbResult.IN_USE, "store of another battery");
+        helper.assertValueEqual(battery.absorb(copy.copy()), BatteryAbsorbResult.IN_USE, "own store");
+        helper.assertValueEqual(other.absorb(copy.copy()), BatteryAbsorbResult.IN_USE, "store of another battery");
         assertCapacity(helper, battery, BASE);
         assertCapacity(helper, other, BASE);
         helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE)), 20L, "contents kept");
@@ -201,13 +201,13 @@ public class GameTestsBatteryAbsorb {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testAbsorbRefusesInvalidItems(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
-        helper.assertValueEqual(battery.absorb(new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY.get())), AbsorbResult.INVALID, "fluid battery");
-        helper.assertValueEqual(battery.absorb(new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), AbsorbResult.INVALID, "creative battery");
-        helper.assertValueEqual(battery.absorb(new ItemStack(Items.STONE)), AbsorbResult.INVALID, "other item");
+        helper.assertValueEqual(battery.absorb(new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY.get())), BatteryAbsorbResult.INVALID, "fluid battery");
+        helper.assertValueEqual(battery.absorb(new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), BatteryAbsorbResult.INVALID, "creative battery");
+        helper.assertValueEqual(battery.absorb(new ItemStack(Items.STONE)), BatteryAbsorbResult.INVALID, "other item");
         assertCapacity(helper, battery, BASE);
 
         BlockEntityIngredientBattery creative = GameTestsBattery.place(helper, POS_OTHER, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
-        helper.assertValueEqual(creative.absorb(emptyItemBatteries(1)), AbsorbResult.INVALID, "into a creative battery");
+        helper.assertValueEqual(creative.absorb(emptyItemBatteries(1)), BatteryAbsorbResult.INVALID, "into a creative battery");
         helper.succeed();
     }
 
@@ -220,7 +220,7 @@ public class GameTestsBatteryAbsorb {
         ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 100);
         item.set(RegistryEntries.COMPONENT_STORE_ID, fluidStoreId);
 
-        helper.assertValueEqual(battery.absorb(item), AbsorbResult.INVALID, "result");
+        helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.INVALID, "result");
         helper.assertValueEqual(item.getCount(), 1, "item kept");
         assertCapacity(helper, battery, BASE);
         helper.assertTrue(manager().get(fluidStoreId, IngredientComponent.FLUIDSTACK) != null, "fluid store kept");
@@ -234,7 +234,7 @@ public class GameTestsBatteryAbsorb {
         int sourceId = item.get(RegistryEntries.COMPONENT_STORE_ID);
         PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, sourceId);
 
-        helper.assertValueEqual(battery.absorb(item), AbsorbResult.ABSORBED, "result");
+        helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.ABSORBED, "result");
         StoreSavedData target = helper.getLevel().getServer().overworld().getDataStorage().get(StoreSavedData.FACTORY, StoreManager.getName(battery.getStoreId()));
         helper.assertValueEqual(target.getData().unknownEntries(), withUnknown.unknownEntries(), "unknown entries are kept");
         helper.assertTrue(target.getData().store() == battery.getStore(), "saves the store of the battery");
@@ -271,7 +271,7 @@ public class GameTestsBatteryAbsorb {
         ItemStack pending = craft(helper, inputA, inputB);
         helper.assertTrue(pending.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS), "pending battery");
 
-        helper.assertValueEqual(battery.absorb(pending), AbsorbResult.ABSORBED, "result");
+        helper.assertValueEqual(battery.absorb(pending), BatteryAbsorbResult.ABSORBED, "result");
         IIngredientStore<ItemStack, Integer> store = GameTestsBattery.itemStore(battery);
         helper.assertValueEqual(count(store, new ItemStack(Items.STONE)), 3L, "merged stone");
         helper.assertValueEqual(count(store, new ItemStack(Items.DIRT)), 4L, "merged dirt");
@@ -289,7 +289,7 @@ public class GameTestsBatteryAbsorb {
         BlockEntityIngredientBattery battery = GameTestsBatteryNetwork.battery(helper, pos, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(GameTestsBatteryNetwork.hasPosition(helper, cable, IngredientComponent.ITEMSTACK, pos), "battery in the network"))
-                .thenExecute(() -> helper.assertValueEqual(battery.absorb(itemBattery(100, new ItemStack(Items.STONE, 7))), AbsorbResult.ABSORBED, "result"))
+                .thenExecute(() -> helper.assertValueEqual(battery.absorb(itemBattery(100, new ItemStack(Items.STONE, 7))), BatteryAbsorbResult.ABSORBED, "result"))
                 .thenWaitUntil(() -> helper.assertValueEqual(GameTestsBatteryNetwork.itemsInChannel(helper, cable, new ItemStack(Items.STONE)), 7L, "stone in the network"))
                 .thenSucceed();
     }
@@ -345,7 +345,7 @@ public class GameTestsBatteryAbsorb {
         container.getAbsorbSlot().set(item.copy());
         container.broadcastChanges();
         helper.assertTrue(container.getAbsorbSlot().hasItem(), "item kept in the slot");
-        helper.assertValueEqual(container.getAbsorbResult(), AbsorbResult.DOES_NOT_FIT, "result shown");
+        helper.assertValueEqual(container.getAbsorbResult(), BatteryAbsorbResult.DOES_NOT_FIT, "result shown");
 
         container.removed(player);
         helper.assertTrue(ItemStack.matches(player.getInventory().getItem(0), item), "item returned to the player");

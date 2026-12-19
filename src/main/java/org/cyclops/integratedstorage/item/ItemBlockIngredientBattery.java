@@ -125,10 +125,10 @@ public class ItemBlockIngredientBattery extends BlockItem {
         List<Component> lines = new ArrayList<>();
         ContentSummary summary = itemStack.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
         if (isCreative()) {
-            lines.add(Component.translatable("gui.integratedstorage.battery.infinite").withStyle(IInformationProvider.ITEM_PREFIX));
+            lines.add(Component.translatable("gui.integrateddynamics.battery.infinite").withStyle(IInformationProvider.ITEM_PREFIX));
         } else {
             long used = summary == null ? 0 : summary.used();
-            lines.add(Component.translatable("gui.integratedstorage.battery.used",
+            lines.add(Component.translatable("gui.integrateddynamics.battery.used",
                     getBatteryType().formatQuantity(used), getBatteryType().formatQuantity(getCapacity(itemStack)))
                     .withStyle(IInformationProvider.ITEM_PREFIX));
         }
