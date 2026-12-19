@@ -189,9 +189,13 @@ public class StoreManager {
 
     protected int add(PersistedStore<?, ?> data, StoreOwner owner) {
         int id = nextId();
+        String name = getName(id);
         StoreSavedData savedData = new StoreSavedData(data);
         savedData.setDirty();
-        getStorage().set(getName(id), savedData);
+        DimensionDataStorage storage = getStorage();
+        // The counter and registry are only saved on a full save, so without this file a crash could hand out this id again
+        savedData.save(storage.getDataFile(name), server.registryAccess());
+        storage.set(name, savedData);
         onLoaded(id, savedData);
         getRegistry().put(id, createMeta(data, owner));
         return id;
