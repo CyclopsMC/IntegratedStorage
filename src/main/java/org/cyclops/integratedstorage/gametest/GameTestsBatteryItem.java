@@ -106,11 +106,11 @@ public class GameTestsBatteryItem {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipEmpty(GameTestHelper helper) {
         helper.assertValueEqual(tooltip(batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get())), List.of(
-                "gui.integratedstorage.battery.used(0, " + number(ITEM_CAPACITY) + ")",
+                "gui.integrateddynamics.battery.used(0, " + number(ITEM_CAPACITY) + ")",
                 "tooltip.integratedstorage.battery.empty()"
         ), "tooltip");
         helper.assertValueEqual(tooltip(batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())), List.of(
-                "gui.integratedstorage.battery.infinite()",
+                "gui.integrateddynamics.battery.infinite()",
                 "tooltip.integratedstorage.battery.empty()"
         ), "creative tooltip");
         helper.succeed();
@@ -119,7 +119,7 @@ public class GameTestsBatteryItem {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipContents(GameTestHelper helper) {
         helper.assertValueEqual(tooltip(itemBattery(ITEM_CAPACITY * 2, new ItemStack(Items.STONE, 3000), new ItemStack(Items.DIRT, 5))), List.of(
-                "gui.integratedstorage.battery.used(" + number(3005) + ", " + number(ITEM_CAPACITY * 2) + ")",
+                "gui.integrateddynamics.battery.used(" + number(3005) + ", " + number(ITEM_CAPACITY * 2) + ")",
                 "gui.integratedstorage.battery.types(2)"
         ), "tooltip");
         helper.succeed();
@@ -130,7 +130,7 @@ public class GameTestsBatteryItem {
         ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
                 store -> store.insert(new FluidStack(Fluids.WATER, 12000), false));
         helper.assertValueEqual(tooltip(itemStack), List.of(
-                "gui.integratedstorage.battery.used(" + fluid(12000) + ", " + fluid(FLUID_CAPACITY) + ")",
+                "gui.integrateddynamics.battery.used(" + fluid(12000) + ", " + fluid(FLUID_CAPACITY) + ")",
                 "gui.integratedstorage.battery.types(1)"
         ), "tooltip");
         helper.succeed();
@@ -142,7 +142,7 @@ public class GameTestsBatteryItem {
         itemStack.set(RegistryEntries.COMPONENT_PRIORITY, -3);
         itemStack.set(RegistryEntries.COMPONENT_CHANNEL, 7);
         helper.assertValueEqual(tooltip(itemStack), List.of(
-                "gui.integratedstorage.battery.used(10, " + number(ITEM_CAPACITY) + ")",
+                "gui.integrateddynamics.battery.used(10, " + number(ITEM_CAPACITY) + ")",
                 "gui.integratedstorage.battery.types(1)",
                 "tooltip.integratedstorage.battery.priority(-3)",
                 "tooltip.integratedstorage.battery.channel(7)"
@@ -157,13 +157,13 @@ public class GameTestsBatteryItem {
                 itemBattery(ITEM_CAPACITY, new ItemStack(Items.STONE, 5), new ItemStack(Items.DIRT, 2)));
         // The stores share stone, which the estimate counts twice
         helper.assertValueEqual(tooltip(output), List.of(
-                "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
+                "gui.integrateddynamics.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
                 "tooltip.integratedstorage.battery.types_estimate(3)"
         ), "tooltip before merging");
 
         ((ItemBlockIngredientBattery) output.getItem()).mergePendingStores(output);
         helper.assertValueEqual(tooltip(output), List.of(
-                "gui.integratedstorage.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
+                "gui.integrateddynamics.battery.used(17, " + number(ITEM_CAPACITY * 2) + ")",
                 "gui.integratedstorage.battery.types(2)"
         ), "tooltip after merging");
         helper.succeed();

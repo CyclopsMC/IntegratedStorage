@@ -12,11 +12,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
-import org.cyclops.cyclopscore.inventory.container.ContainerExtended;
+import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
+import org.cyclops.integrateddynamics.core.inventory.container.ContainerBatteryBase;
 import org.cyclops.integrateddynamics.core.inventory.container.slot.SlotVariable;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.advancement.criterion.BatteryUpgradedTrigger;
@@ -35,10 +35,10 @@ import java.util.function.Supplier;
 
 /**
  * Container for the network settings and a summary of the contents of a battery,
- * with a slot that absorbs battery items into the battery, and slots for its filter and priority variables.
+ * with a slot that absorbs battery items into the battery, and a slot for its filter variable.
  * @author rubensworks
  */
-public class ContainerIngredientBattery extends ContainerExtended {
+public class ContainerIngredientBattery extends ContainerBatteryBase {
 
     public static final int ABSORB_SLOT_X = 152;
     public static final int ABSORB_SLOT_Y = 46;
@@ -47,23 +47,14 @@ public class ContainerIngredientBattery extends ContainerExtended {
     public static final int FILTER_SLOT_X = 152;
     public static final int FILTER_SLOT_Y = 142;
 
-    private final BlockIngredientBattery block;
     private final Optional<BlockEntityIngredientBattery> battery;
-    private final SimpleContainer absorbInventory = new SimpleContainer(1);
-    private final Slot absorbSlot;
     private final Slot filterSlot;
 
     private final Supplier<Tag> variableContentSummary;
     private final Supplier<Tag> variableCapacity;
-    private final int priorityValueId;
-    private final int channelValueId;
     private final int lockedValueId;
     private final int voidOverflowValueId;
     private final int filterErrorsValueId;
-    private final Supplier<Integer> variableAbsorbResult;
-    @Nullable
-    private BlockEntityIngredientBattery.AbsorbResult absorbResult;
-    private boolean absorbing;
     @Nullable
     private ContentSummary encodedSummary;
     private Tag encodedSummaryTag = new CompoundTag();
@@ -81,48 +72,35 @@ public class ContainerIngredientBattery extends ContainerExtended {
 
     protected ContainerIngredientBattery(int id, Inventory playerInventory, BlockIngredientBattery block,
                                          Optional<BlockEntityIngredientBattery> battery) {
-        super(RegistryEntries.CONTAINER_BATTERY.get(), id, playerInventory);
-        this.block = block;
+        super(RegistryEntries.CONTAINER_BATTERY.get(), id, playerInventory, block, battery, ABSORB_SLOT_X, ABSORB_SLOT_Y);
         this.battery = battery;
 
-        this.absorbSlot = addSlot(new SlotAbsorb(absorbInventory, ABSORB_SLOT_X, ABSORB_SLOT_Y));
         Container filterInventory = battery.<Container>map(b -> b.getFilter().getInventory()).orElseGet(() -> new SimpleContainer(1));
         this.filterSlot = addSlot(new SlotFilter(filterInventory, BatteryFilter.SLOT, FILTER_SLOT_X, FILTER_SLOT_Y));
         addPlayerInventory(playerInventory, INVENTORY_X, INVENTORY_Y);
-        if (battery.isPresent()) {
-            absorbInventory.addListener(container -> absorbSlotItem());
-        }
 
         this.variableContentSummary = registerSyncedVariable(Tag.class, this::encodeContentSummary);
         // Synced variables have no long type
         this.variableCapacity = registerSyncedVariable(Tag.class, () -> LongTag.valueOf(getStore().map(IIngredientStore::getCapacity).orElse(0L)));
-        this.priorityValueId = getNextValueId();
-        this.channelValueId = getNextValueId();
         this.lockedValueId = getNextValueId();
         this.voidOverflowValueId = getNextValueId();
         this.filterErrorsValueId = getNextValueId();
-        this.variableAbsorbResult = registerSyncedVariable(Integer.class, () -> absorbResult == null ? -1 : absorbResult.ordinal());
     }
 
-    // Items are absorbed as soon as they are put in the slot, and stay there if they can not be absorbed
-    protected void absorbSlotItem() {
-        if (absorbing) {
-            return;
-        }
-        absorbing = true;
-        try {
-            ItemStack itemStack = absorbInventory.getItem(0);
-            BlockEntityIngredientBattery.AbsorbResult result = itemStack.isEmpty() ? null : battery.orElseThrow().absorb(itemStack);
-            if (result == BlockEntityIngredientBattery.AbsorbResult.ABSORBED && player instanceof ServerPlayer serverPlayer) {
-                RegistryEntries.CRITERION_TRIGGER_BATTERY_UPGRADED.get().trigger(serverPlayer, BatteryUpgradedTrigger.Method.ABSORBING);
-            }
-            if (itemStack.isEmpty()) {
-                absorbInventory.setItem(0, ItemStack.EMPTY);
-                result = null;
-            }
-            absorbResult = result;
-        } finally {
-            absorbing = false;
+    @Override
+    protected boolean isAbsorbable(ItemStack itemStack) {
+        return itemStack.getItem() instanceof ItemBlockIngredientBattery item && item.getBlock() == getBlock();
+    }
+
+    @Override
+    protected BatteryAbsorbResult absorb(ItemStack itemStack) {
+        return battery.orElseThrow().absorb(itemStack);
+    }
+
+    @Override
+    protected void onAbsorbed() {
+        if (player instanceof ServerPlayer serverPlayer) {
+            RegistryEntries.CRITERION_TRIGGER_BATTERY_UPGRADED.get().trigger(serverPlayer, BatteryUpgradedTrigger.Method.ABSORBING);
         }
     }
 
@@ -164,20 +142,18 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return battery.map(BlockEntityIngredientBattery::getStore);
     }
 
+    @Override
     public BlockIngredientBattery getBlock() {
-        return block;
+        return (BlockIngredientBattery) super.getBlock();
     }
 
     public IBatteryType<?, ?> getBatteryType() {
-        return block.getBatteryType();
+        return getBlock().getBatteryType();
     }
 
+    @Override
     public boolean isCreative() {
-        return block.isCreative();
-    }
-
-    public Slot getAbsorbSlot() {
-        return absorbSlot;
+        return getBlock().isCreative();
     }
 
     public Slot getFilterSlot() {
@@ -188,20 +164,12 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return ValueNotifierHelpers.getValueTextComponentList(this, filterErrorsValueId);
     }
 
-    /**
-     * @return Why the item in the absorb slot was not absorbed, or null if the slot is empty.
-     */
-    @Nullable
-    public BlockEntityIngredientBattery.AbsorbResult getAbsorbResult() {
-        Integer ordinal = variableAbsorbResult.get();
-        BlockEntityIngredientBattery.AbsorbResult[] values = BlockEntityIngredientBattery.AbsorbResult.values();
-        return ordinal == null || ordinal < 0 || ordinal >= values.length ? null : values[ordinal];
-    }
-
+    @Override
     public long getUsed() {
         return getContentSummary().used();
     }
 
+    @Override
     public long getCapacity() {
         return getLong(variableCapacity);
     }
@@ -214,12 +182,19 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return getContentSummary().typeCount();
     }
 
-    public int getPriorityValueId() {
-        return priorityValueId;
+    @Override
+    protected int getBatteryPriority() {
+        return battery.orElseThrow().getPriority();
     }
 
-    public int getChannelValueId() {
-        return channelValueId;
+    @Override
+    protected int getBatteryChannel() {
+        return battery.orElseThrow().getChannel();
+    }
+
+    @Override
+    protected void setBatteryPriorityAndChannel(int priority, int channel) {
+        battery.orElseThrow().setPriorityAndChannel(priority, channel);
     }
 
     public int getLockedValueId() {
@@ -238,18 +213,9 @@ public class ContainerIngredientBattery extends ContainerExtended {
         return ValueNotifierHelpers.getValueBoolean(this, voidOverflowValueId);
     }
 
-    public int getPriority() {
-        return ValueNotifierHelpers.getValueInt(this, priorityValueId);
-    }
-
-    public int getChannel() {
-        return ValueNotifierHelpers.getValueInt(this, channelValueId);
-    }
-
     @Override
     protected void initializeValues() {
-        ValueNotifierHelpers.setValue(this, priorityValueId, battery.map(BlockEntityIngredientBattery::getPriority).orElse(BlockEntityIngredientBattery.DEFAULT_PRIORITY));
-        ValueNotifierHelpers.setValue(this, channelValueId, battery.map(BlockEntityIngredientBattery::getChannel).orElse(BlockEntityIngredientBattery.DEFAULT_CHANNEL));
+        super.initializeValues();
         ValueNotifierHelpers.setValue(this, lockedValueId, battery.map(BlockEntityIngredientBattery::isLocked).orElse(false));
         ValueNotifierHelpers.setValue(this, voidOverflowValueId, battery.map(BlockEntityIngredientBattery::isVoidOverflow).orElse(false));
     }
@@ -257,9 +223,7 @@ public class ContainerIngredientBattery extends ContainerExtended {
     @Override
     public void onUpdate(int valueId, CompoundTag value) {
         super.onUpdate(valueId, value);
-        if (valueId == priorityValueId || valueId == channelValueId) {
-            battery.ifPresent(b -> b.setPriorityAndChannel(getPriority(), getChannel()));
-        } else if (valueId == lockedValueId) {
+        if (valueId == lockedValueId) {
             battery.ifPresent(b -> b.setLocked(isLocked()));
         } else if (valueId == voidOverflowValueId) {
             battery.ifPresent(b -> b.setVoidOverflow(isVoidOverflow()));
@@ -270,19 +234,6 @@ public class ContainerIngredientBattery extends ContainerExtended {
     public void broadcastChanges() {
         super.broadcastChanges();
         battery.ifPresent(b -> ValueNotifierHelpers.setValue(this, filterErrorsValueId, b.getFilter().getErrors()));
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return battery.map(b -> Container.stillValidBlockEntity(b, player)).orElse(true);
-    }
-
-    @Override
-    public void removed(Player player) {
-        super.removed(player);
-        if (battery.isPresent()) {
-            clearContainer(player, absorbInventory);
-        }
     }
 
     @Override
@@ -308,26 +259,6 @@ public class ContainerIngredientBattery extends ContainerExtended {
         public void setChanged() {
             super.setChanged();
             onFilterChanged();
-        }
-
-        @Override
-        public boolean isActive() {
-            return !isCreative();
-        }
-    }
-
-    /**
-     * Slot for battery items of the same type.
-     */
-    protected class SlotAbsorb extends Slot {
-
-        public SlotAbsorb(Container container, int x, int y) {
-            super(container, 0, x, y);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack itemStack) {
-            return isActive() && itemStack.getItem() instanceof ItemBlockIngredientBattery item && item.getBlock() == block;
         }
 
         @Override

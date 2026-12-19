@@ -32,6 +32,7 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
+import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
@@ -426,7 +427,7 @@ public class GameTestsBatteryLockVoid {
         battery.setLocked(true);
         ItemStack item = GameTestsBatteryCombination.itemBattery(100, new ItemStack(Items.DIRT, 3));
         item.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTo(Items.DIRT, Items.GLASS));
-        helper.assertValueEqual(battery.absorb(item), BlockEntityIngredientBattery.AbsorbResult.ABSORBED, "absorbed");
+        helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.ABSORBED, "absorbed");
         helper.assertValueEqual(battery.getLockedTypes(), lockedTo(Items.STONE, Items.DIRT, Items.GLASS), "locked to the absorbed types");
 
         store(battery).extract(new ItemStack(Items.DIRT), ItemMatch.ITEM, 3, false);
@@ -438,7 +439,7 @@ public class GameTestsBatteryLockVoid {
         BlockEntityIngredientBattery unlocked = GameTestsBatteryAbsorb.itemBatteryBlock(helper, BATTERY_OTHER, new ItemStack(Items.STONE, 20));
         ItemStack lockedItem = GameTestsBatteryCombination.itemBattery(100, new ItemStack(Items.DIRT, 3));
         lockedItem.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTo(Items.DIRT));
-        helper.assertValueEqual(unlocked.absorb(lockedItem), BlockEntityIngredientBattery.AbsorbResult.ABSORBED, "absorbed into unlocked");
+        helper.assertValueEqual(unlocked.absorb(lockedItem), BatteryAbsorbResult.ABSORBED, "absorbed into unlocked");
         helper.assertFalse(unlocked.isLocked(), "absorbing does not lock");
         helper.succeed();
     }

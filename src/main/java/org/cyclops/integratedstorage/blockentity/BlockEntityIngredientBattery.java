@@ -31,6 +31,7 @@ import org.cyclops.integrateddynamics.api.network.INetworkElementProvider;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.api.network.event.INetworkEvent;
 import org.cyclops.integrateddynamics.capability.networkelementprovider.NetworkElementProviderSingleton;
+import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integrateddynamics.core.blockentity.BlockEntityCableConnectable;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integrateddynamics.core.network.event.VariableContentsUpdatedEvent;
@@ -58,7 +59,6 @@ import org.cyclops.integratedstorage.network.IngredientBatteryNetworkElement;
 import org.cyclops.integratedstorage.recipe.RecipeBatteryCombination;
 
 import javax.annotation.Nullable;
-import java.util.Locale;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -263,24 +263,24 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
      * Absorb battery items of this type: their capacity is added to this battery, and their contents are merged into its store.
      * Absorbed items are removed from the given stack.
      * @param itemStack Battery items.
-     * @return Why items remain in the stack, or {@link AbsorbResult#ABSORBED} if none remain.
+     * @return Why items remain in the stack, or {@link BatteryAbsorbResult#ABSORBED} if none remain.
      */
-    public AbsorbResult absorb(ItemStack itemStack) {
+    public BatteryAbsorbResult absorb(ItemStack itemStack) {
         StoreManager manager = StoreManager.getInstanceOrNull();
         if (isCreative() || level == null || manager == null || getStore() == null
                 || !(itemStack.getItem() instanceof ItemBlockIngredientBattery item) || item.getBlock() != getBlock()) {
-            return AbsorbResult.INVALID;
+            return BatteryAbsorbResult.INVALID;
         }
         OptionalLong maxCapacity = RecipeBatteryCombination.getMaxCapacity(level, itemStack);
         if (maxCapacity.isEmpty()) {
-            return AbsorbResult.DISABLED;
+            return BatteryAbsorbResult.DISABLED;
         }
         long capacity = getCapacity();
         long itemCapacity = item.getCapacity(itemStack);
         long count = itemCapacity <= 0 ? itemStack.getCount()
                 : Math.min(itemStack.getCount(), Math.max(0, maxCapacity.getAsLong() - capacity) / itemCapacity);
         if (count == 0) {
-            return AbsorbResult.MAX_CAPACITY;
+            return BatteryAbsorbResult.MAX_CAPACITY;
         }
         long newCapacity = capacity + count * itemCapacity;
         // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see StagedChanges.
@@ -289,13 +289,13 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         IngredientComponent<?, ?> component = getBatteryType().getIngredientComponent();
         switch (manager.checkMerge(storeId, storeIds, component, newCapacity)) {
             case HELD_BY_BLOCK -> {
-                return AbsorbResult.IN_USE;
+                return BatteryAbsorbResult.IN_USE;
             }
             case OTHER_COMPONENT -> {
-                return AbsorbResult.INVALID;
+                return BatteryAbsorbResult.INVALID;
             }
             case DOES_NOT_FIT -> {
-                return AbsorbResult.DOES_NOT_FIT;
+                return BatteryAbsorbResult.DOES_NOT_FIT;
             }
             case OK -> {
             }
@@ -308,7 +308,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
         itemStack.shrink((int) count);
         setChanged();
         level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
-        return itemStack.isEmpty() ? AbsorbResult.ABSORBED : AbsorbResult.MAX_CAPACITY;
+        return itemStack.isEmpty() ? BatteryAbsorbResult.ABSORBED : BatteryAbsorbResult.MAX_CAPACITY;
     }
 
     /**
@@ -819,22 +819,6 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
      * @param provided If the ingredient is provided now.
      */
     public record ProvidedToggle(Component name, boolean provided) {
-    }
-
-    /**
-     * The result of {@link #absorb(ItemStack)}.
-     */
-    public enum AbsorbResult {
-        ABSORBED,
-        MAX_CAPACITY,
-        DOES_NOT_FIT,
-        IN_USE,
-        INVALID,
-        DISABLED;
-
-        public String getTranslationKey() {
-            return "gui.integratedstorage.battery.absorb." + name().toLowerCase(Locale.ROOT);
-        }
     }
 
     public static class Ticker extends BlockEntityCableConnectable.Ticker<BlockEntityIngredientBattery> {
