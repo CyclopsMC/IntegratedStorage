@@ -17,6 +17,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.neoforged.neoforge.common.IOUtilities;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -58,6 +59,9 @@ import java.util.function.Consumer;
  * The {@link StoreRegistry} keeps track of the owner of each store.
  * Blocks that hold a store must claim it with {@link #claimForBlock(int, ResourceKey, BlockPos)}.
  *
+ * New stores are written right away, and files of deleted stores are only removed after the next full save,
+ * so that a crash can not reuse their ids, or lose stores that the last saved state still refers to.
+ *
  * @author rubensworks
  */
 public class StoreManager {
@@ -77,6 +81,8 @@ public class StoreManager {
     private final Int2IntMap unreferencedSince = new Int2IntOpenHashMap();
     private final Set<String> unloadedNames = new HashSet<>();
     private final IntSet deleted = new IntOpenHashSet();
+    private final Int2ObjectMap<Path> deletedSinceSave = new Int2ObjectOpenHashMap<>();
+    private final Int2ObjectMap<Path> deletedBeforeSave = new Int2ObjectOpenHashMap<>();
     private boolean folderPrepared;
     @Nullable
     private StoreRegistry registry;
@@ -109,13 +115,27 @@ public class StoreManager {
     }
 
     public static void onServerStopped(ServerStoppedEvent event) {
+        if (instance != null) {
+            instance.deleteSavedFiles();
+            IOUtilities.waitUntilIOWorkerComplete();
+        }
         instance = null;
     }
 
     public static void onServerTick(ServerTickEvent.Post event) {
-        if (instance != null && GeneralConfig.unusedStoreUnloadMinutes > 0
-                && event.getServer().getTickCount() % UNLOAD_CHECK_INTERVAL == 0) {
-            instance.unloadUnused(GeneralConfig.unusedStoreUnloadMinutes * 60 * 20);
+        if (instance != null) {
+            // Full saves, such as autosaves, have finished before this event in the same tick
+            instance.deleteSavedFiles();
+            if (GeneralConfig.unusedStoreUnloadMinutes > 0 && event.getServer().getTickCount() % UNLOAD_CHECK_INTERVAL == 0) {
+                instance.unloadUnused(GeneralConfig.unusedStoreUnloadMinutes * 60 * 20);
+            }
+        }
+    }
+
+    public static void onLevelSave(LevelEvent.Save event) {
+        if (instance != null && event.getLevel() instanceof ServerLevel level
+                && level.getServer() == instance.server && level.dimension() == Level.OVERWORLD) {
+            instance.onSaved();
         }
     }
 
@@ -288,9 +308,10 @@ public class StoreManager {
     }
 
     /**
-     * Permanently delete a store, such as an empty store of a battery that was broken.
+     * Permanently delete a store, such as an empty store of a battery that was broken, or the stores of merged batteries.
      * Holders of this store must not use it anymore.
-     * Its file is deleted by NeoForge's IO worker, after pending saves.
+     * Its file is only deleted after the next full save,
+     * since a crash before it restores what still refers to the store, such as battery items that were merged.
      * @param id A store id.
      */
     public void delete(int id) {
@@ -302,16 +323,40 @@ public class StoreManager {
         DimensionDataStorage storage = getStorage();
         storage.cache.remove(name);
         unloadedNames.remove(name);
-        Path file = storage.getDataFile(name).toPath();
-        // The IO worker runs tasks in order, so pending writes of this store can not recreate its file
+        deletedSinceSave.put(id, storage.getDataFile(name).toPath());
+        getRegistry().remove(id);
+    }
+
+    /**
+     * Mark the stores that were deleted so far as saved, after a full save of the overworld,
+     * which saved the registry and player data without them.
+     * Their files are removed by the next {@link #deleteSavedFiles()}.
+     */
+    public void onSaved() {
+        deletedBeforeSave.putAll(deletedSinceSave);
+        deletedSinceSave.clear();
+    }
+
+    /**
+     * Delete the files of stores that were deleted before the last full save.
+     * This is done by NeoForge's IO worker, after pending saves.
+     */
+    public void deleteSavedFiles() {
+        if (deletedBeforeSave.isEmpty()) {
+            return;
+        }
+        Int2ObjectMap<Path> files = new Int2ObjectOpenHashMap<>(deletedBeforeSave);
+        deletedBeforeSave.clear();
+        // The IO worker runs tasks in order, so pending writes of these stores can not recreate their files
         IOUtilities.withIOWorker(() -> {
-            try {
-                Files.deleteIfExists(file);
-            } catch (IOException e) {
-                IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not delete the file of store " + id + ": " + e.getMessage());
+            for (Int2ObjectMap.Entry<Path> file : files.int2ObjectEntrySet()) {
+                try {
+                    Files.deleteIfExists(file.getValue());
+                } catch (IOException e) {
+                    IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not delete the file of store " + file.getIntKey() + ": " + e.getMessage());
+                }
             }
         });
-        getRegistry().remove(id);
     }
 
     protected void setOwner(int id, StoreOwner owner) {
@@ -549,7 +594,7 @@ public class StoreManager {
         StoreSavedData data = loaded.get(id);
         if (data == null) {
             if (deleted.contains(id)) {
-                // Its file may still exist until the IO worker deletes it
+                // Its file is kept until after the next full save
                 return null;
             }
             String name = getName(id);

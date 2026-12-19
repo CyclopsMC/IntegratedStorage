@@ -295,6 +295,8 @@ public class GameTestsStoreManager {
         // The asynchronous write of the unload is still pending
         manager.unloadIfUnused(id);
         manager.delete(id);
+        manager.onSaved();
+        manager.deleteSavedFiles();
         IOUtilities.waitUntilIOWorkerComplete();
         helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after the pending write");
         helper.assertTrue(manager.get(id) == null, "store is gone");
@@ -311,10 +313,67 @@ public class GameTestsStoreManager {
         helper.assertTrue(getStoreFile(helper, id).exists(), "file exists before deleting");
 
         manager.delete(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file is kept until the next save");
         helper.assertTrue(manager.get(id) == null, "store is gone before its file is deleted");
         helper.assertTrue(!manager.isLoaded(id), "not loaded");
+
+        manager.deleteSavedFiles();
         IOUtilities.waitUntilIOWorkerComplete();
-        helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted");
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file is kept without a save");
+        manager.onSaved();
+        int deletedAfterSave = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.delete(deletedAfterSave);
+        manager.deleteSavedFiles();
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after a save");
+        helper.assertTrue(getStoreFile(helper, deletedAfterSave).exists(), "file of a store that was deleted after the save is kept");
+        manager.onSaved();
+        manager.deleteSavedFiles();
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFullSaveDeletesFiles(GameTestHelper helper) {
+        StoreManager manager = StoreManager.getInstance();
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.delete(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file is kept until the next save");
+
+        helper.getLevel().getServer().saveEverything(true, false, true);
+        // The file is deleted at the end of the tick
+        helper.runAfterDelay(1, () -> {
+            IOUtilities.waitUntilIOWorkerComplete();
+            helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after the save");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testMergedStoresSurviveCrash(GameTestHelper helper) {
+        StoreManager manager = newManager(helper);
+        int a = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.get(a, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 10), false);
+        int b = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.get(b, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.DIRT, 5), false);
+        // Stand-in for the full save before the merge
+        manager.unloadIfUnused(a);
+        manager.unloadIfUnused(b);
+        int merged = manager.merge(IntList.of(a, b), IngredientComponent.ITEMSTACK, 2000);
+        IOUtilities.waitUntilIOWorkerComplete();
+
+        // A crash before the next full save restores the battery items that were merged
+        StoreManager restarted = newManager(helper);
+        IIngredientStore<ItemStack, Integer> storeA = restarted.get(a, IngredientComponent.ITEMSTACK);
+        IIngredientStore<ItemStack, Integer> storeB = restarted.get(b, IngredientComponent.ITEMSTACK);
+        helper.assertTrue(storeA != null && storeA.getSlotQuantity(0) == 10, "first merged store is kept");
+        helper.assertTrue(storeB != null && storeB.getSlotQuantity(0) == 5, "second merged store is kept");
+        restarted.delete(a);
+        restarted.delete(b);
+        restarted.delete(merged);
+        restarted.onSaved();
+        restarted.deleteSavedFiles();
         helper.succeed();
     }
 
