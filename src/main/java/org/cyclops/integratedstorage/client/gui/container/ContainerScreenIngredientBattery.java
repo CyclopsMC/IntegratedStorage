@@ -6,12 +6,15 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
+import org.cyclops.integrateddynamics.RegistryEntries;
 import org.cyclops.integrateddynamics.core.client.gui.container.ContainerScreenBatteryBase;
 import org.cyclops.integrateddynamics.core.client.gui.container.DisplayErrorsComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
@@ -32,13 +35,12 @@ import java.util.List;
 public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase<ContainerIngredientBattery> {
 
     private static final int STRIP_X = 7;
-    private static final int STRIP_Y = 81;
+    private static final int STRIP_Y = 80;
     private static final int STRIP_Y_NO_ABSORB = 57;
     private static final int STRIP_CELLS = 9;
     private static final int STRIP_WIDTH = STRIP_CELLS * 18;
-    private static final int FIELD_PRIORITY_Y = 105;
-    private static final int FIELD_CHANNEL_Y = 124;
-    private static final int FILTER_LABEL_Y = 146;
+    private static final int FIELD_PRIORITY_Y = 103;
+    private static final int FIELD_CHANNEL_Y = 122;
     private static final int STATUS_ERROR_X = 136;
     private static final int STATUS_OK_X = 135;
     private static final int TOGGLE_SIZE = 12;
@@ -68,7 +70,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
 
     @Override
     protected int getBaseYSize() {
-        return 256;
+        return 234;
     }
 
     @Override
@@ -111,6 +113,11 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
         Slot slot = getMenu().getFilterSlot();
         if (slot.isActive()) {
             renderSlotFrame(guiGraphics, slot);
+            // The slot has no label, so a faded variable shows what it is for
+            if (!slot.hasItem()) {
+                guiGraphics.renderFakeItem(new ItemStack(RegistryEntries.ITEM_VARIABLE.get()), leftPos + slot.x, topPos + slot.y);
+                guiGraphics.fill(RenderType.guiGhostRecipeOverlay(), leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, COLOR_GHOST);
+            }
             displayErrors.drawBackground(guiGraphics, getMenu().getFilterErrors(), STATUS_ERROR_X, slot.y + 1, STATUS_OK_X, slot.y + 2, this, leftPos, topPos, slot.hasItem());
         }
     }
@@ -237,7 +244,6 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
         guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.types", getMenu().getTypeCount()), 8, getTypesY(), COLOR_TEXT, false);
         Slot filterSlot = getMenu().getFilterSlot();
         if (filterSlot.isActive()) {
-            guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.filter"), 8, FILTER_LABEL_Y, COLOR_TEXT, false);
             displayErrors.drawForeground(guiGraphics.pose(), getMenu().getFilterErrors(), STATUS_ERROR_X, filterSlot.y + 1, mouseX, mouseY, this, leftPos, topPos);
         }
     }

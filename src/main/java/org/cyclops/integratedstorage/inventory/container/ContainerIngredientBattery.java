@@ -43,9 +43,9 @@ public class ContainerIngredientBattery extends ContainerBatteryBase {
     public static final int ABSORB_SLOT_X = 152;
     public static final int ABSORB_SLOT_Y = 46;
     public static final int INVENTORY_X = 8;
-    public static final int INVENTORY_Y = 174;
+    public static final int INVENTORY_Y = 152;
     public static final int FILTER_SLOT_X = 152;
-    public static final int FILTER_SLOT_Y = 142;
+    public static final int FILTER_SLOT_Y = 112;
 
     private final Optional<BlockEntityIngredientBattery> battery;
     private final Slot filterSlot;

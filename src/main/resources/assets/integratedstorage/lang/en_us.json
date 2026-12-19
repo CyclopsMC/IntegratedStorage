@@ -15,7 +15,6 @@
   "_comment_gui": "Gui",
   "gui.integratedstorage.battery.types": "Types: %s",
   "gui.integratedstorage.battery.more_types": "%s more types",
-  "gui.integratedstorage.battery.filter": "Filter",
   "gui.integratedstorage.battery.filter.info": "Insert a predicate-based variable to filter insertions.",
   "gui.integratedstorage.battery.filter.unsupported": "This battery can not be filtered",
   "gui.integratedstorage.battery.locked": "Lock types",
