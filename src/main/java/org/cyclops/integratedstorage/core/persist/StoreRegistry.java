@@ -19,7 +19,7 @@ import javax.annotation.Nullable;
  */
 public class StoreRegistry extends SavedData {
 
-    public static final String NAME = "integratedstorage_registry";
+    public static final String NAME = StoreManager.FOLDER + "/registry";
     public static final SavedData.Factory<StoreRegistry> FACTORY = new SavedData.Factory<>(StoreRegistry::new, StoreRegistry::load);
     public static final String KEY_STORES = "Stores";
     public static final String KEY_ID = "Id";
