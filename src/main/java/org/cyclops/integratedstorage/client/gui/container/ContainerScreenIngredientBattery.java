@@ -6,15 +6,12 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.ItemStack;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
-import org.cyclops.integrateddynamics.RegistryEntries;
 import org.cyclops.integrateddynamics.core.client.gui.container.ContainerScreenBatteryBase;
 import org.cyclops.integrateddynamics.core.client.gui.container.DisplayErrorsComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
@@ -113,11 +110,6 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
         Slot slot = getMenu().getFilterSlot();
         if (slot.isActive()) {
             renderSlotFrame(guiGraphics, slot);
-            // The slot has no label, so a faded variable shows what it is for
-            if (!slot.hasItem()) {
-                guiGraphics.renderFakeItem(new ItemStack(RegistryEntries.ITEM_VARIABLE.get()), leftPos + slot.x, topPos + slot.y);
-                guiGraphics.fill(RenderType.guiGhostRecipeOverlay(), leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, COLOR_GHOST);
-            }
             displayErrors.drawBackground(guiGraphics, getMenu().getFilterErrors(), STATUS_ERROR_X, slot.y + 1, STATUS_OK_X, slot.y + 2, this, leftPos, topPos, slot.hasItem());
         }
     }
