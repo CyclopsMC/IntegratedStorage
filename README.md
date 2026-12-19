@@ -7,6 +7,25 @@
 
 Utilities for storing ingredients within Integrated Dynamics networks
 
+### Features
+* **Item Battery** and **Fluid Battery**: store many different types in one block. The capacity is shared by all types.
+* Batteries keep their contents when broken, so they can be moved without emptying them.
+* Placed next to a Logic Cable, a battery's contents become part of the network's storage, for Integrated Tunnels and Integrated Terminals. Each battery has a priority and a channel.
+* Without a network, hoppers, pipes and machines can insert and extract on all sides, and comparators read the fill level.
+* Upgrading: combine batteries of the same kind in a crafting grid, or let a placed battery absorb others through its GUI.
+* Lock types, void overflow, and a filter slot that takes a variable card with an item or fluid predicate.
+* Dedicated battery aspects for the Inventory Reader and Fluid Reader.
+* Single battery items can be filled and emptied by machines and tanks, for example a Fluid Battery on a tank like a bucket.
+* Placed batteries show their fill level and largest types in their windows.
+* Creative batteries provide an infinite amount of the items or fluids they are configured with.
+* With Integrated Mekanism installed, a Chemical Battery stores Mekanism chemicals.
+
+### How it works
+* **External stores:** a battery's contents are not saved in the block or item. Each battery refers to a store, which is saved in its own file in the world's `data/integratedstorage` folder. Instead of the contents, block entities and items hold the store id and a small summary for tooltips and rendering, so full batteries don't make chunks or item data large.
+* **Push events:** batteries report every change through the storage change events of Common Capabilities. Integrated Dynamics networks use these to update their index, instead of scanning each battery for changes.
+* **Upgrading:** combining or absorbing batteries adds up their capacities and merges their stores into one.
+* Other mods can add battery kinds for their own ingredient types through the battery type API, as Integrated Mekanism does for chemicals.
+
 All stable releases (including deobfuscated builds) can be found on [CurseForge](https://www.curseforge.com/minecraft/mc-mods/integrated-storage/files).
 
 [Development builds](https://github.com/CyclopsMC/packages/packages/) are hosted as GitHub packages.
