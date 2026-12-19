@@ -24,12 +24,15 @@ import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
+import org.cyclops.integratedstorage.core.persist.StoreRegistry;
 import org.cyclops.integratedstorage.core.persist.StoreSavedData;
 import org.cyclops.integratedstorage.core.persist.StoreSerializer;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
  * Tests {@link StoreManager} with the overworld's data storage.
@@ -48,6 +51,14 @@ public class GameTestsStoreManager {
 
     private static DimensionDataStorage getStorage(GameTestHelper helper) {
         return helper.getLevel().getServer().overworld().getDataStorage();
+    }
+
+    private static Path getStoreFolder(GameTestHelper helper) {
+        return getStorage(helper).getDataFile(StoreManager.FOLDER + "/x").toPath().getParent();
+    }
+
+    private static File getStoreFile(GameTestHelper helper, int id) {
+        return getStorage(helper).getDataFile(StoreManager.getName(id));
     }
 
     private static ItemStack named(String name, int count) {
@@ -214,6 +225,7 @@ public class GameTestsStoreManager {
         int id = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
         DimensionDataStorage storage = getStorage(helper);
         File file = storage.getDataFile(StoreManager.getName(id));
+        Files.createDirectories(file.toPath().getParent());
         CompoundTag data = new CompoundTag();
         data.putInt(StoreSerializer.KEY_FORMAT_VERSION, StoreSerializer.FORMAT_VERSION + 1);
         data.putString(StoreSerializer.KEY_COMPONENT, "minecraft:itemstack");
@@ -225,6 +237,71 @@ public class GameTestsStoreManager {
         helper.assertTrue(manager.get(id) == null, "unreadable store is not loaded");
         storage.save();
         helper.assertValueEqual(NbtIo.readCompressed(file.toPath(), net.minecraft.nbt.NbtAccounter.unlimitedHeap()), root, "file is unchanged");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testStoreFilesAreInSubfolder(GameTestHelper helper) {
+        StoreManager manager = newManager(helper);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.unloadIfUnused(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        File file = getStoreFile(helper, id);
+        helper.assertTrue(file.exists(), "file exists");
+        helper.assertValueEqual(file.getName(), "store_" + id + ".dat", "file name");
+        helper.assertValueEqual(file.toPath().getParent(), getStoreFolder(helper), "file in store folder");
+        helper.assertValueEqual(getStoreFolder(helper).getParent(), getStorage(helper).getDataFile("x").toPath().getParent(),
+                "store folder in data folder");
+        helper.assertTrue(getStorage(helper).getDataFile(StoreRegistry.NAME).toPath().startsWith(getStoreFolder(helper)), "registry in store folder");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testDeleteAfterUnloadRemovesFile(GameTestHelper helper) {
+        StoreManager manager = newManager(helper);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.get(id, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 10), false);
+
+        // The asynchronous write of the unload is still pending
+        manager.unloadIfUnused(id);
+        manager.delete(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after the pending write");
+        helper.assertTrue(manager.get(id) == null, "store is gone");
+        helper.assertTrue(manager.getMeta(id) == null, "store is unregistered");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testDeletedStoreIsNotLoadedFromPendingFile(GameTestHelper helper) {
+        StoreManager manager = newManager(helper);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.unloadIfUnused(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file exists before deleting");
+
+        manager.delete(id);
+        helper.assertTrue(manager.get(id) == null, "store is gone before its file is deleted");
+        helper.assertTrue(!manager.isLoaded(id), "not loaded");
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testTempFilesAreRemovedOnFirstAccess(GameTestHelper helper) throws IOException {
+        StoreManager manager = newManager(helper);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.unloadIfUnused(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        // Like the files of saves that were interrupted by a crash
+        Path temp = getStoreFolder(helper).resolve("store_" + id + ".dat123.neoforge-tmp");
+        Files.write(temp, new byte[] { 1, 2, 3 });
+
+        newManager(helper).getRegistry();
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(!Files.exists(temp), "temp file is removed");
+        helper.assertTrue(getStoreFile(helper, id).exists(), "store file is kept");
         helper.succeed();
     }
 

@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -29,6 +31,7 @@ import org.cyclops.integratedstorage.core.store.IngredientStore;
 import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -41,8 +44,10 @@ import java.util.function.Consumer;
  * Creates, loads and unloads the stores of a server.
  *
  * Each store has a non-negative id from {@link IntegratedStorage#globalCounters}.
- * It is saved in its own {@link StoreSavedData}, named "integratedstorage_store_&lt;id&gt;",
+ * It is saved in its own {@link StoreSavedData}, as "integratedstorage/store_&lt;id&gt;.dat"
  * in the data folder of the overworld, regardless of the dimension in which it is used.
+ * NeoForge scans the root data folder for temporary files on every read of saved data,
+ * so the subfolder keeps reads fast in worlds with many stores.
  *
  * Vanilla's {@link DimensionDataStorage} keeps all saved data in memory until the server stops.
  * Therefore, holders of stores, such as loaded batteries, must add a reference to their store while they use it,
@@ -57,7 +62,8 @@ import java.util.function.Consumer;
  */
 public class StoreManager {
 
-    public static final String NAME_PREFIX = "integratedstorage_store_";
+    public static final String FOLDER = "integratedstorage";
+    public static final String NAME_PREFIX = FOLDER + "/store_";
     public static final String GLOBALCOUNTER_KEY = "store";
     public static final int NO_STORE = -1;
     private static final int UNLOAD_CHECK_INTERVAL = 200;
@@ -70,6 +76,8 @@ public class StoreManager {
     private final Int2IntMap references = new Int2IntOpenHashMap();
     private final Int2IntMap unreferencedSince = new Int2IntOpenHashMap();
     private final Set<String> unloadedNames = new HashSet<>();
+    private final IntSet deleted = new IntOpenHashSet();
+    private boolean folderPrepared;
     @Nullable
     private StoreRegistry registry;
 
@@ -120,7 +128,29 @@ public class StoreManager {
     }
 
     protected DimensionDataStorage getStorage() {
-        return server.overworld().getDataStorage();
+        DimensionDataStorage storage = server.overworld().getDataStorage();
+        if (!folderPrepared) {
+            folderPrepared = true;
+            prepareFolder(storage);
+        }
+        return storage;
+    }
+
+    /**
+     * Create the folder of the store files, since saving does not create it,
+     * and remove temporary files that interrupted saves left behind in it.
+     * NeoForge only removes those in the root data folder.
+     * @param storage The data storage of the overworld.
+     */
+    protected void prepareFolder(DimensionDataStorage storage) {
+        Path folder = storage.getDataFile(getName(0)).toPath().getParent();
+        try {
+            Files.createDirectories(folder);
+        } catch (IOException e) {
+            IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not create the store folder " + folder + ": " + e.getMessage());
+            return;
+        }
+        IOUtilities.withIOWorker(() -> IOUtilities.tryCleanupTempFiles(folder, null));
     }
 
     public StoreRegistry getRegistry() {
@@ -188,7 +218,7 @@ public class StoreManager {
         String name = getName(id);
         DimensionDataStorage storage = getStorage();
         return getRegistry().get(id) != null || storage.cache.get(name) != null
-                || unloadedNames.contains(name) || storage.getDataFile(name).exists();
+                || unloadedNames.contains(name) || deleted.contains(id) || storage.getDataFile(name).exists();
     }
 
     protected StoreMeta createMeta(PersistedStore<?, ?> data, StoreOwner owner) {
@@ -256,23 +286,27 @@ public class StoreManager {
     /**
      * Permanently delete a store, such as an empty store of a battery that was broken.
      * Holders of this store must not use it anymore.
+     * Its file is deleted by NeoForge's IO worker, after pending saves.
      * @param id A store id.
      */
     public void delete(int id) {
         loaded.remove(id);
         references.remove(id);
         unreferencedSince.remove(id);
+        deleted.add(id);
         String name = getName(id);
         DimensionDataStorage storage = getStorage();
         storage.cache.remove(name);
         unloadedNames.remove(name);
-        // Pending asynchronous writes of this store must not recreate its file
-        IOUtilities.waitUntilIOWorkerComplete();
-        try {
-            Files.deleteIfExists(storage.getDataFile(name).toPath());
-        } catch (IOException e) {
-            IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not delete the file of store " + id + ": " + e.getMessage());
-        }
+        Path file = storage.getDataFile(name).toPath();
+        // The IO worker runs tasks in order, so pending writes of this store can not recreate its file
+        IOUtilities.withIOWorker(() -> {
+            try {
+                Files.deleteIfExists(file);
+            } catch (IOException e) {
+                IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not delete the file of store " + id + ": " + e.getMessage());
+            }
+        });
         getRegistry().remove(id);
     }
 
@@ -510,6 +544,10 @@ public class StoreManager {
     protected StoreSavedData getSavedData(int id) {
         StoreSavedData data = loaded.get(id);
         if (data == null) {
+            if (deleted.contains(id)) {
+                // Its file may still exist until the IO worker deletes it
+                return null;
+            }
             String name = getName(id);
             if (unloadedNames.remove(name)) {
                 // Unloaded stores are written asynchronously, so that write must finish before reading it again
