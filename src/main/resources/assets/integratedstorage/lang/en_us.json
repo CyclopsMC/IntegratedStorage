@@ -102,5 +102,7 @@
   "info_book.integratedstorage.tutorials.filtering.text1": "A battery can be limited to certain items or fluids with a predicate. For example, in the &lLogic Programmer&r, select the &oOperator&r value type, choose &oItem Is Fuel&r, and write it to a variable card.",
   "info_book.integratedstorage.tutorials.filtering.text2": "Insert it in the &ofilter&r slot in the settings of an &lItem Battery&r. The battery then only accepts fuel.",
   "command.integratedstorage.testbattery.given": "Gave %s to %s with %s types, holding %s of %s",
-  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery"
+  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery",
+  "command.integratedstorage.testbattery.unknown": "Unknown battery type %s",
+  "command.integratedstorage.testbattery.no_battery": "There is no battery of battery type %s"
 }

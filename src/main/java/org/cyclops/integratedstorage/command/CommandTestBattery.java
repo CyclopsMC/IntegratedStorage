@@ -6,29 +6,19 @@ import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.world.item.EnchantedBookItem;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackLinkedSet;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.Potion;
-import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentInstance;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraft.world.level.block.Block;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -47,59 +37,66 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * Gives a filled battery with many types, for testing large networks.
+ * The types are the known prototypes of a battery type, see {@link IBatteryType#getKnownPrototypes}.
  * @author rubensworks
  */
 public class CommandTestBattery {
 
     public static final long DEFAULT_AMOUNT = 1000;
 
-    public static final Kind<ItemStack, Integer> ITEM = new Kind<>("item", () -> IngredientComponent.ITEMSTACK,
-            () -> RegistryEntries.BLOCK_ITEM_BATTERY.get(), CommandTestBattery::getItemPrototypes);
-    public static final Kind<FluidStack, Integer> FLUID = new Kind<>("fluid", () -> IngredientComponent.FLUIDSTACK,
-            () -> RegistryEntries.BLOCK_FLUID_BATTERY.get(), level -> getFluidPrototypes());
+    private static final DynamicCommandExceptionType ERROR_UNKNOWN_TYPE = new DynamicCommandExceptionType(
+            id -> Component.translatable("command.integratedstorage.testbattery.unknown", String.valueOf(id)));
+    private static final DynamicCommandExceptionType ERROR_NO_BATTERY = new DynamicCommandExceptionType(
+            id -> Component.translatable("command.integratedstorage.testbattery.no_battery", String.valueOf(id)));
 
     public static LiteralArgumentBuilder<CommandSourceStack> make() {
         return Commands.literal("testbattery")
                 .requires(source -> source.hasPermission(2))
-                .then(make(ITEM))
-                .then(make(FLUID));
+                .then(Commands.argument("battery_type", ResourceLocationArgument.id())
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
+                                BatteryTypeRegistry.getInstance().getBatteryTypes().stream().map(IBatteryType::getId), builder))
+                        .executes(context -> give(context, Integer.MAX_VALUE, DEFAULT_AMOUNT, null, null))
+                        .then(Commands.argument("types", IntegerArgumentType.integer(1))
+                                .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
+                                        DEFAULT_AMOUNT, null, null))
+                                .then(Commands.argument("amount", LongArgumentType.longArg(1))
+                                        .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
+                                                LongArgumentType.getLong(context, "amount"), null, null))
+                                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                                .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
+                                                        LongArgumentType.getLong(context, "amount"), LongArgumentType.getLong(context, "seed"), null))
+                                                .then(Commands.argument("player", EntityArgument.player())
+                                                        .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
+                                                                LongArgumentType.getLong(context, "amount"), LongArgumentType.getLong(context, "seed"),
+                                                                EntityArgument.getPlayer(context, "player"))))))));
     }
 
-    protected static LiteralArgumentBuilder<CommandSourceStack> make(Kind<?, ?> kind) {
-        return Commands.literal(kind.name())
-                .executes(context -> give(context, kind, Integer.MAX_VALUE, DEFAULT_AMOUNT, null, null))
-                .then(Commands.argument("types", IntegerArgumentType.integer(1))
-                        .executes(context -> give(context, kind, IntegerArgumentType.getInteger(context, "types"),
-                                DEFAULT_AMOUNT, null, null))
-                        .then(Commands.argument("amount", LongArgumentType.longArg(1))
-                                .executes(context -> give(context, kind, IntegerArgumentType.getInteger(context, "types"),
-                                        LongArgumentType.getLong(context, "amount"), null, null))
-                                .then(Commands.argument("seed", LongArgumentType.longArg())
-                                        .executes(context -> give(context, kind, IntegerArgumentType.getInteger(context, "types"),
-                                                LongArgumentType.getLong(context, "amount"), LongArgumentType.getLong(context, "seed"), null))
-                                        .then(Commands.argument("player", EntityArgument.player())
-                                                .executes(context -> give(context, kind, IntegerArgumentType.getInteger(context, "types"),
-                                                        LongArgumentType.getLong(context, "amount"), LongArgumentType.getLong(context, "seed"),
-                                                        EntityArgument.getPlayer(context, "player")))))));
+    protected static int give(CommandContext<CommandSourceStack> context, int types, long amount,
+                              @Nullable Long seed, @Nullable ServerPlayer player) throws CommandSyntaxException {
+        ResourceLocation id = ResourceLocationArgument.getId(context, "battery_type");
+        IBatteryType<?, ?> batteryType = BatteryTypeRegistry.getInstance().getBatteryType(id);
+        if (batteryType == null) {
+            throw ERROR_UNKNOWN_TYPE.create(id);
+        }
+        BlockIngredientBattery block = getBatteryBlock(batteryType);
+        if (block == null) {
+            throw ERROR_NO_BATTERY.create(id);
+        }
+        return give(context.getSource(), batteryType, block, types, amount, seed, player);
     }
 
-    protected static <T, M> int give(CommandContext<CommandSourceStack> context, Kind<T, M> kind, int types, long amount,
-                                     @Nullable Long seed, @Nullable ServerPlayer player) throws CommandSyntaxException {
-        CommandSourceStack source = context.getSource();
+    protected static <T, M> int give(CommandSourceStack source, IBatteryType<T, M> batteryType, BlockIngredientBattery block,
+                                     int types, long amount, @Nullable Long seed, @Nullable ServerPlayer player) throws CommandSyntaxException {
         ServerPlayer target = player != null ? player : source.getPlayerOrException();
-        ItemStack itemStack = createBattery(source.getLevel(), kind, types, amount, seed);
+        ItemStack itemStack = createBattery(source.getLevel(), batteryType, block, types, amount, seed);
         if (itemStack.isEmpty()) {
             source.sendFailure(Component.translatable("command.integratedstorage.testbattery.empty"));
             return 0;
         }
 
-        IBatteryType<T, M> batteryType = BatteryTypeRegistry.getInstance().getBatteryType(kind.component().get());
         ContentSummary summary = itemStack.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
         int typeCount = summary.typeCount();
         String typeText = String.format(Locale.ROOT, "%,d", typeCount);
@@ -118,9 +115,24 @@ public class CommandTestBattery {
     }
 
     /**
+     * @param batteryType A battery type.
+     * @return The non-creative battery block of the given type, or null if there is none.
+     */
+    @Nullable
+    public static BlockIngredientBattery getBatteryBlock(IBatteryType<?, ?> batteryType) {
+        for (Block block : BuiltInRegistries.BLOCK) {
+            if (block instanceof BlockIngredientBattery battery && battery.getBatteryType() == batteryType && !battery.isCreative()) {
+                return battery;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Create a battery item with a new store, like the item of a broken battery.
-     * @param level The level to take the available types from.
-     * @param kind The kind of battery.
+     * @param level The level to take the known prototypes from.
+     * @param batteryType The battery type.
+     * @param block The battery block.
      * @param types The maximum number of types.
      * @param amount The amount per type, or the maximum random amount per type if a seed is given.
      * @param seed The seed for picking types and amounts, or null to take the first types with a fixed amount.
@@ -128,9 +140,9 @@ public class CommandTestBattery {
      * @param <T> The instance type.
      * @param <M> The matching condition parameter.
      */
-    public static <T, M> ItemStack createBattery(ServerLevel level, Kind<T, M> kind, int types, long amount, @Nullable Long seed) {
-        IBatteryType<T, M> batteryType = BatteryTypeRegistry.getInstance().getBatteryType(kind.component().get());
-        List<T> candidates = new ArrayList<>(kind.prototypes().apply(level));
+    public static <T, M> ItemStack createBattery(ServerLevel level, IBatteryType<T, M> batteryType, BlockIngredientBattery block,
+                                                 int types, long amount, @Nullable Long seed) {
+        List<T> candidates = new ArrayList<>(batteryType.getKnownPrototypes(level));
         candidates.removeIf(prototype -> !batteryType.canStore(prototype));
         Random random = seed == null ? null : new Random(seed);
         if (random != null) {
@@ -146,7 +158,7 @@ public class CommandTestBattery {
             amounts[i] = random == null ? amount : 1 + random.nextLong(amount);
         }
         long capacity = Math.max(batteryType.getBaseCapacity(), getRequiredCapacity(batteryType.getCapacityPolicy(), prototypes, amounts));
-        return createBattery(batteryType, kind.block().get(), prototypes, amounts, capacity);
+        return createBattery(batteryType, block, prototypes, amounts, capacity);
     }
 
     /**
@@ -197,75 +209,6 @@ public class CommandTestBattery {
             capacity = LongMath.saturatedAdd(capacity, LongMath.saturatedAdd(cost, policy.getTypeOverhead()));
         }
         return capacity;
-    }
-
-    /**
-     * @param level The level whose features and registries are used.
-     * @return All items, each followed by its variants with data components: damaged and named tools, potions and enchanted books.
-     */
-    public static List<ItemStack> getItemPrototypes(ServerLevel level) {
-        FeatureFlagSet features = level.enabledFeatures();
-        List<Holder.Reference<Potion>> potions = BuiltInRegistries.POTION.holders()
-                .filter(potion -> potion.value().isEnabled(features))
-                .toList();
-        List<Holder.Reference<Enchantment>> enchantments = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .holders()
-                .toList();
-
-        // Default instances can have data components too, such as the water of potions
-        Set<ItemStack> prototypes = ItemStackLinkedSet.createTypeAndComponentsSet();
-        for (Item item : BuiltInRegistries.ITEM) {
-            if (item == Items.AIR || !item.isEnabled(features)) {
-                continue;
-            }
-            ItemStack prototype = item.getDefaultInstance();
-            prototypes.add(prototype);
-            if (prototype.isDamageableItem()) {
-                ItemStack damaged = prototype.copy();
-                damaged.setDamageValue(Math.max(1, prototype.getMaxDamage() / 2));
-                prototypes.add(damaged);
-                ItemStack named = prototype.copy();
-                named.set(DataComponents.CUSTOM_NAME, Component.literal("Test"));
-                prototypes.add(named);
-            }
-            if (prototype.has(DataComponents.POTION_CONTENTS)) {
-                for (Holder<Potion> potion : potions) {
-                    prototypes.add(PotionContents.createItemStack(item, potion));
-                }
-            }
-            if (item == Items.ENCHANTED_BOOK) {
-                for (Holder<Enchantment> enchantment : enchantments) {
-                    prototypes.add(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(enchantment, enchantment.value().getMaxLevel())));
-                }
-            }
-        }
-        return new ArrayList<>(prototypes);
-    }
-
-    /**
-     * @return Each source fluid.
-     */
-    public static List<FluidStack> getFluidPrototypes() {
-        List<FluidStack> prototypes = new ArrayList<>();
-        for (Fluid fluid : BuiltInRegistries.FLUID) {
-            if (fluid != Fluids.EMPTY && fluid.isSource(fluid.defaultFluidState())) {
-                prototypes.add(new FluidStack(fluid, 1));
-            }
-        }
-        return prototypes;
-    }
-
-    /**
-     * A kind of battery that this command can give.
-     * @param name The name in the command.
-     * @param component The ingredient component.
-     * @param block The non-creative battery block.
-     * @param prototypes The prototypes that can be put in the battery, in a fixed order.
-     * @param <T> The instance type.
-     * @param <M> The matching condition parameter.
-     */
-    public static record Kind<T, M>(String name, Supplier<IngredientComponent<T, M>> component, Supplier<BlockIngredientBattery> block,
-                                    Function<ServerLevel, List<T>> prototypes) {
     }
 
 }
