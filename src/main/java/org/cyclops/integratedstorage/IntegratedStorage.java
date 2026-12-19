@@ -89,6 +89,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerStopped);
         NeoForge.EVENT_BUS.addListener(StoreManager::onServerTick);
+        NeoForge.EVENT_BUS.addListener(StoreManager::onLevelSave);
         NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerTick);
         NeoForge.EVENT_BUS.addListener(BatteryItemChanges::onServerStopped);
         modEventBus.addListener(this::onSetup);

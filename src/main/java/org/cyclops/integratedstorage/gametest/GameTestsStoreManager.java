@@ -3,6 +3,7 @@ package org.cyclops.integratedstorage.gametest;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -123,6 +124,36 @@ public class GameTestsStoreManager {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testCreatedIdsSurviveCrash(GameTestHelper helper) {
+        StoreManager manager = newManager(helper);
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file written on creation");
+
+        // Simulate a crash before the next full save, which loses the registry entry, the cached store and the counter value
+        manager.getRegistry().remove(id);
+        getStorage(helper).cache.remove(StoreManager.getName(id));
+        int free = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
+        IntIterator counter = IntList.of(id, free).iterator();
+        StoreManager restarted = new StoreManager(helper.getLevel().getServer()) {
+            @Override
+            protected int nextCounterValue() {
+                return counter.nextInt();
+            }
+        };
+        helper.assertValueEqual(restarted.create(IngredientComponent.ITEMSTACK, 1000), free, "id of the lost store is not reused");
+
+        // A battery in a chunk that was saved before the crash still gets its own store
+        BlockPos pos = helper.absolutePos(BlockPos.ZERO);
+        helper.assertValueEqual(restarted.claimForBlock(id, helper.getLevel().dimension(), pos), id, "block keeps its store");
+        helper.assertTrue(restarted.get(id, IngredientComponent.ITEMSTACK) != null, "store loaded from its file");
+        helper.assertValueEqual(restarted.getMeta(id).owner(), new StoreOwner.Block(helper.getLevel().dimension(), pos), "store registered again");
+        restarted.delete(id);
+        restarted.delete(free);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testSaveAndReload(GameTestHelper helper) {
         StoreManager manager = newManager(helper);
         int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
@@ -166,9 +197,8 @@ public class GameTestsStoreManager {
         StoreManager manager = newManager(helper);
         int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
         StoreSavedData data = getStorage(helper).get(StoreSavedData.FACTORY, StoreManager.getName(id));
-        helper.assertTrue(data != null && data.isDirty(), "new stores are dirty");
+        helper.assertTrue(data != null && !data.isDirty(), "new stores are saved right away");
 
-        data.setDirty(false);
         IIngredientStore<ItemStack, Integer> store = manager.get(id, IngredientComponent.ITEMSTACK);
         store.insert(new ItemStack(Items.STONE, 10), true);
         store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 10, false);
@@ -265,6 +295,8 @@ public class GameTestsStoreManager {
         // The asynchronous write of the unload is still pending
         manager.unloadIfUnused(id);
         manager.delete(id);
+        manager.onSaved();
+        manager.deleteSavedFiles();
         IOUtilities.waitUntilIOWorkerComplete();
         helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after the pending write");
         helper.assertTrue(manager.get(id) == null, "store is gone");
@@ -281,10 +313,67 @@ public class GameTestsStoreManager {
         helper.assertTrue(getStoreFile(helper, id).exists(), "file exists before deleting");
 
         manager.delete(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file is kept until the next save");
         helper.assertTrue(manager.get(id) == null, "store is gone before its file is deleted");
         helper.assertTrue(!manager.isLoaded(id), "not loaded");
+
+        manager.deleteSavedFiles();
         IOUtilities.waitUntilIOWorkerComplete();
-        helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted");
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file is kept without a save");
+        manager.onSaved();
+        int deletedAfterSave = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.delete(deletedAfterSave);
+        manager.deleteSavedFiles();
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after a save");
+        helper.assertTrue(getStoreFile(helper, deletedAfterSave).exists(), "file of a store that was deleted after the save is kept");
+        manager.onSaved();
+        manager.deleteSavedFiles();
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testFullSaveDeletesFiles(GameTestHelper helper) {
+        StoreManager manager = StoreManager.getInstance();
+        int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.delete(id);
+        IOUtilities.waitUntilIOWorkerComplete();
+        helper.assertTrue(getStoreFile(helper, id).exists(), "file is kept until the next save");
+
+        helper.getLevel().getServer().saveEverything(true, false, true);
+        // The file is deleted at the end of the tick
+        helper.runAfterDelay(1, () -> {
+            IOUtilities.waitUntilIOWorkerComplete();
+            helper.assertTrue(!getStoreFile(helper, id).exists(), "file is deleted after the save");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testMergedStoresSurviveCrash(GameTestHelper helper) {
+        StoreManager manager = newManager(helper);
+        int a = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.get(a, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 10), false);
+        int b = manager.create(IngredientComponent.ITEMSTACK, 1000);
+        manager.get(b, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.DIRT, 5), false);
+        // Stand-in for the full save before the merge
+        manager.unloadIfUnused(a);
+        manager.unloadIfUnused(b);
+        int merged = manager.merge(IntList.of(a, b), IngredientComponent.ITEMSTACK, 2000);
+        IOUtilities.waitUntilIOWorkerComplete();
+
+        // A crash before the next full save restores the battery items that were merged
+        StoreManager restarted = newManager(helper);
+        IIngredientStore<ItemStack, Integer> storeA = restarted.get(a, IngredientComponent.ITEMSTACK);
+        IIngredientStore<ItemStack, Integer> storeB = restarted.get(b, IngredientComponent.ITEMSTACK);
+        helper.assertTrue(storeA != null && storeA.getSlotQuantity(0) == 10, "first merged store is kept");
+        helper.assertTrue(storeB != null && storeB.getSlotQuantity(0) == 5, "second merged store is kept");
+        restarted.delete(a);
+        restarted.delete(b);
+        restarted.delete(merged);
+        restarted.onSaved();
+        restarted.deleteSavedFiles();
         helper.succeed();
     }
 
