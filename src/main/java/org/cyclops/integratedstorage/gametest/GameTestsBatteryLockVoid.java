@@ -451,7 +451,7 @@ public class GameTestsBatteryLockVoid {
         itemStack.set(RegistryEntries.COMPONENT_LOCKED_TYPES, lockedTo(Items.STONE, Items.DIRT));
         itemStack.set(RegistryEntries.COMPONENT_VOID_OVERFLOW, Unit.INSTANCE);
         List<String> lines = GameTestsBatteryItem.tooltip(itemStack);
-        helper.assertTrue(lines.contains("tooltip.integratedstorage.battery.locked()"), "locked line in " + lines);
+        helper.assertTrue(lines.contains("tooltip.integratedstorage.battery.locked.integratedstorage.item()"), "locked line in " + lines);
         helper.assertTrue(lines.contains("tooltip.integratedstorage.battery.void_overflow()"), "void overflow line in " + lines);
         helper.succeed();
     }

@@ -36,6 +36,7 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -138,8 +139,8 @@ public class ItemBlockIngredientBattery extends BlockItem {
             lines.add(Component.translatable("tooltip.integratedstorage.battery.empty").withStyle(ChatFormatting.GRAY));
         } else if (summary != null) {
             // Pending stores may share types, so their sum is an upper bound
-            lines.add(Component.translatable(pending ? "tooltip.integratedstorage.battery.types_estimate" : "gui.integratedstorage.battery.types",
-                    summary.typeCount()).withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable(getBatteryType().getTranslationKey(pending ? "tooltip.integratedstorage.battery.types_estimate" : "gui.integratedstorage.battery.types"),
+                    String.format(Locale.ROOT, "%,d", summary.typeCount())).withStyle(ChatFormatting.GRAY));
         }
 
         int priority = itemStack.getOrDefault(RegistryEntries.COMPONENT_PRIORITY, BlockEntityIngredientBattery.DEFAULT_PRIORITY);
@@ -151,7 +152,7 @@ public class ItemBlockIngredientBattery extends BlockItem {
             lines.add(Component.translatable("tooltip.integratedstorage.battery.channel", channel).withStyle(ChatFormatting.GRAY));
         }
         if (itemStack.has(RegistryEntries.COMPONENT_LOCKED_TYPES) && !isCreative()) {
-            lines.add(Component.translatable("tooltip.integratedstorage.battery.locked").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable(getBatteryType().getTranslationKey("tooltip.integratedstorage.battery.locked")).withStyle(ChatFormatting.GRAY));
         }
         if (itemStack.has(RegistryEntries.COMPONENT_VOID_OVERFLOW) && !isCreative()) {
             lines.add(Component.translatable("tooltip.integratedstorage.battery.void_overflow").withStyle(ChatFormatting.GRAY));

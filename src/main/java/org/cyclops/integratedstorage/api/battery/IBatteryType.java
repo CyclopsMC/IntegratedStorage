@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.api.battery;
 
 import com.mojang.serialization.Codec;
+import net.minecraft.locale.Language;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -92,5 +93,17 @@ public interface IBatteryType<T, M> {
      * @return The name of the prototype, which is also available on the server.
      */
     public Component getName(T prototype);
+
+    /**
+     * Battery texts about types, such as "Types: %s", can be translated per battery type,
+     * under the base key followed by "." and the language key of {@link #getId()},
+     * such as "gui.integratedstorage.battery.types.integratedstorage.item".
+     * @param baseKey A translation key of Integrated Storage.
+     * @return The translation key for this battery type, or the base key if it is not translated.
+     */
+    public default String getTranslationKey(String baseKey) {
+        String key = baseKey + "." + getId().toLanguageKey();
+        return Language.getInstance().has(key) ? key : baseKey;
+    }
 
 }
