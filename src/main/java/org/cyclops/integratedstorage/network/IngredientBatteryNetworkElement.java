@@ -15,7 +15,8 @@ import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngredients;
 import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
-import org.cyclops.integrateddynamics.core.network.NetworkElementBase;
+import org.cyclops.integrateddynamics.core.network.ConsumingNetworkElementBase;
+import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 
 import javax.annotation.Nullable;
@@ -26,7 +27,7 @@ import java.util.Optional;
  * Adds the storage of a battery as a position to the ingredient network of the battery's component.
  * @author rubensworks
  */
-public class IngredientBatteryNetworkElement extends NetworkElementBase implements IPositionedAddonNetworkElement,
+public class IngredientBatteryNetworkElement extends ConsumingNetworkElementBase implements IPositionedAddonNetworkElement,
         IEventListenableNetworkElement<BlockEntityIngredientBattery> {
 
     private final DimPos pos;
@@ -54,9 +55,15 @@ public class IngredientBatteryNetworkElement extends NetworkElementBase implemen
         return 0;
     }
 
+    // Batteries are only ticked when they use energy, so they cost nothing by default
     @Override
     public boolean isUpdate() {
-        return false;
+        return org.cyclops.integrateddynamics.GeneralConfig.energyConsumptionMultiplier > 0 && getConsumptionRate() > 0;
+    }
+
+    @Override
+    public int getConsumptionRate() {
+        return GeneralConfig.batteryBaseConsumption;
     }
 
     @Override
