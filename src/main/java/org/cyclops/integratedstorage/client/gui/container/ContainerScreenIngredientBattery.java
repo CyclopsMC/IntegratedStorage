@@ -24,6 +24,7 @@ import org.cyclops.integratedstorage.item.BatteryTooltip;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Gui for the network settings and a summary of the contents of a battery.
@@ -93,9 +94,11 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
             // Right aligned on the row of the type count
             int y = topPos + getTypesY() - 3;
             addRenderableWidget(new ToggleButton(leftPos + 166 - 2 * TOGGLE_SIZE, y,
-                    getMenu().getLockedValueId(), "gui.integratedstorage.battery.locked", ICON_LOCK_U));
+                    getMenu().getLockedValueId(), getMenu().getBatteryType().getTranslationKey("gui.integratedstorage.battery.locked"),
+                    "gui.integratedstorage.battery.locked.info", ICON_LOCK_U));
             addRenderableWidget(new ToggleButton(leftPos + 168 - TOGGLE_SIZE, y,
-                    getMenu().getVoidOverflowValueId(), "gui.integratedstorage.battery.void_overflow", ICON_VOID_U));
+                    getMenu().getVoidOverflowValueId(), "gui.integratedstorage.battery.void_overflow",
+                    "gui.integratedstorage.battery.void_overflow.info", ICON_VOID_U));
         }
     }
 
@@ -192,8 +195,8 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
             }
         }
         if (summary.typeCount() > shown && shown < STRIP_CELLS && isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY)) {
-            return List.of(Component.translatable("gui.integratedstorage.battery.more_types",
-                    String.format("%,d", summary.typeCount() - shown)));
+            return List.of(Component.translatable(getMenu().getBatteryType().getTranslationKey("gui.integratedstorage.battery.more_types"),
+                    String.format(Locale.ROOT, "%,d", summary.typeCount() - shown)));
         }
         return null;
     }
@@ -233,7 +236,8 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
     @Override
     protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
         super.renderLabels(guiGraphics, mouseX, mouseY);
-        guiGraphics.drawString(font, Component.translatable("gui.integratedstorage.battery.types", getMenu().getTypeCount()), 8, getTypesY(), COLOR_TEXT, false);
+        guiGraphics.drawString(font, Component.translatable(getMenu().getBatteryType().getTranslationKey("gui.integratedstorage.battery.types"),
+                String.format(Locale.ROOT, "%,d", getMenu().getTypeCount())), 8, getTypesY(), COLOR_TEXT, false);
         Slot filterSlot = getMenu().getFilterSlot();
         if (filterSlot.isActive()) {
             displayErrors.drawForeground(guiGraphics.pose(), getMenu().getFilterErrors(), STATUS_ERROR_X, filterSlot.y + 1, mouseX, mouseY, this, leftPos, topPos);
@@ -247,14 +251,16 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
 
         private final int valueId;
         private final String translationKey;
+        private final String infoTranslationKey;
         private final int iconU;
         @Nullable
         private Boolean tooltipState;
 
-        public ToggleButton(int x, int y, int valueId, String translationKey, int iconU) {
+        public ToggleButton(int x, int y, int valueId, String translationKey, String infoTranslationKey, int iconU) {
             super(x, y, TOGGLE_SIZE, TOGGLE_SIZE, Component.translatable(translationKey));
             this.valueId = valueId;
             this.translationKey = translationKey;
+            this.infoTranslationKey = infoTranslationKey;
             this.iconU = iconU;
         }
 
@@ -274,7 +280,7 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
                 tooltipState = on;
                 setTooltip(Tooltip.create(Component.translatable(translationKey).append(": ")
                         .append(Component.translatable(on ? "options.on" : "options.off"))
-                        .append("\n").append(Component.translatable(translationKey + ".info").withStyle(ChatFormatting.GRAY))));
+                        .append("\n").append(Component.translatable(infoTranslationKey).withStyle(ChatFormatting.GRAY))));
             }
             guiGraphics.blit(getGuiTexture(), getX(), getY(), TOGGLE_U + (on ? TOGGLE_SIZE : 0), TOGGLE_V, TOGGLE_SIZE, TOGGLE_SIZE);
             guiGraphics.blit(getGuiTexture(), getX() + 2, getY() + 2, iconU + (on ? ICON_SIZE : 0), TOGGLE_V, ICON_SIZE, ICON_SIZE);
