@@ -24,6 +24,7 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageHandler;
+import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -337,7 +338,7 @@ public class GameTestsBatteryItemCapabilities {
         helper.assertTrue(!battery.has(RegistryEntries.COMPONENT_STORE_ID), "no store yet");
         helper.assertTrue(battery.has(RegistryEntries.COMPONENT_STAGED_CHANGES), "staged changes");
         helper.assertTrue(handler.getFluidInTank(0).getAmount() == 700, "contents include staged changes");
-        helper.assertValueEqual(handler.getTankCapacity(1), 16000 - 700, "capacity includes staged changes");
+        helper.assertValueEqual(handler.getTankCapacity(1), GeneralConfig.fluidBatteryCapacity - 700, "capacity includes staged changes");
 
         // In a player's inventory, the item itself is used, so its changes are applied
         FakePlayer player = holding(helper, battery);
