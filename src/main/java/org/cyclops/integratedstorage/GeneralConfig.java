@@ -20,13 +20,16 @@ public class GeneralConfig extends DummyConfig {
     public static int itemBatteryCapacity = 4096;
 
     @ConfigurableProperty(category = "general", comment = "The capacity (in mB) of a new fluid battery.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
-    public static int fluidBatteryCapacity = 16000;
+    public static int fluidBatteryCapacity = 256000;
 
     @ConfigurableProperty(category = "general", comment = "The capacity that each distinct item type takes up in item batteries, on top of item count.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
     public static int itemBatteryTypeOverhead = 0;
 
     @ConfigurableProperty(category = "general", comment = "The capacity (in mB) that each distinct fluid type takes up in fluid batteries, on top of fluid amount.", minimalValue = 0, requiresWorldRestart = true, configLocation = ModConfig.Type.SERVER)
     public static int fluidBatteryTypeOverhead = 0;
+
+    @ConfigurableProperty(category = "general", comment = "The base energy usage of a battery in a network, which is multiplied by the energy usage multiplier of Integrated Dynamics.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
+    public static int batteryBaseConsumption = 2;
 
     @ConfigurableProperty(category = "general", comment = "The number of minutes after which stores that are not used by any loaded battery are unloaded from memory. 0 disables unloading.", minimalValue = 0, configLocation = ModConfig.Type.SERVER)
     public static int unusedStoreUnloadMinutes = 0;
