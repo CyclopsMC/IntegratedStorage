@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Renders a capsule-style a battery.
+ * Renders a capsule-style battery.
  * @param <T> The instance type.
  * @author rubensworks
  */

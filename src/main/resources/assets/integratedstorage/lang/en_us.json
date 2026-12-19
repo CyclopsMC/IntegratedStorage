@@ -60,5 +60,7 @@
   "aspect.integratedstorage.read.double.fluid.batteryfillratio.info": "The used capacity of the battery divided by its capacity",
 
   "command.integratedstorage.testbattery.given": "Gave %s to %s with %s types, holding %s of %s",
-  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery"
+  "command.integratedstorage.testbattery.empty": "There are no types to put in the battery",
+  "command.integratedstorage.testbattery.unknown": "Unknown battery type %s",
+  "command.integratedstorage.testbattery.no_battery": "There is no battery of battery type %s"
 }
