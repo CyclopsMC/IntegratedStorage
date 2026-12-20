@@ -38,6 +38,7 @@
     <section name="info_book.integratedstorage.upgrading">
         <paragraph>info_book.integratedstorage.upgrading.text1</paragraph>
         <paragraph>info_book.integratedstorage.upgrading.text2</paragraph>
+        <paragraph>info_book.integratedstorage.upgrading.text3</paragraph>
     </section>
 
     <section name="info_book.integratedstorage.lock_void">

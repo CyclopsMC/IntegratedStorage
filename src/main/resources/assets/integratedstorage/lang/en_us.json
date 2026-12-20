@@ -90,6 +90,7 @@
   "info_book.integratedstorage.upgrading": "Upgrading",
   "info_book.integratedstorage.upgrading.text1": "Combine batteries of the same kind in a crafting grid to make one battery with their combined capacity and contents.",
   "info_book.integratedstorage.upgrading.text2": "A placed battery can also absorb batteries of the same kind, which avoids you having to break the battery first and place it in a crafting grid. Insert other batteries in the &oabsorb&r slot of a battery's GUI to add their capacity and contents to it.",
+  "info_book.integratedstorage.upgrading.text3": "The &oabsorb&r slot accepts a full stack of batteries at once, which makes it easy to build high-capacity batteries.",
   "info_book.integratedstorage.lock_void": "Locking and Voiding",
   "info_book.integratedstorage.lock_void.text1": "When &oLock item types&r or &oLock fluid types&r is enabled in the settings, a battery only accepts the types it held when it was locked, even after they have all been taken out. A locked empty battery accepts nothing. Types must match exactly, including names, enchantments and other data.",
   "info_book.integratedstorage.lock_void.text2": "When &oVoid overflow&r is enabled, a full battery destroys what is inserted of the types it holds or has locked, instead of refusing it. Other types are never destroyed.",
