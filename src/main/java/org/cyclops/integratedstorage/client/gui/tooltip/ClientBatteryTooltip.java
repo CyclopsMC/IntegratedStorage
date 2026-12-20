@@ -16,15 +16,13 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Renders the largest entries of a battery item in a grid of bundle slots, with their quantities.
+ * Renders the largest entries of a battery item in a grid of slots, with their quantities.
  * @author rubensworks
  */
 public class ClientBatteryTooltip implements ClientTooltipComponent {
 
-    private static final Identifier BACKGROUND_SPRITE = Identifier.withDefaultNamespace("container/bundle/background");
-    private static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/bundle/slot");
+    private static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot");
     private static final int SLOT_SIZE = 18;
-    private static final int SLOT_SPRITE_HEIGHT = 20;
     private static final int MARGIN_Y = 4;
 
     private final BatteryTooltip tooltip;
@@ -35,34 +33,24 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
 
     @Override
     public int getHeight(Font font) {
-        return getBackgroundHeight() + MARGIN_Y;
+        return tooltip.getRows() * SLOT_SIZE + MARGIN_Y;
     }
 
     @Override
     public int getWidth(Font font) {
-        return getBackgroundWidth();
-    }
-
-    protected int getBackgroundWidth() {
-        return tooltip.getColumns() * SLOT_SIZE + 2;
-    }
-
-    protected int getBackgroundHeight() {
-        return tooltip.getRows() * SLOT_SIZE + 2;
+        return tooltip.getColumns() * SLOT_SIZE;
     }
 
     @Override
     public void extractImage(Font font, int x, int y, int w, int h, GuiGraphicsExtractor guiGraphics) {
-        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, BACKGROUND_SPRITE, x, y, getBackgroundWidth(), getBackgroundHeight());
         IBatteryTypeClient<?> client = getBatteryTypeClient();
         List<? extends ContentSummary.Entry<?>> entries = tooltip.summary().top().entries();
         int shown = tooltip.getShownEntries();
         int columns = tooltip.getColumns();
         for (int cell = 0; cell < columns * tooltip.getRows(); cell++) {
-            int slotX = x + 1 + (cell % columns) * SLOT_SIZE;
-            int slotY = y + 1 + (cell / columns) * SLOT_SIZE;
-            // Without the transparent rows below the slot sprite, so that rows are spaced like columns
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, SLOT_SIZE, SLOT_SPRITE_HEIGHT, 0, 0, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
+            int slotX = x + (cell % columns) * SLOT_SIZE;
+            int slotY = y + (cell / columns) * SLOT_SIZE;
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
             if (cell < shown) {
                 if (client != null) {
                     renderEntry(guiGraphics, client, entries.get(cell), slotX + 1, slotY + 1);
