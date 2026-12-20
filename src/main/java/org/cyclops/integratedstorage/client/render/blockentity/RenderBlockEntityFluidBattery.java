@@ -1,10 +1,12 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.FluidModel;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.minecraft.util.LightCoordsUtil;
+import net.neoforged.neoforge.client.fluid.FluidTintSource;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.integratedstorage.Reference;
 
@@ -21,19 +23,24 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityCapsuleBatte
         super(TEXTURE_GLASS);
     }
 
+    protected FluidModel getFluidModel(FluidStack fluidStack) {
+        return Minecraft.getInstance().getModelManager().getFluidStateModelSet().get(fluidStack.getFluid().defaultFluidState());
+    }
+
     @Override
     protected TextureAtlasSprite getSprite(FluidStack fluidStack) {
-        return getSprite(IClientFluidTypeExtensions.of(fluidStack.getFluid()).getStillTexture(fluidStack));
+        return getFluidModel(fluidStack).stillMaterial().sprite();
     }
 
     @Override
     protected TextureAtlasSprite getCreativeSprite(FluidStack fluidStack) {
-        return getSprite(IClientFluidTypeExtensions.of(fluidStack.getFluid()).getFlowingTexture(fluidStack));
+        return getFluidModel(fluidStack).flowingMaterial().sprite();
     }
 
     @Override
     protected int getColor(FluidStack fluidStack) {
-        int color = IClientFluidTypeExtensions.of(fluidStack.getFluid()).getTintColor(fluidStack);
+        FluidTintSource tintSource = getFluidModel(fluidStack).fluidTintSource();
+        int color = tintSource == null ? COLOR_WHITE : tintSource.colorAsStack(fluidStack);
         // Some fluids leave out the alpha of their tint
         return (color >>> 24) == 0 ? color | 0xFF000000 : color;
     }
@@ -42,7 +49,7 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityCapsuleBatte
     @Override
     protected int getLight(FluidStack fluidStack, int light) {
         int fluidLight = fluidStack.getFluidType().getLightLevel(fluidStack);
-        return fluidLight > 0 ? LightTexture.pack(Math.max(LightTexture.block(light), fluidLight), LightTexture.sky(light)) : light;
+        return fluidLight > 0 ? LightCoordsUtil.pack(Math.max(LightCoordsUtil.block(light), fluidLight), LightCoordsUtil.sky(light)) : light;
     }
 
 }

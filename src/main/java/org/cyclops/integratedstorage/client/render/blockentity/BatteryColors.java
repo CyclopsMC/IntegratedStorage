@@ -15,20 +15,20 @@ public final class BatteryColors {
     }
 
     /**
-     * @param abgrPixels Pixels in the ABGR format of native images.
+     * @param pixels ARGB pixels.
      * @return The opaque ARGB average of the pixels, weighted by their alpha, or white if no pixel is visible.
      */
-    public static int average(int[] abgrPixels) {
+    public static int average(int[] pixels) {
         long alpha = 0;
         long red = 0;
         long green = 0;
         long blue = 0;
-        for (int pixel : abgrPixels) {
-            int a = FastColor.ABGR32.alpha(pixel);
+        for (int pixel : pixels) {
+            int a = ARGB.alpha(pixel);
             alpha += a;
-            red += (long) FastColor.ABGR32.red(pixel) * a;
-            green += (long) FastColor.ABGR32.green(pixel) * a;
-            blue += (long) FastColor.ABGR32.blue(pixel) * a;
+            red += (long) ARGB.red(pixel) * a;
+            green += (long) ARGB.green(pixel) * a;
+            blue += (long) ARGB.blue(pixel) * a;
         }
         if (alpha == 0) {
             return WHITE;

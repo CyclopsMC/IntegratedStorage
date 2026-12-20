@@ -1,14 +1,14 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static org.cyclops.integratedstorage.client.render.blockentity.IconDrift.AMPLITUDE;
 import static org.cyclops.integratedstorage.client.render.blockentity.IconDrift.PERIOD_X;
 import static org.cyclops.integratedstorage.client.render.blockentity.IconDrift.PERIOD_Y;
 import static org.cyclops.integratedstorage.client.render.blockentity.IconDrift.SHRINK;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author rubensworks

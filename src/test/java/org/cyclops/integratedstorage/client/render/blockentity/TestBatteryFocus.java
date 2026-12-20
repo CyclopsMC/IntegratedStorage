@@ -1,11 +1,11 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
 import net.minecraft.core.BlockPos;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import static org.cyclops.integratedstorage.client.render.blockentity.BatteryFocus.DELAY_TICKS;
 import static org.cyclops.integratedstorage.client.render.blockentity.BatteryFocus.FADE_TICKS;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author rubensworks

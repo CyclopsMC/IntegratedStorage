@@ -1,16 +1,17 @@
 package org.cyclops.integratedstorage.client.gui.container;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
-import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
+import org.cyclops.cyclopscore.helper.IModHelpers;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.integrateddynamics.core.client.gui.container.ContainerScreenBatteryBase;
 import org.cyclops.integrateddynamics.core.client.gui.container.DisplayErrorsComponent;
@@ -47,6 +48,8 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
     private static final int ICON_LOCK_U = 200;
     private static final int ICON_VOID_U = 216;
     private static final int ICON_SIZE = 8;
+    private static final Identifier SLOT_HIGHLIGHT_BACK_SPRITE = Identifier.withDefaultNamespace("container/slot_highlight_back");
+    private static final Identifier SLOT_HIGHLIGHT_FRONT_SPRITE = Identifier.withDefaultNamespace("container/slot_highlight_front");
 
     private final DisplayErrorsComponent displayErrors = new DisplayErrorsComponent();
 
@@ -103,13 +106,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
     }
 
     @Override
-    protected void renderBg(GuiGraphics guiGraphics, float partialTicks, int mouseX, int mouseY) {
-        super.renderBg(guiGraphics, partialTicks, mouseX, mouseY);
+    public void extractBackground(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(guiGraphics, mouseX, mouseY, partialTicks);
         renderEntries(guiGraphics, mouseX, mouseY);
         renderFilterSlot(guiGraphics);
     }
 
-    protected void renderFilterSlot(GuiGraphics guiGraphics) {
+    protected void renderFilterSlot(GuiGraphicsExtractor guiGraphics) {
         Slot slot = getMenu().getFilterSlot();
         if (slot.isActive()) {
             renderSlotFrame(guiGraphics, slot);
@@ -135,16 +138,22 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
     }
 
     // The slot sprite is stretched into one panel, so that the entries are not mistaken for slots
-    protected void renderStrip(GuiGraphics guiGraphics, int x, int y) {
-        guiGraphics.blit(getGuiTexture(), x, y, SLOT_SPRITE_U, SLOT_SPRITE_V, 1, 18);
+    protected void renderStrip(GuiGraphicsExtractor guiGraphics, int x, int y) {
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, getGuiTexture(), x, y, SLOT_SPRITE_U, SLOT_SPRITE_V, 1, 18, 256, 256);
         for (int dx = 1; dx < STRIP_WIDTH - 1; dx += 16) {
-            guiGraphics.blit(getGuiTexture(), x + dx, y, SLOT_SPRITE_U + 1, SLOT_SPRITE_V, Math.min(16, STRIP_WIDTH - 1 - dx), 18);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, getGuiTexture(), x + dx, y, SLOT_SPRITE_U + 1, SLOT_SPRITE_V,
+                    Math.min(16, STRIP_WIDTH - 1 - dx), 18, 256, 256);
         }
-        guiGraphics.blit(getGuiTexture(), x + STRIP_WIDTH - 1, y, SLOT_SPRITE_U + 17, SLOT_SPRITE_V, 1, 18);
+        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, getGuiTexture(), x + STRIP_WIDTH - 1, y, SLOT_SPRITE_U + 17, SLOT_SPRITE_V, 1, 18, 256, 256);
+    }
+
+    // Like hovered slots, the back is drawn behind the contents of the cell, and the front in front of them
+    protected void renderCellHighlight(GuiGraphicsExtractor guiGraphics, int x, int y, boolean front) {
+        guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, front ? SLOT_HIGHLIGHT_FRONT_SPRITE : SLOT_HIGHLIGHT_BACK_SPRITE, x - 4, y - 4, 24, 24);
     }
 
     // The largest entries of the contents, which can not be interacted with
-    protected void renderEntries(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    protected void renderEntries(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         renderStrip(guiGraphics, leftPos + STRIP_X, topPos + getStripY());
         ContentSummary summary = getMenu().getContentSummary();
         List<? extends ContentSummary.Entry<?>> entries = summary.top().entries();
@@ -153,11 +162,15 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
         int y = topPos + getStripY() + 1;
         for (int i = 0; i < shown; i++) {
             int x = leftPos + getCellX(i);
+            boolean hovering = isHoveringCell(i, mouseX, mouseY);
+            if (hovering) {
+                renderCellHighlight(guiGraphics, x, y, false);
+            }
             if (client != null) {
                 renderEntry(guiGraphics, client, entries.get(i), x, y);
             }
-            if (isHoveringCell(i, mouseX, mouseY)) {
-                AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
+            if (hovering) {
+                renderCellHighlight(guiGraphics, x, y, true);
             }
         }
         // Like bundles, the last cell counts the types that are not shown
@@ -165,9 +178,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
             int hidden = summary.typeCount() - shown;
             String text = BatteryTooltip.getHiddenTypesText(hidden);
             int x = leftPos + getCellX(STRIP_CELLS - 1);
-            guiGraphics.drawString(font, text, x + 8 - font.width(text) / 2, y + 4, 0xFFFFFF, true);
-            if (isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY)) {
-                AbstractContainerScreen.renderSlotHighlight(guiGraphics, x, y, 0);
+            boolean hovering = isHoveringCell(STRIP_CELLS - 1, mouseX, mouseY);
+            if (hovering) {
+                renderCellHighlight(guiGraphics, x, y, false);
+            }
+            guiGraphics.text(font, text, x + 8 - font.width(text) / 2, y + 4, 0xFFFFFFFF, true);
+            if (hovering) {
+                renderCellHighlight(guiGraphics, x, y, true);
             }
         }
     }
@@ -180,8 +197,8 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
 
     // Entries of a summary belong to the battery type of the menu
     @SuppressWarnings("unchecked")
-    protected <T> void renderEntry(GuiGraphics guiGraphics, IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry, int x, int y) {
-        String quantity = isInfinite() ? null : IModHelpersNeoForge.get().getGuiHelpers().quantityToScaledString(entry.quantity());
+    protected <T> void renderEntry(GuiGraphicsExtractor guiGraphics, IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry, int x, int y) {
+        String quantity = isInfinite() ? null : IModHelpers.get().getGuiHelpers().quantityToScaledString(entry.quantity());
         client.renderPrototype(guiGraphics, (T) entry.prototype(), x, y, quantity);
     }
 
@@ -215,13 +232,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
     }
 
     @Override
-    protected void renderTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    protected void extractTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
         List<Component> cellTooltip = getHoveredCellTooltip(mouseX, mouseY);
         if (cellTooltip != null && getMenu().getCarried().isEmpty()) {
-            guiGraphics.renderComponentTooltip(font, cellTooltip, mouseX, mouseY);
+            guiGraphics.setComponentTooltipForNextFrame(font, cellTooltip, mouseX, mouseY);
             return;
         }
-        super.renderTooltip(guiGraphics, mouseX, mouseY);
+        super.extractTooltip(guiGraphics, mouseX, mouseY);
     }
 
     @Nullable
@@ -234,13 +251,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
     }
 
     @Override
-    protected void renderLabels(GuiGraphics guiGraphics, int mouseX, int mouseY) {
-        super.renderLabels(guiGraphics, mouseX, mouseY);
-        guiGraphics.drawString(font, Component.translatable(getMenu().getBatteryType().getTranslationKey("gui.integratedstorage.battery.types"),
+    protected void extractLabels(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
+        super.extractLabels(guiGraphics, mouseX, mouseY);
+        guiGraphics.text(font, Component.translatable(getMenu().getBatteryType().getTranslationKey("gui.integratedstorage.battery.types"),
                 String.format(Locale.ROOT, "%,d", getMenu().getTypeCount())), 8, getTypesY(), COLOR_TEXT, false);
         Slot filterSlot = getMenu().getFilterSlot();
         if (filterSlot.isActive()) {
-            displayErrors.drawForeground(guiGraphics.pose(), getMenu().getFilterErrors(), STATUS_ERROR_X, filterSlot.y + 1, mouseX, mouseY, this, leftPos, topPos);
+            displayErrors.drawForeground(guiGraphics, getMenu().getFilterErrors(), STATUS_ERROR_X, filterSlot.y + 1, mouseX, mouseY, this, leftPos, topPos);
         }
     }
 
@@ -269,12 +286,12 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
         }
 
         @Override
-        public void onPress() {
+        public void onPress(InputWithModifiers input) {
             ValueNotifierHelpers.setValue(getMenu(), valueId, !isOn());
         }
 
         @Override
-        protected void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        protected void extractContents(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
             boolean on = isOn();
             if (!Boolean.valueOf(on).equals(tooltipState)) {
                 tooltipState = on;
@@ -282,11 +299,13 @@ public class ContainerScreenIngredientBattery extends ContainerScreenBatteryBase
                         .append(Component.translatable(on ? "options.on" : "options.off"))
                         .append("\n").append(Component.translatable(infoTranslationKey).withStyle(ChatFormatting.GRAY))));
             }
-            guiGraphics.blit(getGuiTexture(), getX(), getY(), TOGGLE_U + (on ? TOGGLE_SIZE : 0), TOGGLE_V, TOGGLE_SIZE, TOGGLE_SIZE);
-            guiGraphics.blit(getGuiTexture(), getX() + 2, getY() + 2, iconU + (on ? ICON_SIZE : 0), TOGGLE_V, ICON_SIZE, ICON_SIZE);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, getGuiTexture(), getX(), getY(), TOGGLE_U + (on ? TOGGLE_SIZE : 0), TOGGLE_V,
+                    TOGGLE_SIZE, TOGGLE_SIZE, 256, 256);
+            guiGraphics.blit(RenderPipelines.GUI_TEXTURED, getGuiTexture(), getX() + 2, getY() + 2, iconU + (on ? ICON_SIZE : 0), TOGGLE_V,
+                    ICON_SIZE, ICON_SIZE, 256, 256);
             // Focus stays after clicking, so only hovering is shown
             if (isHovered()) {
-                guiGraphics.renderOutline(getX(), getY(), TOGGLE_SIZE, TOGGLE_SIZE, 0xFFFFFFFF);
+                guiGraphics.outline(getX(), getY(), TOGGLE_SIZE, TOGGLE_SIZE, 0xFFFFFFFF);
             }
         }
 

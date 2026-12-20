@@ -1,33 +1,29 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
 import net.minecraft.util.ARGB;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author rubensworks
  */
 public class TestBatteryColors {
 
-    private static int abgr(int a, int r, int g, int b) {
-        return FastColor.ABGR32.color(a, b, g, r);
-    }
-
     @Test
     public void testAverageSingle() {
-        assertEquals(0xFF102030, BatteryColors.average(new int[]{abgr(255, 0x10, 0x20, 0x30)}));
+        assertEquals(0xFF102030, BatteryColors.average(new int[]{ARGB.color(255, 0x10, 0x20, 0x30)}));
     }
 
     @Test
-    public void testAverageReadsNativeImageFormat() {
-        // Red is in the lowest byte of native image pixels
-        assertEquals(0xFFFF0000, BatteryColors.average(new int[]{0xFF0000FF}));
+    public void testAverageReadsArgb() {
+        assertEquals(0xFFFF0000, BatteryColors.average(new int[]{0xFFFF0000}));
+        assertEquals(0xFF0000FF, BatteryColors.average(new int[]{0xFF0000FF}));
     }
 
     @Test
     public void testAverageWeightedByAlpha() {
-        int color = BatteryColors.average(new int[]{abgr(255, 200, 0, 0), abgr(85, 0, 0, 200), abgr(0, 0, 255, 0)});
+        int color = BatteryColors.average(new int[]{ARGB.color(255, 200, 0, 0), ARGB.color(85, 0, 0, 200), ARGB.color(0, 0, 255, 0)});
         assertEquals(255, ARGB.alpha(color));
         assertEquals(150, ARGB.red(color));
         assertEquals(0, ARGB.green(color));
@@ -36,7 +32,7 @@ public class TestBatteryColors {
 
     @Test
     public void testAverageInvisible() {
-        assertEquals(BatteryColors.WHITE, BatteryColors.average(new int[]{abgr(0, 10, 20, 30)}));
+        assertEquals(BatteryColors.WHITE, BatteryColors.average(new int[]{ARGB.color(0, 10, 20, 30)}));
         assertEquals(BatteryColors.WHITE, BatteryColors.average(new int[0]));
     }
 
