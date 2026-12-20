@@ -510,13 +510,13 @@ public class GameTestsBatteryItemCapabilities {
         ResourceHandler<FluidResource> tank = tank(helper, 5000);
         FakePlayer player = holding(helper, emptyFluidBattery());
 
-        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank), "filled from the tank");
+        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank, null), "filled from the tank");
         helper.assertValueEqual(water(tank), 0L, "tank emptied");
         ItemStack battery = player.getMainHandItem();
         helper.assertValueEqual(water(fluidStoreOf(battery)), 5000L, "battery filled");
         helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).used(), 5000L, "summary");
 
-        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank), "emptied into the tank");
+        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank, null), "emptied into the tank");
         helper.assertValueEqual(water(tank), 5000L, "tank filled");
         player.getInventory().tick();
         battery = player.getMainHandItem();
@@ -533,7 +533,7 @@ public class GameTestsBatteryItemCapabilities {
         int stores = manager().getRegistry().getStores().size();
 
         // This fills one battery of the stack, which is stowed in the inventory
-        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank), "filled from the tank");
+        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank, null), "filled from the tank");
         helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "one empty battery left in the hand");
         helper.assertValueEqual(manager().getRegistry().getStores().size(), stores + 1, "one new store");
         long stored = 0;
@@ -552,7 +552,7 @@ public class GameTestsBatteryItemCapabilities {
         ItemStack held = player.getMainHandItem();
 
         // Like buckets in creative mode
-        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank), "filled from the tank");
+        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank, null), "filled from the tank");
         helper.assertValueEqual(water(tank), 0L, "tank emptied");
         helper.assertTrue(player.getMainHandItem() == held && ItemStack.isSameItemSameComponents(held, emptyFluidBattery()), "the held battery is unchanged");
         List<ItemStack> filled = batteries(player).stream().filter(itemStack -> itemStack.has(RegistryEntries.COMPONENT_STORE_ID)).toList();
@@ -567,7 +567,7 @@ public class GameTestsBatteryItemCapabilities {
         ItemStack battery = fluidBattery(water(1000));
         FakePlayer player = holding(helper, battery, GameType.CREATIVE);
 
-        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank), "filled from the tank");
+        helper.assertTrue(FluidUtil.interactWithFluidHandler(player, InteractionHand.MAIN_HAND, null, tank, null), "filled from the tank");
         helper.assertValueEqual(water(tank), 0L, "tank emptied");
         helper.assertValueEqual(water(fluidStoreOf(battery)), 6000L, "stored in the store of the held battery");
         helper.runAfterDelay(1, () -> {

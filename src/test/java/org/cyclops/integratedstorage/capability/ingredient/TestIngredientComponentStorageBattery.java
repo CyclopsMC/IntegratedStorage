@@ -4,7 +4,6 @@ import com.google.common.collect.Lists;
 import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.IChangeListener;
-import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
 import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.StoreOperations;
@@ -12,6 +11,7 @@ import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -153,7 +153,7 @@ public class TestIngredientComponentStorageBattery {
         private int changes;
 
         @Override
-        public void onChange(Change change, IIngredientCollection<TestStack, Integer> instances) {
+        public void onChange(Change change, Collection<TestStack> instances) {
             changes++;
         }
     }

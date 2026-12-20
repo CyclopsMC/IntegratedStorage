@@ -1,22 +1,25 @@
 package org.cyclops.integratedstorage.command;
 
 import com.google.common.math.LongMath;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.LongArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -64,30 +67,30 @@ public class CommandTestBattery {
 
     public static LiteralArgumentBuilder<CommandSourceStack> make() {
         return Commands.literal("testbattery")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal(ENERGY)
                         .executes(context -> giveEnergy(context.getSource(), Integer.MAX_VALUE, null))
-                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
-                                .executes(context -> giveEnergy(context.getSource(), IntegerArgumentType.getInteger(context, "amount"), null))
+                        .then(Commands.argument("amount", IntegerArgument.integer(1))
+                                .executes(context -> giveEnergy(context.getSource(), IntegerArgument.getInteger(context, "amount"), null))
                                 .then(Commands.argument("player", EntityArgument.player())
-                                        .executes(context -> giveEnergy(context.getSource(), IntegerArgumentType.getInteger(context, "amount"),
+                                        .executes(context -> giveEnergy(context.getSource(), IntegerArgument.getInteger(context, "amount"),
                                                 EntityArgument.getPlayer(context, "player"))))))
                 .then(Commands.argument("battery_type", IdentifierArgument.id())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
-                                BatteryTypeRegistry.getInstance().getBatteryTypes().stream().map(IBatteryType::getId), builder))
+                        .suggests(SuggestionProviders.serverOnly((server, context, builder) -> SuggestionContext.suggestResource(
+                                BatteryTypeRegistry.getInstance().getBatteryTypes().stream().map(IBatteryType::getId), builder)))
                         .executes(context -> give(context, Integer.MAX_VALUE, DEFAULT_AMOUNT, null, null))
-                        .then(Commands.argument("types", IntegerArgumentType.integer(1))
-                                .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
+                        .then(Commands.argument("types", IntegerArgument.integer(1))
+                                .executes(context -> give(context, IntegerArgument.getInteger(context, "types"),
                                         DEFAULT_AMOUNT, null, null))
-                                .then(Commands.argument("amount", LongArgumentType.longArg(1))
-                                        .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
-                                                LongArgumentType.getLong(context, "amount"), null, null))
-                                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                                .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
-                                                        LongArgumentType.getLong(context, "amount"), LongArgumentType.getLong(context, "seed"), null))
+                                .then(Commands.argument("amount", LongArgument.longArg(1))
+                                        .executes(context -> give(context, IntegerArgument.getInteger(context, "types"),
+                                                LongArgument.getLong(context, "amount"), null, null))
+                                        .then(Commands.argument("seed", LongArgument.longArg())
+                                                .executes(context -> give(context, IntegerArgument.getInteger(context, "types"),
+                                                        LongArgument.getLong(context, "amount"), LongArgument.getLong(context, "seed"), null))
                                                 .then(Commands.argument("player", EntityArgument.player())
-                                                        .executes(context -> give(context, IntegerArgumentType.getInteger(context, "types"),
-                                                                LongArgumentType.getLong(context, "amount"), LongArgumentType.getLong(context, "seed"),
+                                                        .executes(context -> give(context, IntegerArgument.getInteger(context, "types"),
+                                                                LongArgument.getLong(context, "amount"), LongArgument.getLong(context, "seed"),
                                                                 EntityArgument.getPlayer(context, "player"))))))));
     }
 
@@ -141,7 +144,7 @@ public class CommandTestBattery {
 
     protected static void add(ServerPlayer target, ItemStack itemStack) {
         if (!target.getInventory().add(itemStack)) {
-            target.drop(itemStack, false);
+            target.drop(itemStack, false, Prediction.SERVER_ONLY);
         }
         target.containerMenu.broadcastChanges();
     }

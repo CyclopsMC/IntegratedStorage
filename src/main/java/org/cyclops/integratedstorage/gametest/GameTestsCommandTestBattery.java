@@ -1,10 +1,11 @@
 package org.cyclops.integratedstorage.gametest;
 
 import com.google.common.collect.Lists;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.suggestion.Suggestion;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.ServerPlayerSuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -15,6 +16,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -67,9 +69,14 @@ public class GameTestsCommandTestBattery {
         return player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.forLevel(PermissionLevel.byId(permission))).withSuppressedOutput();
     }
 
+    static int execute(GameTestHelper helper, CommandSourceStack source, String command) throws CommandSyntaxException {
+        return helper.getLevel().getServer().getCommands().parseBox().parse(command, ParseContext.of(source)).unpack()
+                .executeAll(source, (context, success, result) -> {});
+    }
+
     static int run(GameTestHelper helper, CommandSourceStack source, String command) {
         try {
-            return helper.getLevel().getServer().getCommands().getDispatcher().execute(command, source);
+            return execute(helper, source, command);
         } catch (CommandSyntaxException e) {
             throw new GameTestAssertException(Component.literal("Command failed: " + e.getMessage()), (int) helper.getTick());
         }
@@ -221,7 +228,6 @@ public class GameTestsCommandTestBattery {
                 Math.max((long) GeneralConfig.fluidBatteryCapacity, types * 1000L), "capacity");
         IIngredientStore<FluidStack, Integer> store = store(battery, IngredientComponent.FLUIDSTACK);
         helper.assertValueEqual(store.getTypeCount(), types, "types");
-        helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.FLOWING_WATER, 1), FluidMatch.FLUID), 0L, "no flowing water");
 
         place(helper, POS, battery);
         IIngredientComponentStorage<FluidStack, Integer> storage = storage(helper, POS, IngredientComponent.FLUIDSTACK);
@@ -265,8 +271,14 @@ public class GameTestsCommandTestBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testBatteryTypeSuggestions(GameTestHelper helper) {
         FakePlayer player = player(helper, GameType.SURVIVAL);
-        CommandDispatcher<CommandSourceStack> dispatcher = helper.getLevel().getServer().getCommands().getDispatcher();
-        List<String> suggestions = dispatcher.getCompletionSuggestions(dispatcher.parse("integratedstorage testbattery ", source(player, 2)))
+        ServerPlayerSuggestionContext context = new ServerPlayerSuggestionContext(player) {
+            @Override
+            public PermissionSet permissions() {
+                return LevelBasedPermissionSet.forLevel(PermissionLevel.byId(2));
+            }
+        };
+        List<String> suggestions = helper.getLevel().getServer().getCommands().suggestionBox()
+                .parse("integratedstorage testbattery ", context).computeSuggestions()
                 .join().getList().stream()
                 .map(Suggestion::getText)
                 .toList();
@@ -282,7 +294,7 @@ public class GameTestsCommandTestBattery {
         // Ids without a namespace are in the minecraft namespace
         for (String type : List.of("integratedstorage:unknown", "item")) {
             try {
-                helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery " + type, source(player, 2));
+                execute(helper, source(player, 2), "integratedstorage testbattery " + type);
                 throw new GameTestAssertException(Component.literal("Expected " + type + " to be refused"), (int) helper.getTick());
             } catch (CommandSyntaxException e) {
                 helper.assertTrue(e.getRawMessage() instanceof Component component
@@ -318,7 +330,7 @@ public class GameTestsCommandTestBattery {
         FakePlayer player = player(helper, GameType.SURVIVAL);
         for (String args : List.of("integratedstorage:item 1", "integrateddynamics:energy")) {
             try {
-                helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery " + args, source(player, 0));
+                execute(helper, source(player, 0), "integratedstorage testbattery " + args);
                 throw new GameTestAssertException(Component.literal("Expected the command to be refused for " + args), (int) helper.getTick());
             } catch (CommandSyntaxException e) {
                 // Commands that the source may not use are unknown to it

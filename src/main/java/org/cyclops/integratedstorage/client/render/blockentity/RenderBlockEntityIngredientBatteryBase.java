@@ -2,7 +2,6 @@ package org.cyclops.integratedstorage.client.render.blockentity;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -15,6 +14,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
@@ -184,7 +184,7 @@ public abstract class RenderBlockEntityIngredientBatteryBase<S extends RenderBlo
 
     @Override
     protected int getLight(BlockEntityIngredientBattery battery, Direction side) {
-        return LevelRenderer.getLightCoords(battery.getLevel(), neighborPos.setWithOffset(battery.getBlockPos(), side));
+        return LightCoordsUtil.getLightCoords(battery.getLevel(), neighborPos.setWithOffset(battery.getBlockPos(), side));
     }
 
     /**
@@ -205,7 +205,7 @@ public abstract class RenderBlockEntityIngredientBatteryBase<S extends RenderBlo
      * @return The render type of the contents.
      */
     protected RenderType getRenderType(S state, TextureAtlasSprite sprite) {
-        return state.placed ? RenderTypes.text(sprite.atlasLocation()) : RenderTypes.entityTranslucentCullItemTarget(sprite.atlasLocation());
+        return state.placed ? RenderTypes.text(sprite.atlasLocation()) : RenderTypes.itemTranslucent(sprite.atlasLocation());
     }
 
     @Override

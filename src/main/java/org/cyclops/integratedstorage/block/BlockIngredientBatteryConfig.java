@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.block;
 
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import org.cyclops.cyclopscore.config.extendedconfig.BlockClientConfig;
 import org.cyclops.cyclopscore.config.extendedconfig.BlockConfigCommon;
 import org.cyclops.cyclopscore.init.ModBaseNeoForge;
@@ -21,7 +21,7 @@ public class BlockIngredientBatteryConfig extends BlockConfigCommon<ModBaseNeoFo
                 mod,
                 getName(batteryType, creative),
                 (eConfig, properties) -> new BlockIngredientBattery(properties
-                        .sound(SoundType.METAL)
+                        .sound(BlockSoundSets.METAL)
                         .strength(2.0F, 5.0F),
                         batteryType, creative, BlockEntityIngredientBatteryConfig.getHolder(mod, batteryType)),
                 (eConfig, block) -> new ItemBlockIngredientBattery((BlockIngredientBattery) block, eConfig.createDefaultItemProperties())

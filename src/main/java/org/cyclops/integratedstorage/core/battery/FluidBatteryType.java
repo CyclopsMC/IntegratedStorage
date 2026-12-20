@@ -11,7 +11,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.transfer.fluid.FluidUtil;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
@@ -70,7 +70,7 @@ public class FluidBatteryType implements IBatteryType<FluidStack, Integer> {
 
     @Override
     public FluidStack getPrototype(ItemStack itemStack) {
-        return FluidUtil.getFluidContained(itemStack).map(fluidStack -> fluidStack.copyWithAmount(1)).orElse(FluidStack.EMPTY);
+        return FluidUtil.getFirstStackContained(itemStack).copyWithAmount(1);
     }
 
     @Override

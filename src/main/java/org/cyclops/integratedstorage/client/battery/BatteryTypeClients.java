@@ -1,9 +1,8 @@
 package org.cyclops.integratedstorage.client.battery;
 
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
-import net.neoforged.neoforge.client.event.RegisterItemModelsEvent;
-import net.neoforged.neoforge.client.event.RegisterSpecialModelRendererEvent;
 import org.cyclops.cyclopscore.init.ModBaseNeoForge;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
@@ -39,10 +38,8 @@ public final class BatteryTypeClients {
         mod.getRegistryManager().addRegistry(IBatteryTypeClientRegistry.class, BatteryTypeClientRegistry.getInstance());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.ITEM, new ItemBatteryTypeClient());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.FLUID, new FluidBatteryTypeClient());
-        mod.getModEventBus().addListener((RegisterSpecialModelRendererEvent event)
-                -> event.register(SPECIAL_MODEL_BATTERY, ItemStackBlockEntityIngredientBatteryRender.Unbaked.MAP_CODEC));
-        mod.getModEventBus().addListener((RegisterItemModelsEvent event)
-                -> event.register(ITEM_MODEL_BATTERY_ANIMATED, ItemModelBatteryAnimated.Unbaked.MAP_CODEC));
+        mod.getConfigHandler().registerToRegistry(BuiltInClientRegistries.SPECIAL_MODEL_RENDERER_TYPE, SPECIAL_MODEL_BATTERY, () -> ItemStackBlockEntityIngredientBatteryRender.Unbaked.MAP_CODEC);
+        mod.getConfigHandler().registerToRegistry(BuiltInClientRegistries.ITEM_MODEL_TYPE, ITEM_MODEL_BATTERY_ANIMATED, () -> ItemModelBatteryAnimated.Unbaked.MAP_CODEC);
         mod.getModEventBus().addListener((RegisterClientTooltipComponentFactoriesEvent event)
                 -> event.register(BatteryTooltip.class, ClientBatteryTooltip::new));
     }

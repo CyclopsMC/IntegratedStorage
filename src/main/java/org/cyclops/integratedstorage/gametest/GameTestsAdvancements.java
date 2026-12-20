@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import org.cyclops.cyclopscore.gametest.GameTest;

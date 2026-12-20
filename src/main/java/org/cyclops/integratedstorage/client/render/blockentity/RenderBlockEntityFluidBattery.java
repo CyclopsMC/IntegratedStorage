@@ -48,7 +48,7 @@ public class RenderBlockEntityFluidBattery extends RenderBlockEntityCapsuleBatte
     // Glowing fluids such as lava are lit by their own light
     @Override
     protected int getLight(FluidStack fluidStack, int light) {
-        int fluidLight = fluidStack.getFluidType().getLightLevel(fluidStack);
+        int fluidLight = fluidStack.getFluid().getLightEmission();
         return fluidLight > 0 ? LightCoordsUtil.pack(Math.max(LightCoordsUtil.block(light), fluidLight), LightCoordsUtil.sky(light)) : light;
     }
 

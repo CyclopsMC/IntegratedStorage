@@ -24,9 +24,9 @@ public class StoreSavedData extends SavedData {
      * @return The type of the saved data of a store, which can only load existing stores.
      */
     public static SavedDataType<StoreSavedData> type(Identifier id, HolderLookup.Provider registries) {
-        return new SavedDataType<>(id, level -> {
+        return new SavedDataType<>(id, () -> {
             throw new UnsupportedOperationException("Stores must be created through the StoreManager");
-        }, level -> codec(registries));
+        }, codec(registries));
     }
 
     public static Codec<StoreSavedData> codec(HolderLookup.Provider registries) {

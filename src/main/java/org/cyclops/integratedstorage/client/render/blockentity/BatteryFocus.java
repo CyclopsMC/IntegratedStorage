@@ -3,7 +3,6 @@ package org.cyclops.integratedstorage.client.render.blockentity;
 import com.google.common.collect.Maps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -82,7 +81,7 @@ public class BatteryFocus {
     public float getFocus(BlockPos pos, double time) {
         if (pos.equals(this.pos)) {
             float elapsed = (float) (time - start);
-            return startFocus > 0 ? Math.min(1, startFocus + elapsed / FADE_TICKS) : Mth.clamp((elapsed - DELAY_TICKS) / FADE_TICKS, 0, 1);
+            return startFocus > 0 ? Math.min(1, startFocus + elapsed / FADE_TICKS) : Math.clamp((elapsed - DELAY_TICKS) / FADE_TICKS, 0F, 1F);
         }
         Fade fade = fades.get(pos);
         return fade == null ? 0 : fade.getFocus(time);
