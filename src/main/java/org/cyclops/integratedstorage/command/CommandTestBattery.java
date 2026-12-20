@@ -46,7 +46,6 @@ import java.util.Random;
 /**
  * Gives a filled battery with many types, for testing large networks.
  * The types are the known prototypes of a battery type, see {@link IBatteryType#getKnownPrototypes}.
- * The Energy Battery of Integrated Dynamics can also be given, see {@link #ENERGY}.
  * @author rubensworks
  */
 public class CommandTestBattery {
