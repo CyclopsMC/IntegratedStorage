@@ -3,7 +3,7 @@ package org.cyclops.integratedstorage.client.render.blockentity;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.integratedstorage.Reference;
@@ -15,7 +15,7 @@ import org.cyclops.integratedstorage.Reference;
  */
 public class RenderBlockEntityFluidBattery extends RenderBlockEntityCapsuleBattery<FluidStack> {
 
-    public static final ResourceLocation TEXTURE_GLASS = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/fluid_battery_glass");
+    public static final Identifier TEXTURE_GLASS = Identifier.fromNamespaceAndPath(Reference.MOD_ID, "block/fluid_battery_glass");
 
     public RenderBlockEntityFluidBattery(BlockEntityRendererProvider.Context context) {
         super(TEXTURE_GLASS);

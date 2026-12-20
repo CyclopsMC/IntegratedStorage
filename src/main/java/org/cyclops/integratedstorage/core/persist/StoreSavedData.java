@@ -1,9 +1,12 @@
 package org.cyclops.integratedstorage.core.persist;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
 
@@ -15,9 +18,26 @@ import java.util.List;
  */
 public class StoreSavedData extends SavedData {
 
-    public static final SavedData.Factory<StoreSavedData> FACTORY = new SavedData.Factory<>(() -> {
-        throw new UnsupportedOperationException("Stores must be created through the StoreManager");
-    }, StoreSavedData::load);
+    /**
+     * @param id The id of the saved data.
+     * @param registries The registry lookup provider.
+     * @return The type of the saved data of a store, which can only load existing stores.
+     */
+    public static SavedDataType<StoreSavedData> type(Identifier id, HolderLookup.Provider registries) {
+        return new SavedDataType<>(id, level -> {
+            throw new UnsupportedOperationException("Stores must be created through the StoreManager");
+        }, level -> codec(registries));
+    }
+
+    public static Codec<StoreSavedData> codec(HolderLookup.Provider registries) {
+        return CompoundTag.CODEC.comapFlatMap(tag -> {
+            try {
+                return DataResult.success(load(tag, registries));
+            } catch (IllegalArgumentException e) {
+                return DataResult.error(e::getMessage);
+            }
+        }, data -> data.save(registries));
+    }
 
     private PersistedStore<?, ?> data;
 
@@ -42,8 +62,7 @@ public class StoreSavedData extends SavedData {
         return new PersistedStore<>(data.store(), unknownEntries);
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(HolderLookup.Provider registries) {
         return serialize(data, registries);
     }
 
@@ -54,8 +73,8 @@ public class StoreSavedData extends SavedData {
      * @throws IllegalArgumentException If the store can not be loaded.
      */
     public static StoreSavedData load(CompoundTag tag, HolderLookup.Provider registries) throws IllegalArgumentException {
-        ResourceLocation componentName = StoreSerializer.readComponentName(tag);
-        IngredientComponent<?, ?> component = IngredientComponent.REGISTRY.get(componentName);
+        Identifier componentName = StoreSerializer.readComponentName(tag);
+        IngredientComponent<?, ?> component = IngredientComponent.REGISTRY.getValue(componentName);
         if (component == null) {
             throw new IllegalArgumentException("Unknown ingredient component " + componentName);
         }

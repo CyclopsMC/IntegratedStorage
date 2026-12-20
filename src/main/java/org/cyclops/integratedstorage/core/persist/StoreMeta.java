@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.core.persist;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
 
@@ -12,7 +12,7 @@ import javax.annotation.Nullable;
  * @param owner The current owner.
  * @author rubensworks
  */
-public record StoreMeta(ResourceLocation component, long capacity, StoreOwner owner) {
+public record StoreMeta(Identifier component, long capacity, StoreOwner owner) {
 
     public static final String KEY_COMPONENT = "Component";
     public static final String KEY_CAPACITY = "Capacity";
@@ -40,11 +40,12 @@ public record StoreMeta(ResourceLocation component, long capacity, StoreOwner ow
      */
     @Nullable
     public static StoreMeta deserialize(CompoundTag tag) {
-        ResourceLocation component = ResourceLocation.tryParse(tag.getString(KEY_COMPONENT));
-        if (component == null || tag.getString(KEY_COMPONENT).isEmpty()) {
+        String componentName = tag.getStringOr(KEY_COMPONENT, "");
+        Identifier component = Identifier.tryParse(componentName);
+        if (component == null || componentName.isEmpty()) {
             return null;
         }
-        return new StoreMeta(component, tag.getLong(KEY_CAPACITY), StoreOwner.deserialize(tag.getCompound(KEY_OWNER)));
+        return new StoreMeta(component, tag.getLongOr(KEY_CAPACITY, 0), StoreOwner.deserialize(tag.getCompoundOrEmpty(KEY_OWNER)));
     }
 
 }

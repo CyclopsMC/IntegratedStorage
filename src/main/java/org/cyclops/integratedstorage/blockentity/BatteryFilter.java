@@ -1,11 +1,12 @@
 package org.cyclops.integratedstorage.blockentity;
 
 import com.google.common.collect.Lists;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientInstanceWrapper;
@@ -151,26 +152,37 @@ public class BatteryFilter {
         }
     }
 
-    public List<MutableComponent> getErrors() {
+    public List<Component> getErrors() {
         if (!hasVariable()) {
             return List.of();
         }
         refreshIfNeeded();
-        List<MutableComponent> errors = Lists.newArrayList(evaluator.getErrors());
+        List<Component> errors = Lists.newArrayList(evaluator.getErrors());
         if (evaluationError != null) {
             errors.add(evaluationError);
         }
         return errors;
     }
 
-    public void read(HolderLookup.Provider provider, CompoundTag tag) {
-        inventory.readFromNBT(provider, tag, NBT_INVENTORY);
+    public void read(ValueInput input) {
+        inventory.clearContent();
+        input.childrenList(NBT_INVENTORY).ifPresent(slots -> {
+            for (ValueInput slot : slots) {
+                int index = slot.getByteOr("Slot", (byte) 0);
+                if (index >= 0 && index < inventory.getContainerSize()) {
+                    // MC 1.21 stored the item in the slot itself
+                    inventory.setItem(index, slot.read("Item", ItemStack.OPTIONAL_CODEC)
+                            .or(() -> slot.read(ItemStack.MAP_CODEC))
+                            .orElse(ItemStack.EMPTY));
+                }
+            }
+        });
         markDirty();
     }
 
-    public void write(HolderLookup.Provider provider, CompoundTag tag) {
+    public void write(ValueOutput output) {
         if (!inventory.isEmpty()) {
-            inventory.writeToNBT(provider, tag, NBT_INVENTORY);
+            inventory.writeToNBT(output, NBT_INVENTORY);
         }
     }
 

@@ -4,11 +4,12 @@ import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
@@ -19,8 +20,10 @@ import javax.annotation.Nullable;
  */
 public class StoreRegistry extends SavedData {
 
-    public static final String NAME = StoreManager.FOLDER + "/registry";
-    public static final SavedData.Factory<StoreRegistry> FACTORY = new SavedData.Factory<>(StoreRegistry::new, StoreRegistry::load);
+    public static final SavedDataType<StoreRegistry> TYPE = new SavedDataType<>(
+            Identifier.fromNamespaceAndPath(StoreManager.FOLDER, "registry"),
+            StoreRegistry::new,
+            CompoundTag.CODEC.xmap(StoreRegistry::load, StoreRegistry::save));
     public static final String KEY_STORES = "Stores";
     public static final String KEY_ID = "Id";
 
@@ -48,8 +51,8 @@ public class StoreRegistry extends SavedData {
         return Int2ObjectMaps.unmodifiable(stores);
     }
 
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
         ListTag list = new ListTag();
         for (Int2ObjectMap.Entry<StoreMeta> store : stores.int2ObjectEntrySet()) {
             CompoundTag entry = store.getValue().serialize();
@@ -60,16 +63,20 @@ public class StoreRegistry extends SavedData {
         return tag;
     }
 
-    public static StoreRegistry load(CompoundTag tag, @Nullable HolderLookup.Provider registries) {
+    public static StoreRegistry load(CompoundTag tag) {
         StoreRegistry registry = new StoreRegistry();
-        for (Tag entryTag : tag.getList(KEY_STORES, Tag.TAG_COMPOUND)) {
-            CompoundTag entry = (CompoundTag) entryTag;
+        for (Tag entryTag : tag.getListOrEmpty(KEY_STORES)) {
+            if (!(entryTag instanceof CompoundTag entry)) {
+                LOGGER.warn("Skipping an invalid store registry entry: {}", entryTag);
+                continue;
+            }
             StoreMeta meta = StoreMeta.deserialize(entry);
-            if (meta == null || !entry.contains(KEY_ID, Tag.TAG_INT) || entry.getInt(KEY_ID) < 0) {
+            int id = entry.getIntOr(KEY_ID, -1);
+            if (meta == null || id < 0) {
                 LOGGER.warn("Skipping an invalid store registry entry: {}", entry);
                 continue;
             }
-            registry.stores.put(entry.getInt(KEY_ID), meta);
+            registry.stores.put(id, meta);
         }
         return registry;
     }

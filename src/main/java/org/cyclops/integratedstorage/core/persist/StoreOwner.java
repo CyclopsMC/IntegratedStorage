@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 /**
@@ -27,11 +27,11 @@ public sealed interface StoreOwner permits StoreOwner.Block, StoreOwner.Item, St
      * @return The owner, or {@link #NONE} if the tag is invalid.
      */
     public static StoreOwner deserialize(CompoundTag tag) {
-        return switch (tag.getString(KEY_TYPE)) {
+        return switch (tag.getStringOr(KEY_TYPE, "")) {
             case Block.TYPE -> {
-                ResourceLocation dimension = ResourceLocation.tryParse(tag.getString(KEY_DIMENSION));
-                yield dimension == null || !tag.contains(KEY_POS) ? NONE
-                        : new Block(ResourceKey.create(Registries.DIMENSION, dimension), BlockPos.of(tag.getLong(KEY_POS)));
+                Identifier dimension = Identifier.tryParse(tag.getStringOr(KEY_DIMENSION, ""));
+                yield dimension == null || tag.getLong(KEY_POS).isEmpty() ? NONE
+                        : new Block(ResourceKey.create(Registries.DIMENSION, dimension), BlockPos.of(tag.getLongOr(KEY_POS, 0)));
             }
             case Item.TYPE -> ITEM;
             default -> NONE;
@@ -54,7 +54,7 @@ public sealed interface StoreOwner permits StoreOwner.Block, StoreOwner.Item, St
         public CompoundTag serialize() {
             CompoundTag tag = new CompoundTag();
             tag.putString(KEY_TYPE, TYPE);
-            tag.putString(KEY_DIMENSION, dimension.location().toString());
+            tag.putString(KEY_DIMENSION, dimension.identifier().toString());
             tag.putLong(KEY_POS, pos.asLong());
             return tag;
         }

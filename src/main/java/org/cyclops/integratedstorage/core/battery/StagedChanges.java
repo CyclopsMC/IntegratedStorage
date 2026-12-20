@@ -7,7 +7,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientInstanceWrapper;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -31,14 +31,14 @@ import java.util.concurrent.ThreadLocalRandom;
  *
  * The nonce makes items with staged changes unique, so that they do not stack.
  *
- * TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), where simulations are aborted transactions.
+ * Since MC 26, changes are made in transactions instead, so only items from older versions have staged changes.
  *
  * @param <T> The instance type.
  * @author rubensworks
  */
 public final class StagedChanges<T> {
 
-    public static final Codec<StagedChanges<?>> CODEC = ResourceLocation.CODEC.partialDispatch("type",
+    public static final Codec<StagedChanges<?>> CODEC = Identifier.CODEC.partialDispatch("type",
             changes -> DataResult.success(changes.getType().getId()), StagedChanges::getMapCodec);
 
     public static final StreamCodec<RegistryFriendlyByteBuf, StagedChanges<?>> STREAM_CODEC = StreamCodec.of(StagedChanges::encode, StagedChanges::decode);
@@ -164,7 +164,7 @@ public final class StagedChanges<T> {
         return "StagedChanges{type=" + type.getId() + ", nonce=" + nonce + ", changes=" + getEntries() + "}";
     }
 
-    protected static DataResult<MapCodec<? extends StagedChanges<?>>> getMapCodec(ResourceLocation id) {
+    protected static DataResult<MapCodec<? extends StagedChanges<?>>> getMapCodec(Identifier id) {
         IBatteryType<?, ?> type = BatteryTypeRegistry.getInstance().getBatteryType(id);
         if (type == null) {
             return DataResult.error(() -> "Unknown battery type " + id);
@@ -180,7 +180,7 @@ public final class StagedChanges<T> {
     }
 
     protected static void encode(RegistryFriendlyByteBuf buf, StagedChanges<?> changes) {
-        ResourceLocation.STREAM_CODEC.encode(buf, changes.getType().getId());
+        Identifier.STREAM_CODEC.encode(buf, changes.getType().getId());
         encodeEntries(buf, changes);
     }
 
@@ -196,7 +196,7 @@ public final class StagedChanges<T> {
     }
 
     protected static StagedChanges<?> decode(RegistryFriendlyByteBuf buf) {
-        ResourceLocation id = ResourceLocation.STREAM_CODEC.decode(buf);
+        Identifier id = Identifier.STREAM_CODEC.decode(buf);
         IBatteryType<?, ?> type = BatteryTypeRegistry.getInstance().getBatteryType(id);
         if (type == null) {
             throw new DecoderException("Unknown battery type " + id);

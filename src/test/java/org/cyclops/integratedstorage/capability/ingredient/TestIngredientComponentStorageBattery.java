@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.capability.ingredient;
 
 import com.google.common.collect.Lists;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.IChangeListener;
 import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
@@ -159,7 +159,7 @@ public class TestIngredientComponentStorageBattery {
 
     private static class BatteryType extends TestBatteryType {
         public BatteryType() {
-            super(ResourceLocation.parse("integratedstorage:test"), COMPONENT, 100);
+            super(Identifier.parse("integratedstorage:test"), COMPONENT, 100);
         }
 
         @Override

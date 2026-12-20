@@ -5,7 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import org.junit.Test;
 
@@ -20,8 +20,8 @@ import static org.hamcrest.MatcherAssert.assertThat;
  */
 public class TestStoreRegistry {
 
-    private static final ResourceKey<Level> NETHER = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:the_nether"));
-    private static final ResourceLocation ITEMS = ResourceLocation.parse("minecraft:itemstack");
+    private static final ResourceKey<Level> NETHER = ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:the_nether"));
+    private static final Identifier ITEMS = Identifier.parse("minecraft:itemstack");
 
     @Test
     public void testOwnerRoundTrip() {

@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.core.battery;
 
 import com.google.common.collect.Maps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.IBatteryTypeRegistry;
@@ -19,7 +19,7 @@ public final class BatteryTypeRegistry implements IBatteryTypeRegistry {
 
     private static BatteryTypeRegistry INSTANCE = new BatteryTypeRegistry();
 
-    private final Map<ResourceLocation, IBatteryType<?, ?>> batteryTypes = Maps.newLinkedHashMap();
+    private final Map<Identifier, IBatteryType<?, ?>> batteryTypes = Maps.newLinkedHashMap();
     @Nullable
     private Map<IngredientComponent<?, ?>, IBatteryType<?, ?>> batteryTypesByComponent = null;
 
@@ -81,7 +81,7 @@ public final class BatteryTypeRegistry implements IBatteryTypeRegistry {
 
     @Nullable
     @Override
-    public synchronized IBatteryType<?, ?> getBatteryType(ResourceLocation id) {
+    public synchronized IBatteryType<?, ?> getBatteryType(Identifier id) {
         return batteryTypes.get(id);
     }
 

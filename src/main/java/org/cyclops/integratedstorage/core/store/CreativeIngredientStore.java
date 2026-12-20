@@ -2,6 +2,7 @@ package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.DefaultIngredientComponentStorageChangeEmitter;
@@ -87,6 +88,22 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
             return matcher.getEmptyInstance();
         }
         return matcher.copy(instance);
+    }
+
+    // Inserts and extracts never change the contents, so transactions have nothing to revert
+    @Override
+    public T insert(T instance, TransactionContext transaction) {
+        return insert(instance, false);
+    }
+
+    @Override
+    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
+        return extract(prototype, matchCondition, maxQuantity, false);
+    }
+
+    @Override
+    public T extract(long maxQuantity, TransactionContext transaction) {
+        return extract(maxQuantity, false);
     }
 
     /**

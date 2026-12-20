@@ -2,7 +2,7 @@ package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -12,8 +12,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.core.persist.PersistedStore;
@@ -29,11 +27,9 @@ import static org.cyclops.integratedstorage.core.persist.StoreSerializer.*;
  * Tests {@link StoreSerializer} with the real item and fluid components.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsStoreSerializer {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
 
     private static <T, M> PersistedStore<T, M> roundTrip(GameTestHelper helper, PersistedStore<T, M> data) {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();

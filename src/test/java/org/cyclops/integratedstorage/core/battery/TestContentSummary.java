@@ -6,7 +6,7 @@ import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
@@ -28,7 +28,7 @@ import static org.junit.Assert.assertEquals;
  */
 public class TestContentSummary {
 
-    static final TestBatteryType TYPE = new TestBatteryType(ResourceLocation.parse("integratedstorage:test_summary"), COMPONENT, 100);
+    static final TestBatteryType TYPE = new TestBatteryType(Identifier.parse("integratedstorage:test_summary"), COMPONENT, 100);
 
     @BeforeClass
     public static void beforeAll() {
@@ -116,7 +116,7 @@ public class TestContentSummary {
 
     @Test
     public void testOfOtherComponent() {
-        IngredientComponent<TestStack, Integer> other = new IngredientComponent<>(ResourceLocation.parse("integratedstorage:test_other"),
+        IngredientComponent<TestStack, Integer> other = new IngredientComponent<>(Identifier.parse("integratedstorage:test_other"),
                 new TestIngredients.Matcher(), new TestIngredients.Serializer(), COMPONENT.getCategoryTypes());
         assertThrows(IllegalArgumentException.class, () -> ContentSummary.of(TYPE, new IngredientStore<>(other, 100)));
     }

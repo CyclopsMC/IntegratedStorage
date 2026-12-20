@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.tags.ItemTags;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -222,7 +222,7 @@ public final class IconMesh {
 
         @Override
         public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            ints[i] = FastColor.ARGB32.color(alpha, red, green, blue);
+            ints[i] = ARGB.color(alpha, red, green, blue);
             return this;
         }
 

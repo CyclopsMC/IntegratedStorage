@@ -3,7 +3,7 @@ package org.cyclops.integratedstorage.client.gui.tooltip;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
@@ -20,8 +20,8 @@ import java.util.List;
  */
 public class ClientBatteryTooltip implements ClientTooltipComponent {
 
-    private static final ResourceLocation BACKGROUND_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/background");
-    private static final ResourceLocation SLOT_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/slot");
+    private static final Identifier BACKGROUND_SPRITE = Identifier.withDefaultNamespace("container/bundle/background");
+    private static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/bundle/slot");
     private static final int SLOT_SIZE = 18;
     private static final int SLOT_SPRITE_HEIGHT = 20;
     private static final int MARGIN_Y = 4;

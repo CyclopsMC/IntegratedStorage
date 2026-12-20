@@ -10,7 +10,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientSerializer;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -35,12 +35,12 @@ public class TestIngredients {
     public static final int EXACT = TYPE | DATA | QUANTITY;
 
     public static final IngredientComponent<TestStack, Integer> COMPONENT = new IngredientComponent<>(
-            ResourceLocation.parse("integratedstorage:test_stack"), new Matcher(), new Serializer(), Lists.newArrayList(
-            new IngredientComponentCategoryType<>(ResourceLocation.parse("integratedstorage:test_stack/type"),
+            Identifier.parse("integratedstorage:test_stack"), new Matcher(), new Serializer(), Lists.newArrayList(
+            new IngredientComponentCategoryType<>(Identifier.parse("integratedstorage:test_stack/type"),
                     TestType.class, true, TestStack::type, TYPE, false),
-            new IngredientComponentCategoryType<>(ResourceLocation.parse("integratedstorage:test_stack/quantity"),
+            new IngredientComponentCategoryType<>(Identifier.parse("integratedstorage:test_stack/quantity"),
                     Long.class, false, TestStack::count, QUANTITY, true),
-            new IngredientComponentCategoryType<>(ResourceLocation.parse("integratedstorage:test_stack/data"),
+            new IngredientComponentCategoryType<>(Identifier.parse("integratedstorage:test_stack/data"),
                     String.class, false, TestStack::data, DATA, false)
     ));
 

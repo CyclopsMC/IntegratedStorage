@@ -9,12 +9,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,8 +28,6 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -59,8 +57,6 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBattery.player;
  * Game tests for the command that gives test batteries.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsCommandTestBattery {
 
     private static final BlockPos POS = new BlockPos(2, 1, 2);
@@ -290,7 +286,7 @@ public class GameTestsCommandTestBattery {
                 helper.assertTrue(e.getRawMessage() instanceof Component component
                         && component.getContents() instanceof TranslatableContents contents
                         && contents.getKey().equals("command.integratedstorage.testbattery.unknown")
-                        && contents.getArgs()[0].equals(ResourceLocation.parse(type).toString()), "unknown battery type " + type);
+                        && contents.getArgs()[0].equals(Identifier.parse(type).toString()), "unknown battery type " + type);
             }
         }
         helper.assertTrue(player.getInventory().isEmpty(), "nothing given");

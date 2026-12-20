@@ -1,6 +1,8 @@
 package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Iterators;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponentCategoryType;
@@ -52,6 +54,10 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     private Runnable modificationListener;
     private long modificationCount;
     private long used;
+    // Changes in open transactions, in order, so that aborts can undo them exactly, including the slot order
+    private final List<Change<T, M>> undoLog = new ArrayList<>();
+    private final Journal journal = new Journal();
+    private boolean transactionBatch;
 
     /**
      * @param component The ingredient component, which must have a primary quantifier.
@@ -122,6 +128,15 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public T insert(T instance, boolean simulate) {
+        return insert(instance, simulate, null);
+    }
+
+    @Override
+    public T insert(T instance, TransactionContext transaction) {
+        return insert(instance, false, transaction);
+    }
+
+    protected T insert(T instance, boolean simulate, @Nullable TransactionContext transaction) {
         if (matcher.isEmpty(instance)) {
             return matcher.getEmptyInstance();
         }
@@ -136,13 +151,17 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         long accepted = free <= 0 ? 0 : Math.min(quantity, free / unitCost);
 
         if (accepted > 0 && !simulate) {
-            if (entry == null) {
+            if (transaction != null) {
+                beforeTransactionalChange(transaction);
+            }
+            boolean created = entry == null;
+            if (created) {
                 entry = createEntry(prototype);
             }
             entry.count += accepted;
             used += unitCost * accepted;
             changeEmitter.emitAddition(prototype, accepted);
-            onModified();
+            afterChange(transaction, new Change<>(entry, accepted, created));
         }
         return accepted == quantity ? matcher.getEmptyInstance() : matcher.withQuantity(instance, quantity - accepted);
     }
@@ -181,6 +200,15 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
+        return extract(prototype, matchCondition, maxQuantity, simulate, null);
+    }
+
+    @Override
+    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
+        return extract(prototype, matchCondition, maxQuantity, false, transaction);
+    }
+
+    protected T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate, @Nullable TransactionContext transaction) {
         if (maxQuantity <= 0) {
             return matcher.getEmptyInstance();
         }
@@ -193,16 +221,25 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         if (entry == null) {
             return matcher.getEmptyInstance();
         }
-        return take(entry, Math.min(quantity, entry.count), simulate);
+        return take(entry, Math.min(quantity, entry.count), simulate, transaction);
     }
 
     @Override
     public T extract(long maxQuantity, boolean simulate) {
+        return extract(maxQuantity, simulate, null);
+    }
+
+    @Override
+    public T extract(long maxQuantity, TransactionContext transaction) {
+        return extract(maxQuantity, false, transaction);
+    }
+
+    protected T extract(long maxQuantity, boolean simulate, @Nullable TransactionContext transaction) {
         if (maxQuantity <= 0 || slots.isEmpty()) {
             return matcher.getEmptyInstance();
         }
         Entry<T, M> entry = slots.get(0);
-        return take(entry, Math.min(Math.min(maxQuantity, matcher.getMaximumQuantity()), entry.count), simulate);
+        return take(entry, Math.min(Math.min(maxQuantity, matcher.getMaximumQuantity()), entry.count), simulate, transaction);
     }
 
     @Override
@@ -362,27 +399,101 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         return null;
     }
 
-    protected T take(Entry<T, M> entry, long quantity, boolean simulate) {
+    protected T take(Entry<T, M> entry, long quantity, boolean simulate, @Nullable TransactionContext transaction) {
         T prototype = entry.getPrototype();
         if (!simulate) {
+            if (transaction != null) {
+                beforeTransactionalChange(transaction);
+            }
             entry.count -= quantity;
             used -= capacityPolicy.getUnitCost(prototype) * quantity;
-            if (entry.count == 0) {
-                entries.remove(entry.key);
-                removeSlot(entry);
-                if (keyCategory != null) {
-                    Set<Entry<T, M>> bucket = keyIndex.get(entry.categoryKey);
-                    bucket.remove(entry);
-                    if (bucket.isEmpty()) {
-                        keyIndex.remove(entry.categoryKey);
-                    }
-                }
-                used -= capacityPolicy.getTypeOverhead();
+            boolean removed = entry.count == 0;
+            if (removed) {
+                removeEntry(entry);
             }
             changeEmitter.emitDeletion(prototype, quantity);
-            onModified();
+            afterChange(transaction, new Change<>(entry, -quantity, removed));
         }
         return withQuantityCopy(prototype, quantity);
+    }
+
+    protected void removeEntry(Entry<T, M> entry) {
+        entries.remove(entry.key);
+        removeSlot(entry);
+        if (keyCategory != null) {
+            Set<Entry<T, M>> bucket = keyIndex.get(entry.categoryKey);
+            bucket.remove(entry);
+            if (bucket.isEmpty()) {
+                keyIndex.remove(entry.categoryKey);
+            }
+        }
+        used -= capacityPolicy.getTypeOverhead();
+    }
+
+    /**
+     * Undo {@link #removeEntry(Entry)}, which must have been the last change to the slots.
+     */
+    protected void restoreEntry(Entry<T, M> entry) {
+        entries.put(entry.key, entry);
+        int slot = entry.slot;
+        if (slot == slots.size()) {
+            slots.add(entry);
+        } else {
+            Entry<T, M> moved = slots.get(slot);
+            slots.set(slot, entry);
+            moved.slot = slots.size();
+            slots.add(moved);
+        }
+        if (keyCategory != null) {
+            keyIndex.computeIfAbsent(entry.categoryKey, k -> new LinkedHashSet<>()).add(entry);
+        }
+        used += capacityPolicy.getTypeOverhead();
+    }
+
+    protected void beforeTransactionalChange(TransactionContext transaction) {
+        journal.updateSnapshots(transaction);
+        if (!transactionBatch) {
+            // Changes are coalesced until the outermost transaction closes, so aborted changes are not emitted
+            transactionBatch = true;
+            changeEmitter.beginBatch();
+        }
+    }
+
+    protected void afterChange(@Nullable TransactionContext transaction, Change<T, M> change) {
+        if (transaction != null) {
+            undoLog.add(change);
+        } else {
+            onModified();
+        }
+    }
+
+    protected void undo(Change<T, M> change) {
+        Entry<T, M> entry = change.entry();
+        T prototype = entry.getPrototype();
+        long unitCost = capacityPolicy.getUnitCost(prototype);
+        if (change.quantity() > 0) {
+            entry.count -= change.quantity();
+            used -= unitCost * change.quantity();
+            if (change.entryChanged()) {
+                removeEntry(entry);
+            }
+            changeEmitter.emitDeletion(prototype, change.quantity());
+        } else {
+            long quantity = -change.quantity();
+            if (change.entryChanged()) {
+                restoreEntry(entry);
+            }
+            entry.count += quantity;
+            used += unitCost * quantity;
+            changeEmitter.emitAddition(prototype, quantity);
+        }
+    }
+
+    protected void endTransactionBatch() {
+        if (transactionBatch) {
+            transactionBatch = false;
+            changeEmitter.endBatch();
+        }
     }
 
     // Instances such as item stacks are mutable, so stored prototypes may never be handed out
@@ -422,6 +533,42 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         if (last != entry) {
             last.slot = entry.slot;
             slots.set(entry.slot, last);
+        }
+    }
+
+    /**
+     * A change in a transaction.
+     * @param entry The changed entry.
+     * @param quantity The added quantity, which is negative for extractions.
+     * @param entryChanged If the change created the entry, or removed it for extractions.
+     */
+    protected record Change<T, M>(Entry<T, M> entry, long quantity, boolean entryChanged) {
+    }
+
+    protected class Journal extends SnapshotJournal<Integer> {
+        @Override
+        protected Integer createSnapshot() {
+            return undoLog.size();
+        }
+
+        @Override
+        protected void revertToSnapshot(Integer snapshot) {
+            while (undoLog.size() > snapshot) {
+                undo(undoLog.removeLast());
+            }
+            if (undoLog.isEmpty()) {
+                endTransactionBatch();
+            }
+        }
+
+        @Override
+        protected void onRootCommit(Integer originalState) {
+            boolean changed = !undoLog.isEmpty();
+            undoLog.clear();
+            endTransactionBatch();
+            if (changed) {
+                onModified();
+            }
         }
     }
 

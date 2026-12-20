@@ -1,6 +1,6 @@
 package org.cyclops.integratedstorage.proxy;
 
-import org.cyclops.cyclopscore.init.ModBase;
+import org.cyclops.cyclopscore.init.ModBaseNeoForge;
 import org.cyclops.cyclopscore.proxy.CommonProxyComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
 
@@ -12,7 +12,7 @@ import org.cyclops.integratedstorage.IntegratedStorage;
 public class CommonProxy extends CommonProxyComponent {
 
     @Override
-    public ModBase getMod() {
+    public ModBaseNeoForge getMod() {
         return IntegratedStorage._instance;
     }
 

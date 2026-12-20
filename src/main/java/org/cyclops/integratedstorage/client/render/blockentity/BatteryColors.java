@@ -1,6 +1,6 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 
 /**
  * Color computations for the contents of batteries.
@@ -33,7 +33,7 @@ public final class BatteryColors {
         if (alpha == 0) {
             return WHITE;
         }
-        return FastColor.ARGB32.color(255, Math.round((float) red / alpha), Math.round((float) green / alpha), Math.round((float) blue / alpha));
+        return ARGB.color(255, Math.round((float) red / alpha), Math.round((float) green / alpha), Math.round((float) blue / alpha));
     }
 
     /**
@@ -42,10 +42,10 @@ public final class BatteryColors {
      * @return The opaque ARGB color multiplied by the tint.
      */
     public static int multiply(int color, int tint) {
-        return FastColor.ARGB32.color(255,
-                FastColor.ARGB32.red(color) * FastColor.ARGB32.red(tint) / 255,
-                FastColor.ARGB32.green(color) * FastColor.ARGB32.green(tint) / 255,
-                FastColor.ARGB32.blue(color) * FastColor.ARGB32.blue(tint) / 255);
+        return ARGB.color(255,
+                ARGB.red(color) * ARGB.red(tint) / 255,
+                ARGB.green(color) * ARGB.green(tint) / 255,
+                ARGB.blue(color) * ARGB.blue(tint) / 255);
     }
 
 }

@@ -6,8 +6,9 @@ import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -62,8 +63,12 @@ public class ContainerIngredientBattery extends ContainerBatteryBase {
     private Tag decodedSummaryTag;
     private ContentSummary decodedSummary = ContentSummary.EMPTY;
 
+    public ContainerIngredientBattery(int id, Inventory playerInventory, FriendlyByteBuf packetBuffer) {
+        this(id, playerInventory, (RegistryFriendlyByteBuf) packetBuffer);
+    }
+
     public ContainerIngredientBattery(int id, Inventory playerInventory, RegistryFriendlyByteBuf packetBuffer) {
-        this(id, playerInventory, (BlockIngredientBattery) BuiltInRegistries.BLOCK.get(packetBuffer.readResourceLocation()), Optional.empty());
+        this(id, playerInventory, (BlockIngredientBattery) BuiltInRegistries.BLOCK.getValue(packetBuffer.readIdentifier()), Optional.empty());
     }
 
     public ContainerIngredientBattery(int id, Inventory playerInventory, BlockEntityIngredientBattery battery) {
@@ -160,7 +165,7 @@ public class ContainerIngredientBattery extends ContainerBatteryBase {
         return filterSlot;
     }
 
-    public List<MutableComponent> getFilterErrors() {
+    public List<Component> getFilterErrors() {
         return ValueNotifierHelpers.getValueTextComponentList(this, filterErrorsValueId);
     }
 
@@ -175,7 +180,7 @@ public class ContainerIngredientBattery extends ContainerBatteryBase {
     }
 
     protected static long getLong(Supplier<Tag> variable) {
-        return variable.get() instanceof NumericTag tag ? tag.getAsLong() : 0;
+        return variable.get() instanceof NumericTag tag ? tag.longValue() : 0;
     }
 
     public int getTypeCount() {

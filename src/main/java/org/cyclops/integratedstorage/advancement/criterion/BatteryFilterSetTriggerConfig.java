@@ -1,12 +1,12 @@
 package org.cyclops.integratedstorage.advancement.criterion;
 
-import org.cyclops.cyclopscore.config.extendedconfig.CriterionTriggerConfig;
+import org.cyclops.cyclopscore.config.extendedconfig.CriterionTriggerConfigCommon;
 import org.cyclops.integratedstorage.IntegratedStorage;
 
 /**
  * @author rubensworks
  */
-public class BatteryFilterSetTriggerConfig extends CriterionTriggerConfig<BatteryFilterSetTrigger.Instance> {
+public class BatteryFilterSetTriggerConfig extends CriterionTriggerConfigCommon<BatteryFilterSetTrigger.Instance, IntegratedStorage> {
 
     public BatteryFilterSetTriggerConfig() {
         super(

@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import org.cyclops.integrateddynamics.client.render.blockentity.RenderBlockEntityFillLevelBase;
@@ -163,10 +163,10 @@ public abstract class RenderBlockEntityIngredientBatteryBase extends RenderBlock
      */
     protected int getShadedColor(@Nullable BlockEntityIngredientBattery battery, Direction side, int color) {
         float shade = battery == null || battery.getLevel() == null ? 1F : battery.getLevel().getShade(side, true);
-        return FastColor.ARGB32.color(FastColor.ARGB32.alpha(color),
-                (int) (FastColor.ARGB32.red(color) * shade),
-                (int) (FastColor.ARGB32.green(color) * shade),
-                (int) (FastColor.ARGB32.blue(color) * shade));
+        return ARGB.color(ARGB.alpha(color),
+                (int) (ARGB.red(color) * shade),
+                (int) (ARGB.green(color) * shade),
+                (int) (ARGB.blue(color) * shade));
     }
 
     /**

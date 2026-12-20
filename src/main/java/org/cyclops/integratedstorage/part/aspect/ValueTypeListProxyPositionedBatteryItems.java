@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.part.aspect;
 
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
@@ -22,7 +22,7 @@ import java.util.stream.IntStream;
  */
 public class ValueTypeListProxyPositionedBatteryItems extends ValueTypeListProxyPositioned<ValueObjectTypeItemStack, ValueObjectTypeItemStack.ValueItemStack> {
 
-    public static final ResourceLocation NAME = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "positioned_battery_items");
+    public static final Identifier NAME = Identifier.fromNamespaceAndPath(Reference.MOD_ID, "positioned_battery_items");
 
     public ValueTypeListProxyPositionedBatteryItems(DimPos pos, Direction side) {
         super(NAME, ValueTypes.OBJECT_ITEMSTACK, pos, side);

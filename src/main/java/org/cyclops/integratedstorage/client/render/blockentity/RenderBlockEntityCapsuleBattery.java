@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
@@ -34,14 +34,14 @@ public abstract class RenderBlockEntityCapsuleBattery<T> extends RenderBlockEnti
     // One pixel, so that small amounts remain visible
     public static final float MIN_BAND_HEIGHT = 1F / BatteryWindow.TEXTURE_SIZE;
 
-    private final ResourceLocation glassTexture;
+    private final Identifier glassTexture;
     // The band heights of each summary that is rendered, until it is replaced by a new summary
     private final Map<ContentSummary, Bands> bands = new MapMaker().weakKeys().makeMap();
 
     /**
      * @param glassTexture The reflections and level marks of the capsule, which stay visible in front of the contents.
      */
-    protected RenderBlockEntityCapsuleBattery(ResourceLocation glassTexture) {
+    protected RenderBlockEntityCapsuleBattery(Identifier glassTexture) {
         super(WINDOW);
         this.glassTexture = glassTexture;
     }
@@ -88,7 +88,7 @@ public abstract class RenderBlockEntityCapsuleBattery<T> extends RenderBlockEnti
         return entries.isEmpty() ? getSprite(glassTexture) : getSprite(entries.getFirst().prototype());
     }
 
-    protected TextureAtlasSprite getSprite(ResourceLocation texture) {
+    protected TextureAtlasSprite getSprite(Identifier texture) {
         return IModHelpersNeoForge.get().getRenderHelpers().getBlockTextureGetter().apply(texture);
     }
 

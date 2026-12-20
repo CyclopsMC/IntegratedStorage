@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.capability.ingredient;
 
 import com.google.common.collect.Iterators;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
@@ -81,21 +82,21 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
     }
 
     @Override
-    public T insert(@Nonnull T ingredient, boolean simulate) {
+    public T insert(@Nonnull T ingredient, TransactionContext transaction) {
         if (!batteryType.canStore(ingredient)) {
             return ingredient;
         }
         LockedTypes<T> lockedTypes = getLockedTypes();
         boolean voidOverflow = settings.isVoidOverflow();
         if (lockedTypes == null && !voidOverflow) {
-            return settings.isAllowed(getComponent(), ingredient) ? store.insert(ingredient, simulate) : ingredient;
+            return settings.isAllowed(getComponent(), ingredient) ? store.insert(ingredient, transaction) : ingredient;
         }
         // Checked before inserting, so that the overflow of a new type is not destroyed
         boolean known = isKnown(ingredient, lockedTypes);
         if ((lockedTypes != null && !known) || !settings.isAllowed(getComponent(), ingredient)) {
             return ingredient;
         }
-        T remaining = store.insert(ingredient, simulate);
+        T remaining = store.insert(ingredient, transaction);
         IIngredientMatcher<T, M> matcher = getComponent().getMatcher();
         return voidOverflow && known && !matcher.isEmpty(remaining) ? matcher.getEmptyInstance() : remaining;
     }
@@ -130,13 +131,13 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
     }
 
     @Override
-    public T extract(@Nonnull T prototype, M matchCondition, boolean simulate) {
-        return store.extract(prototype, matchCondition, getComponent().getMatcher().getQuantity(prototype), simulate);
+    public T extract(@Nonnull T prototype, M matchCondition, TransactionContext transaction) {
+        return store.extract(prototype, matchCondition, getComponent().getMatcher().getQuantity(prototype), transaction);
     }
 
     @Override
-    public T extract(long maxQuantity, boolean simulate) {
-        return store.extract(maxQuantity, simulate);
+    public T extract(long maxQuantity, TransactionContext transaction) {
+        return store.extract(maxQuantity, transaction);
     }
 
     @Override

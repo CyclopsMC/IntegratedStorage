@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -41,9 +41,9 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
             new BatteryWindow.Span(4, 12, 4, 12),
             new BatteryWindow.Span(12, 13, 5, 11)
     ));
-    public static final ResourceLocation TEXTURE_FILL = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/item_battery_fill");
+    public static final Identifier TEXTURE_FILL = Identifier.fromNamespaceAndPath(Reference.MOD_ID, "block/item_battery_fill");
     // The inner shadow of the window, which stays visible in front of the contents
-    public static final ResourceLocation TEXTURE_SHADE = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "block/item_battery_shade");
+    public static final Identifier TEXTURE_SHADE = Identifier.fromNamespaceAndPath(Reference.MOD_ID, "block/item_battery_shade");
     public static final int MAX_ICONS = 4;
     private static final float WINDOW_X = WINDOW.getMinX();
     private static final float WINDOW_WIDTH = WINDOW.getMaxX() - WINDOW_X;
@@ -81,7 +81,7 @@ public class RenderBlockEntityItemBattery extends RenderBlockEntityIngredientBat
         return getSprite(TEXTURE_FILL);
     }
 
-    protected TextureAtlasSprite getSprite(ResourceLocation texture) {
+    protected TextureAtlasSprite getSprite(Identifier texture) {
         return IModHelpersNeoForge.get().getRenderHelpers().getBlockTextureGetter().apply(texture);
     }
 

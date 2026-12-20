@@ -3,7 +3,7 @@ package org.cyclops.integratedstorage.client.battery;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -34,7 +34,7 @@ public class TestBatteryTypeClientRegistry {
     }
 
     private static IBatteryType<TestStack, Integer> type(String id) {
-        return new TestBatteryType(ResourceLocation.parse("integratedstorage:" + id), TestIngredients.COMPONENT, 10);
+        return new TestBatteryType(Identifier.parse("integratedstorage:" + id), TestIngredients.COMPONENT, 10);
     }
 
     @Test

@@ -6,16 +6,13 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.apache.logging.log4j.Level;
-import org.cyclops.cyclopscore.config.ConfigHandler;
-import org.cyclops.cyclopscore.helper.MinecraftHelpers;
+import org.cyclops.cyclopscore.config.ConfigHandlerCommon;
 import org.cyclops.cyclopscore.infobook.IInfoBookRegistry;
-import org.cyclops.cyclopscore.init.ModBaseVersionable;
+import org.cyclops.cyclopscore.init.ModBaseNeoForge;
 import org.cyclops.cyclopscore.persist.world.GlobalCounters;
 import org.cyclops.cyclopscore.proxy.IClientProxy;
 import org.cyclops.cyclopscore.proxy.ICommonProxy;
@@ -42,6 +39,7 @@ import org.cyclops.integratedstorage.component.DataComponentVoidOverflowConfig;
 import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.gametest.*;
 import org.cyclops.integratedstorage.item.BatteryItemChanges;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBatteryConfig;
 import org.cyclops.integratedstorage.loot.functions.LootFunctionCopyBatteryDataConfig;
@@ -59,19 +57,19 @@ import java.util.List;
  *
  */
 @Mod(Reference.MOD_ID)
-public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
+public class IntegratedStorage extends ModBaseNeoForge<IntegratedStorage> {
 
     /**
      * The unique instance of this mod.
      */
     public static IntegratedStorage _instance;
 
-    public static GlobalCounters globalCounters = null;
+    public static GlobalCounters.Access globalCounters = null;
 
     public IntegratedStorage(IEventBus modEventBus) {
         super(Reference.MOD_ID, (instance) -> _instance = instance, modEventBus);
 
-        registerWorldStorage(globalCounters = new GlobalCounters(this));
+        registerWorldStorage(globalCounters = new GlobalCounters.Access(this));
 
         getRegistryManager().addRegistry(IBatteryTypeRegistry.class, BatteryTypeRegistry.getInstance());
 
@@ -82,7 +80,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
             getConfigHandler().addConfigurable(new BlockEntityIngredientBatteryConfig(this, batteryType));
         }
 
-        if (MinecraftHelpers.isClientSide()) {
+        if (getModHelpers().getMinecraftHelpers().isClientSide()) {
             BatteryTypeClients.register(this);
         }
 
@@ -96,7 +94,7 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     }
 
     @Override
-    public void onConfigsRegister(ConfigHandler configHandler) {
+    public void onConfigsRegister(ConfigHandlerCommon configHandler) {
         super.onConfigsRegister(configHandler);
 
         configHandler.addConfigurable(new GeneralConfig());
@@ -153,7 +151,6 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     protected IClientProxy constructClientProxy() {
         return new ClientProxy();
     }
@@ -161,6 +158,35 @@ public class IntegratedStorage extends ModBaseVersionable<IntegratedStorage> {
     @Override
     protected ICommonProxy constructCommonProxy() {
         return new CommonProxy();
+    }
+
+    @Override
+    public Class<?>[] getGameTestClasses() {
+        return new Class<?>[] {
+                GameTestsAdvancements.class,
+                GameTestsBattery.class,
+                GameTestsBatteryAbsorb.class,
+                GameTestsBatteryAspects.class,
+                GameTestsBatteryCapabilities.class,
+                GameTestsBatteryCombination.class,
+                GameTestsBatteryComparator.class,
+                GameTestsBatteryCreativeBinding.class,
+                GameTestsBatteryEnergy.class,
+                GameTestsBatteryFilter.class,
+                GameTestsBatteryItem.class,
+                GameTestsBatteryItemCapabilities.class,
+                GameTestsBatteryLockVoid.class,
+                GameTestsBatteryNetwork.class,
+                GameTestsBatterySettings.class,
+                GameTestsCommandTestBattery.class,
+                GameTestsContentSummary.class,
+                GameTestsIngredientStore.class,
+                GameTestsPerformance.class,
+                GameTestsPerformanceStore.class,
+                GameTestsStoreManager.class,
+                GameTestsStoreOwnership.class,
+                GameTestsStoreSerializer.class,
+        };
     }
 
     /**

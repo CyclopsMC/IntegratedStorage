@@ -2,13 +2,12 @@ package org.cyclops.integratedstorage.block;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.Containers;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -70,10 +69,10 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     }
 
     @Override
-    public ItemInteractionResult useItemOn(ItemStack heldItem, BlockState state, Level level, BlockPos pos, Player player,
-                                           InteractionHand hand, BlockHitResult hit) {
-        ItemInteractionResult result = super.useItemOn(heldItem, state, level, pos, player, hand, hit);
-        if (result != ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION || !isCreative() || !player.isCreative()
+    public InteractionResult useItemOn(ItemStack heldItem, BlockState state, Level level, BlockPos pos, Player player,
+                                       InteractionHand hand, BlockHitResult hit) {
+        InteractionResult result = super.useItemOn(heldItem, state, level, pos, player, hand, hit);
+        if (result != InteractionResult.TRY_WITH_EMPTY_HAND || !isCreative() || !player.isCreative()
                 || !BlockEntityIngredientBattery.canProvide(batteryType, heldItem)) {
             return result;
         }
@@ -81,12 +80,12 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
             BlockEntityIngredientBattery.ProvidedToggle toggle = battery.toggleProvided(heldItem);
             if (toggle != null) {
-                player.displayClientMessage(Component.translatable(toggle.provided()
+                player.sendOverlayMessage(Component.translatable(toggle.provided()
                         ? "general.integratedstorage.battery.provided" : "general.integratedstorage.battery.not_provided",
-                        toggle.name()), true);
+                        toggle.name()));
             }
         }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide());
+        return InteractionResult.SUCCESS;
     }
 
     @Override
@@ -101,7 +100,7 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
 
     @Override
     public void writeExtraGuiData(FriendlyByteBuf packetBuffer, Level level, Player player, BlockPos pos, BlockHitResult hit) {
-        packetBuffer.writeResourceLocation(BuiltInRegistries.BLOCK.getKey(this));
+        packetBuffer.writeIdentifier(BuiltInRegistries.BLOCK.getKey(this));
     }
 
     @Override
@@ -110,17 +109,8 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     }
 
     @Override
-    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
         return level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery ? battery.getComparatorSignal() : 0;
-    }
-
-    @Override
-    public void onRemove(BlockState oldState, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
-        // Like the variables of parts, the filter is dropped instead of being kept in the battery item
-        if (!oldState.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
-            Containers.dropContents(level, pos, battery.getFilter().getInventory());
-        }
-        super.onRemove(oldState, level, pos, newState, isMoving);
     }
 
     @Override

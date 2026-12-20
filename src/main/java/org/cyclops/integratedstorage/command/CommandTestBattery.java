@@ -11,16 +11,17 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
-import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integrateddynamics.capability.energystorage.IEnergyStorageCapacity;
 import org.cyclops.integrateddynamics.capability.energystorage.IEnergyStorageMutable;
@@ -63,7 +64,7 @@ public class CommandTestBattery {
 
     public static LiteralArgumentBuilder<CommandSourceStack> make() {
         return Commands.literal("testbattery")
-                .requires(source -> source.hasPermission(2))
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal(ENERGY)
                         .executes(context -> giveEnergy(context.getSource(), Integer.MAX_VALUE, null))
                         .then(Commands.argument("amount", IntegerArgumentType.integer(1))
@@ -71,7 +72,7 @@ public class CommandTestBattery {
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .executes(context -> giveEnergy(context.getSource(), IntegerArgumentType.getInteger(context, "amount"),
                                                 EntityArgument.getPlayer(context, "player"))))))
-                .then(Commands.argument("battery_type", ResourceLocationArgument.id())
+                .then(Commands.argument("battery_type", IdentifierArgument.id())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
                                 BatteryTypeRegistry.getInstance().getBatteryTypes().stream().map(IBatteryType::getId), builder))
                         .executes(context -> give(context, Integer.MAX_VALUE, DEFAULT_AMOUNT, null, null))
@@ -92,7 +93,7 @@ public class CommandTestBattery {
 
     protected static int give(CommandContext<CommandSourceStack> context, int types, long amount,
                               @Nullable Long seed, @Nullable ServerPlayer player) throws CommandSyntaxException {
-        ResourceLocation id = ResourceLocationArgument.getId(context, "battery_type");
+        Identifier id = IdentifierArgument.getId(context, "battery_type");
         IBatteryType<?, ?> batteryType = BatteryTypeRegistry.getInstance().getBatteryType(id);
         if (batteryType == null) {
             throw ERROR_UNKNOWN_TYPE.create(id);
@@ -128,9 +129,9 @@ public class CommandTestBattery {
     protected static int giveEnergy(CommandSourceStack source, int amount, @Nullable ServerPlayer player) throws CommandSyntaxException {
         ServerPlayer target = player != null ? player : source.getPlayerOrException();
         ItemStack itemStack = createEnergyBattery(amount);
-        IEnergyStorage energyStorage = itemStack.getCapability(Capabilities.EnergyStorage.ITEM);
-        Component used = formatEnergy(energyStorage.getEnergyStored());
-        Component capacity = formatEnergy(energyStorage.getMaxEnergyStored());
+        EnergyHandler energyStorage = itemStack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(itemStack));
+        Component used = formatEnergy(energyStorage.getAmountAsInt());
+        Component capacity = formatEnergy(energyStorage.getCapacityAsInt());
         Component name = itemStack.getDisplayName();
         add(target, itemStack);
         source.sendSuccess(() -> Component.translatable("command.integratedstorage.testbattery.given_energy",
@@ -156,8 +157,9 @@ public class CommandTestBattery {
      */
     public static ItemStack createEnergyBattery(int amount) {
         ItemStack itemStack = new ItemStack(org.cyclops.integrateddynamics.RegistryEntries.ITEM_ENERGY_BATTERY.value());
-        IEnergyStorage energyStorage = itemStack.getCapability(Capabilities.EnergyStorage.ITEM);
-        ((IEnergyStorageCapacity) energyStorage).setCapacity(Math.max(energyStorage.getMaxEnergyStored(), amount));
+        // Changes the given stack directly
+        EnergyHandler energyStorage = itemStack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(itemStack));
+        ((IEnergyStorageCapacity) energyStorage).setCapacity(Math.max(energyStorage.getCapacityAsInt(), amount));
         ((IEnergyStorageMutable) energyStorage).setEnergy(amount);
         return itemStack;
     }

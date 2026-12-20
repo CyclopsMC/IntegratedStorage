@@ -4,7 +4,7 @@ import com.mojang.serialization.Codec;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
@@ -17,18 +17,18 @@ import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
  */
 public class TestBatteryType implements IBatteryType<TestStack, Integer> {
 
-    private final ResourceLocation id;
+    private final Identifier id;
     private final IngredientComponent<TestStack, Integer> component;
     private final long baseCapacity;
 
-    public TestBatteryType(ResourceLocation id, IngredientComponent<TestStack, Integer> component, long baseCapacity) {
+    public TestBatteryType(Identifier id, IngredientComponent<TestStack, Integer> component, long baseCapacity) {
         this.id = id;
         this.component = component;
         this.baseCapacity = baseCapacity;
     }
 
     @Override
-    public ResourceLocation getId() {
+    public Identifier getId() {
         return id;
     }
 

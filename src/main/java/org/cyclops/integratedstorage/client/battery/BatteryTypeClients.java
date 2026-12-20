@@ -6,7 +6,7 @@ import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
-import org.cyclops.cyclopscore.init.ModBase;
+import org.cyclops.cyclopscore.init.ModBaseNeoForge;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
 import org.cyclops.integratedstorage.client.gui.tooltip.ClientBatteryTooltip;
 import org.cyclops.integratedstorage.client.render.blockentity.ItemStackBlockEntityIngredientBatteryRender;
@@ -27,7 +27,7 @@ public final class BatteryTypeClients {
      * Add the client registry to the given mod, and register the handlers of this mod's battery types.
      * @param mod This mod.
      */
-    public static void register(ModBase<?> mod) {
+    public static void register(ModBaseNeoForge<?> mod) {
         mod.getRegistryManager().addRegistry(IBatteryTypeClientRegistry.class, BatteryTypeClientRegistry.getInstance());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.ITEM, new ItemBatteryTypeClient());
         BatteryTypeClientRegistry.getInstance().register(BatteryTypes.FLUID, new FluidBatteryTypeClient());
@@ -37,7 +37,7 @@ public final class BatteryTypeClients {
     }
 
     // Battery items of other mods are left to them, as their models need to use the renderer
-    protected static void registerItemRenderers(ModBase<?> mod, RegisterClientExtensionsEvent event) {
+    protected static void registerItemRenderers(ModBaseNeoForge<?> mod, RegisterClientExtensionsEvent event) {
         IClientItemExtensions extensions = new IClientItemExtensions() {
             private BlockEntityWithoutLevelRenderer renderer;
 

@@ -5,7 +5,7 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
@@ -16,8 +16,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
@@ -40,11 +38,9 @@ import java.nio.file.Path;
  * Tests use their own manager, so that unloading does not affect stores of other tests.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsStoreManager {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
 
     private static StoreManager newManager(GameTestHelper helper) {
         return new StoreManager(helper.getLevel().getServer());
@@ -91,17 +87,17 @@ public class GameTestsStoreManager {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testIdsComeFromGlobalCounter(GameTestHelper helper) {
         StoreManager manager = newManager(helper);
-        int before = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
+        int before = IntegratedStorage.globalCounters.get().getNext(StoreManager.GLOBALCOUNTER_KEY);
         int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
         helper.assertTrue(id > before, "id after the previous counter value");
-        helper.assertTrue(IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY) > id, "counter advanced");
+        helper.assertTrue(IntegratedStorage.globalCounters.get().getNext(StoreManager.GLOBALCOUNTER_KEY) > id, "counter advanced");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreateSkipsUsedIds(GameTestHelper helper) {
         StoreManager manager = newManager(helper);
-        int registered = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
+        int registered = IntegratedStorage.globalCounters.get().getNext(StoreManager.GLOBALCOUNTER_KEY);
         manager.getRegistry().put(registered, new StoreMeta(IngredientComponent.ITEMSTACK.getName(), 1000, StoreOwner.NONE));
         int cached = manager.create(IngredientComponent.ITEMSTACK, 1000);
         manager.getRegistry().remove(cached);
@@ -109,7 +105,7 @@ public class GameTestsStoreManager {
         manager.getRegistry().remove(saved);
         manager.unloadIfUnused(saved);
         IOUtilities.waitUntilIOWorkerComplete();
-        int free = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
+        int free = IntegratedStorage.globalCounters.get().getNext(StoreManager.GLOBALCOUNTER_KEY);
 
         // Simulate a counter that fell behind, such as after a crash
         IntIterator counter = IntList.of(registered, cached, saved, free).iterator();
@@ -133,7 +129,7 @@ public class GameTestsStoreManager {
         // Simulate a crash before the next full save, which loses the registry entry, the cached store and the counter value
         manager.getRegistry().remove(id);
         getStorage(helper).cache.remove(StoreManager.getName(id));
-        int free = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
+        int free = IntegratedStorage.globalCounters.get().getNext(StoreManager.GLOBALCOUNTER_KEY);
         IntIterator counter = IntList.of(id, free).iterator();
         StoreManager restarted = new StoreManager(helper.getLevel().getServer()) {
             @Override
@@ -252,7 +248,7 @@ public class GameTestsStoreManager {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testUnreadableFileIsNotOverwritten(GameTestHelper helper) throws IOException {
         StoreManager manager = newManager(helper);
-        int id = IntegratedStorage.globalCounters.getNext(StoreManager.GLOBALCOUNTER_KEY);
+        int id = IntegratedStorage.globalCounters.get().getNext(StoreManager.GLOBALCOUNTER_KEY);
         DimensionDataStorage storage = getStorage(helper);
         File file = storage.getDataFile(StoreManager.getName(id));
         Files.createDirectories(file.toPath().getParent());

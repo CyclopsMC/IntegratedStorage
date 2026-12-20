@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.core.store;
 
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
 
@@ -47,7 +48,8 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public int getTypeCount();
 
     /**
-     * @return A counter that changes on every non-simulated modification, so that callers can poll for changes.
+     * @return A counter that changes on every non-simulated modification, and on commits of transactions with modifications,
+     *         so that callers can poll for changes.
      */
     public long getModificationCount();
 
@@ -58,6 +60,15 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @return The remaining part of the instance that could not be inserted, or the empty instance.
      */
     public T insert(T instance, boolean simulate);
+
+    /**
+     * Insert the given instance in a transaction, which reverts the insertion if it is aborted.
+     * The store must not be modified outside of transactions while it has changes in an open transaction.
+     * @param instance An instance. The store keeps its own copy, so the caller may still modify the instance afterwards.
+     * @param transaction The transaction.
+     * @return The remaining part of the instance that could not be inserted, or the empty instance.
+     */
+    public T insert(T instance, TransactionContext transaction);
 
     /**
      * Extract from an entry that matches the given prototype.
@@ -74,6 +85,16 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate);
 
     /**
+     * Like {@link #extract(Object, Object, long, boolean)}, in a transaction, which reverts the extraction if it is aborted.
+     * @param prototype A prototype, its quantity is ignored.
+     * @param matchCondition The condition under which entries must match the prototype.
+     * @param maxQuantity The maximum quantity to extract.
+     * @param transaction The transaction.
+     * @return The extracted instance, or the empty instance.
+     */
+    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction);
+
+    /**
      * Extract from the entry in the first slot.
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
@@ -81,6 +102,14 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      * @return The extracted instance, or the empty instance. The store keeps no reference to it, so the caller may modify it.
      */
     public T extract(long maxQuantity, boolean simulate);
+
+    /**
+     * Like {@link #extract(long, boolean)}, in a transaction, which reverts the extraction if it is aborted.
+     * @param maxQuantity The maximum quantity to extract.
+     * @param transaction The transaction.
+     * @return The extracted instance, or the empty instance.
+     */
+    public T extract(long maxQuantity, TransactionContext transaction);
 
     /**
      * Iterate over all entries in slot order.

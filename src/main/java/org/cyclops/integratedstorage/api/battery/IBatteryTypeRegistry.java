@@ -1,6 +1,6 @@
 package org.cyclops.integratedstorage.api.battery;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.init.IRegistry;
 
@@ -39,7 +39,7 @@ public interface IBatteryTypeRegistry extends IRegistry {
      * @return The associated battery type or null.
      */
     @Nullable
-    public IBatteryType<?, ?> getBatteryType(ResourceLocation id);
+    public IBatteryType<?, ?> getBatteryType(Identifier id);
 
     /**
      * Ingredient components are only available after registration,

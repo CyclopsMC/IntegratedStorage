@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.capability.item;
 
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery;
@@ -38,22 +39,22 @@ public class SlotlessItemHandlerBattery implements ISlotlessItemHandler {
 
     @Nonnull
     @Override
-    public ItemStack insertItem(@Nonnull ItemStack stack, boolean simulate) {
-        return storage.insert(stack, simulate);
+    public ItemStack insertItem(@Nonnull ItemStack stack, TransactionContext transaction) {
+        return storage.insert(stack, transaction);
     }
 
     @Nonnull
     @Override
-    public ItemStack extractItem(int amount, boolean simulate) {
+    public ItemStack extractItem(int amount, TransactionContext transaction) {
         if (amount <= 0 || getStore().getTypeCount() == 0) {
             return ItemStack.EMPTY;
         }
-        return getStore().extract(Math.min(amount, getStore().getSlotPrototype(0).getMaxStackSize()), simulate);
+        return getStore().extract(Math.min(amount, getStore().getSlotPrototype(0).getMaxStackSize()), transaction);
     }
 
     @Nonnull
     @Override
-    public ItemStack extractItem(@Nonnull ItemStack matchStack, int matchFlags, boolean simulate) {
+    public ItemStack extractItem(@Nonnull ItemStack matchStack, int matchFlags, TransactionContext transaction) {
         int maxStackSize = matchStack.getMaxStackSize();
         boolean exactQuantity = (matchFlags & ItemMatch.STACKSIZE) != 0;
         if (exactQuantity && matchStack.getCount() > maxStackSize) {
@@ -66,15 +67,13 @@ public class SlotlessItemHandlerBattery implements ISlotlessItemHandler {
                 return ItemStack.EMPTY;
             }
             maxStackSize = extracted.getMaxStackSize();
-        } else if (simulate) {
-            return extracted;
         }
-        return getStore().extract(matchStack, matchFlags, Math.min(matchStack.getCount(), maxStackSize), simulate);
+        return getStore().extract(matchStack, matchFlags, Math.min(matchStack.getCount(), maxStackSize), transaction);
     }
 
     @Override
-    public int getLimit() {
-        return (int) Math.min(storage.getMaxQuantity(), Integer.MAX_VALUE);
+    public long getLimit() {
+        return storage.getMaxQuantity();
     }
 
 }

@@ -2,11 +2,11 @@ package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -19,8 +19,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -53,11 +51,9 @@ import java.util.UUID;
  * Tests for batteries in Integrated Dynamics networks.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryNetwork {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
 
@@ -267,7 +263,7 @@ public class GameTestsBatteryNetwork {
 
     // Interfaces are how Integrated Tunnels adds storage blocks to a network, placed here like a player does
     private static void placeItemInterface(GameTestHelper helper, BlockPos clickedPos, Direction clickedFace) {
-        IPartType<?, ?> partType = PartTypes.REGISTRY.getPartType(ResourceLocation.parse("integratedtunnels:interface_item"));
+        IPartType<?, ?> partType = PartTypes.REGISTRY.getPartType(Identifier.parse("integratedtunnels:interface_item"));
         ItemStack itemStack = new ItemStack(partType.getItem());
         FakePlayer player = GameTestsBattery.player(helper, GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, itemStack);

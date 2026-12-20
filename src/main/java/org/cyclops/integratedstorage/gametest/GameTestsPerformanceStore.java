@@ -10,7 +10,6 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
@@ -46,7 +45,6 @@ import java.util.function.IntUnaryOperator;
  *
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
 public class GameTestsPerformanceStore {
 
     public static final String TEMPLATE = Reference.MOD_ID + ":" + GameTestsPerformance.TEMPLATE_EMPTY;

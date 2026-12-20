@@ -1,6 +1,6 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -28,10 +28,10 @@ public class TestBatteryColors {
     @Test
     public void testAverageWeightedByAlpha() {
         int color = BatteryColors.average(new int[]{abgr(255, 200, 0, 0), abgr(85, 0, 0, 200), abgr(0, 0, 255, 0)});
-        assertEquals(255, FastColor.ARGB32.alpha(color));
-        assertEquals(150, FastColor.ARGB32.red(color));
-        assertEquals(0, FastColor.ARGB32.green(color));
-        assertEquals(50, FastColor.ARGB32.blue(color));
+        assertEquals(255, ARGB.alpha(color));
+        assertEquals(150, ARGB.red(color));
+        assertEquals(0, ARGB.green(color));
+        assertEquals(50, ARGB.blue(color));
     }
 
     @Test
