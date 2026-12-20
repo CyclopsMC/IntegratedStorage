@@ -64,11 +64,15 @@ public class GameTestsBattery {
     }
 
     static BlockEntityIngredientBattery place(GameTestHelper helper, BlockPos pos, ItemStack itemStack) {
+        placeItem(helper, pos, itemStack);
+        return battery(helper, pos);
+    }
+
+    static void placeItem(GameTestHelper helper, BlockPos pos, ItemStack itemStack) {
         BlockPos absolutePos = helper.absolutePos(pos);
         BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(absolutePos), Direction.UP, absolutePos, false);
         FakePlayer player = player(helper, GameType.SURVIVAL);
         ((BlockItem) itemStack.getItem()).place(new BlockPlaceContext(helper.getLevel(), player, InteractionHand.MAIN_HAND, itemStack.copy(), hit));
-        return battery(helper, pos);
     }
 
     private static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos) {

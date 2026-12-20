@@ -24,7 +24,9 @@ import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -32,6 +34,8 @@ import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
+import org.cyclops.integrateddynamics.block.BlockEnergyBatteryConfig;
+import org.cyclops.integrateddynamics.blockentity.BlockEntityEnergyBattery;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
@@ -48,6 +52,7 @@ import java.util.Map;
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.TEMPLATE_EMPTY;
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.manager;
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.place;
+import static org.cyclops.integratedstorage.gametest.GameTestsBattery.placeItem;
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.player;
 
 /**
@@ -228,6 +233,38 @@ public class GameTestsCommandTestBattery {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testEnergyBattery(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        helper.assertValueEqual(run(helper, source(player, 2), "integratedstorage testbattery integrateddynamics:energy"), 1, "result");
+
+        ItemStack battery = given(helper, player);
+        helper.assertTrue(battery.is(org.cyclops.integrateddynamics.RegistryEntries.ITEM_ENERGY_BATTERY.value()), "energy battery");
+        IEnergyStorage energyStorage = battery.getCapability(Capabilities.EnergyStorage.ITEM);
+        helper.assertValueEqual(energyStorage.getEnergyStored(), Integer.MAX_VALUE, "energy");
+        helper.assertValueEqual(energyStorage.getMaxEnergyStored(), Integer.MAX_VALUE, "capacity");
+
+        placeItem(helper, POS, battery);
+        BlockEntityEnergyBattery placed = helper.getBlockEntity(POS);
+        helper.assertValueEqual(placed.getEnergyStored(), Integer.MAX_VALUE, "placed energy");
+        helper.assertValueEqual(placed.getMaxEnergyStored(), Integer.MAX_VALUE, "placed capacity");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testEnergyBatteryAmount(GameTestHelper helper) {
+        FakePlayer player = player(helper, GameType.SURVIVAL);
+        CommandSourceStack source = helper.getLevel().getServer().createCommandSourceStack().withEntity(player).withSuppressedOutput();
+        helper.assertValueEqual(run(helper, source, "integratedstorage testbattery integrateddynamics:energy 1000 @s"), 1, "result");
+
+        ItemStack battery = given(helper, player);
+        IEnergyStorage energyStorage = battery.getCapability(Capabilities.EnergyStorage.ITEM);
+        helper.assertValueEqual(energyStorage.getEnergyStored(), 1000, "energy");
+        helper.assertValueEqual(energyStorage.getMaxEnergyStored(), BlockEnergyBatteryConfig.capacity, "default capacity");
+        helper.assertFalse(battery.has(org.cyclops.cyclopscore.RegistryEntries.COMPONENT_CAPACITY), "no capacity component, like a crafted battery");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testBatteryTypeSuggestions(GameTestHelper helper) {
         FakePlayer player = player(helper, GameType.SURVIVAL);
         CommandDispatcher<CommandSourceStack> dispatcher = helper.getLevel().getServer().getCommands().getDispatcher();
@@ -237,6 +274,7 @@ public class GameTestsCommandTestBattery {
                 .toList();
         helper.assertTrue(suggestions.contains("integratedstorage:item"), "item suggested in " + suggestions);
         helper.assertTrue(suggestions.contains("integratedstorage:fluid"), "fluid suggested in " + suggestions);
+        helper.assertTrue(suggestions.contains("integrateddynamics:energy"), "energy suggested in " + suggestions);
         helper.succeed();
     }
 
@@ -280,11 +318,13 @@ public class GameTestsCommandTestBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testNotOp(GameTestHelper helper) {
         FakePlayer player = player(helper, GameType.SURVIVAL);
-        try {
-            helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery integratedstorage:item 1", source(player, 0));
-            throw new GameTestAssertException("Expected the command to be refused");
-        } catch (CommandSyntaxException e) {
-            // Commands that the source may not use are unknown to it
+        for (String args : List.of("integratedstorage:item 1", "integrateddynamics:energy")) {
+            try {
+                helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery " + args, source(player, 0));
+                throw new GameTestAssertException("Expected the command to be refused for " + args);
+            } catch (CommandSyntaxException e) {
+                // Commands that the source may not use are unknown to it
+            }
         }
         helper.assertTrue(player.getInventory().isEmpty(), "nothing given");
         helper.succeed();
