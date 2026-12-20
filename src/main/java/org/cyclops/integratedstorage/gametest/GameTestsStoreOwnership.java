@@ -8,7 +8,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;

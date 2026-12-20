@@ -13,7 +13,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
@@ -34,7 +33,7 @@ public class GameTestsBatteryComparator {
 
     private static int signal(GameTestHelper helper, BlockPos pos) {
         BlockPos absolutePos = helper.absolutePos(pos);
-        return helper.getLevel().getBlockState(absolutePos).getAnalogOutputSignal(helper.getLevel(), absolutePos);
+        return helper.getLevel().getBlockState(absolutePos).getAnalogOutputSignal(helper.getLevel(), absolutePos, Direction.NORTH);
     }
 
     @SuppressWarnings("unchecked")
@@ -111,7 +110,7 @@ public class GameTestsBatteryComparator {
     }
 
     private static int comparatorOutput(GameTestHelper helper, BlockPos pos) {
-        return ((ComparatorBlockEntity) helper.getBlockEntity(pos)).getOutputSignal();
+        return (helper.getBlockEntity(pos, ComparatorBlockEntity.class)).getOutputSignal();
     }
 
 }

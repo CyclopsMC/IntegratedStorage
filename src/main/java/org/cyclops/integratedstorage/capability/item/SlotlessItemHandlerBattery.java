@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.capability.item;
 
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
@@ -60,7 +61,11 @@ public class SlotlessItemHandlerBattery implements ISlotlessItemHandler {
         if (exactQuantity && matchStack.getCount() > maxStackSize) {
             return ItemStack.EMPTY;
         }
-        ItemStack extracted = getStore().extract(matchStack, matchFlags, Math.min(matchStack.getCount(), maxStackSize), true);
+        ItemStack extracted;
+        // Probe in a nested transaction that is never committed, as simulations can not open a root transaction here
+        try (Transaction probe = Transaction.open(transaction)) {
+            extracted = getStore().extract(matchStack, matchFlags, Math.min(matchStack.getCount(), maxStackSize), probe);
+        }
         // A partial match can find a variant with a smaller maximum stack size
         if (extracted.getCount() > extracted.getMaxStackSize()) {
             if (exactQuantity) {

@@ -6,6 +6,7 @@ import net.minecraft.core.component.DataComponents;
 import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.world.InteractionResult;
@@ -14,7 +15,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
@@ -28,7 +28,6 @@ import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngred
 import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.api.part.PrioritizedPartPos;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -220,8 +219,8 @@ public class GameTestsBatterySettings {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         battery.setPriorityAndChannel(-4, CHANNEL);
         CompoundTag tag = battery.saveWithFullMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_PRIORITY), -4, "saved priority");
-        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_CHANNEL), CHANNEL, "saved channel");
+        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_PRIORITY).orElseThrow(), -4, "saved priority");
+        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_CHANNEL).orElseThrow(), CHANNEL, "saved channel");
         BlockEntity loaded = BlockEntity.loadStatic(battery.getBlockPos(), battery.getBlockState(), tag, helper.getLevel().registryAccess());
         helper.assertTrue(loaded instanceof BlockEntityIngredientBattery, "loaded a battery");
         helper.assertValueEqual(((BlockEntityIngredientBattery) loaded).getPriority(), -4, "loaded priority");
@@ -274,10 +273,11 @@ public class GameTestsBatterySettings {
 
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        GameTestsBattery.saveToItem(battery, copy);
         helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_PRIORITY), 7, "priority of the item");
         helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_CHANNEL), CHANNEL, "channel of the item");
-        CompoundTag blockEntityData = copy.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
+        TypedEntityData<?> typedData = copy.get(DataComponents.BLOCK_ENTITY_DATA);
+        CompoundTag blockEntityData = typedData == null ? new CompoundTag() : typedData.copyTagWithoutId();
         for (String key : new String[]{BlockEntityIngredientBattery.NBT_PRIORITY, BlockEntityIngredientBattery.NBT_CHANNEL, BlockEntityIngredientBattery.NBT_STORE_ID, BlockEntityIngredientBattery.NBT_CAPACITY}) {
             helper.assertFalse(blockEntityData.contains(key), "no " + key + " in the block entity data");
         }

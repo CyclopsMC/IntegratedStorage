@@ -21,12 +21,10 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.persist.PersistedStore;
-import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreSavedData;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
@@ -184,7 +182,7 @@ public class GameTestsBatteryAbsorb {
         BlockEntityIngredientBattery other = itemBatteryBlock(helper, POS_OTHER);
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        GameTestsBattery.saveToItem(battery, copy);
 
         helper.assertValueEqual(battery.absorb(copy.copy()), BatteryAbsorbResult.IN_USE, "own store");
         helper.assertValueEqual(other.absorb(copy.copy()), BatteryAbsorbResult.IN_USE, "store of another battery");
@@ -231,7 +229,7 @@ public class GameTestsBatteryAbsorb {
         PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, sourceId);
 
         helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.ABSORBED, "result");
-        StoreSavedData target = helper.getLevel().getServer().overworld().getDataStorage().get(StoreSavedData.FACTORY, StoreManager.getName(battery.getStoreId()));
+        StoreSavedData target = manager().getStorage().get(manager().getType(battery.getStoreId()));
         helper.assertValueEqual(target.getData().unknownEntries(), withUnknown.unknownEntries(), "unknown entries are kept");
         helper.assertTrue(target.getData().store() == battery.getStore(), "saves the store of the battery");
         helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE)), 23L, "known entries");

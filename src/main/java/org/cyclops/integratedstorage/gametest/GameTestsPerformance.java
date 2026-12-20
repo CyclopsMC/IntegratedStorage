@@ -199,32 +199,32 @@ public class GameTestsPerformance {
      * while polling them scales with their contents.
      */
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_network_push_100")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_network_push_100")
     public void testPerformanceNetworkPush100(GameTestHelper helper) {
         testNetwork(helper, true, 10);
     }
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_network_poll_100")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_network_poll_100")
     public void testPerformanceNetworkPoll100(GameTestHelper helper) {
         testNetwork(helper, false, 10);
     }
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_network_push_10000")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_network_push_10000")
     public void testPerformanceNetworkPush10000(GameTestHelper helper) {
         testNetwork(helper, true, 1_000);
     }
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_network_poll_10000")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_network_poll_10000")
     public void testPerformanceNetworkPoll10000(GameTestHelper helper) {
         testNetwork(helper, false, 1_000);
     }
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_network_push_100000")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_network_push_100000")
     public void testPerformanceNetworkPush100000(GameTestHelper helper) {
         testNetwork(helper, true, 10_000);
     }
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_network_poll_100000")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_network_poll_100000")
     public void testPerformanceNetworkPoll100000(GameTestHelper helper) {
         testNetwork(helper, false, 10_000);
     }
@@ -234,12 +234,12 @@ public class GameTestsPerformance {
      * compared to chests in the same setup.
      */
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_hoppers_chests")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_hoppers_chests")
     public void testPerformanceHoppersChests(GameTestHelper helper) {
         testHoppers(helper, false);
     }
 
-    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, batch = "performance_hoppers_batteries")
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_hoppers_batteries")
     public void testPerformanceHoppersBatteries(GameTestHelper helper) {
         testHoppers(helper, true);
     }
@@ -320,7 +320,7 @@ public class GameTestsPerformance {
                 helper.setBlock(bottom.above(2), batteries ? RegistryEntries.BLOCK_ITEM_BATTERY.get() : Blocks.CHEST);
                 BlockPos top = bottom.above(3);
                 helper.setBlock(top, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.DOWN));
-                if (helper.getBlockEntity(top) instanceof Container hopper) {
+                if (helper.getLevel().getBlockEntity(helper.absolutePos(top)) instanceof Container hopper) {
                     for (int slot = 0; slot < hopper.getContainerSize(); slot++) {
                         Item item = items.get((x * GRID + z + slot) % items.size());
                         hopper.setItem(slot, new ItemStack(item, item.getDefaultMaxStackSize()));
@@ -360,14 +360,14 @@ public class GameTestsPerformance {
             String result;
             if (network) {
                 if (measurementUUID.get() == null || !NetworkDiagnostics.getInstance().isMeasurementComplete(measurementUUID.get())) {
-                    throw new GameTestAssertException("Measurement did not complete in time: " + measurementId);
+                    throw new GameTestAssertException(Component.literal("Measurement did not complete in time: " + measurementId), (int) helper.getTick());
                 }
                 double avgTickTime = NetworkDiagnostics.getInstance().getMeasurementAverageTickTime(measurementUUID.get());
                 NetworkDiagnostics.getInstance().clearMeasurement(measurementUUID.get());
                 result = String.format("preset=%s size=%d avgNetworkTickTime=%.4f avgServerTickTime=%.2f", preset, size, avgTickTime, getServerTickTime(helper));
             } else {
                 if (!done.get()) {
-                    throw new GameTestAssertException("Measurement did not complete in time: " + measurementId);
+                    throw new GameTestAssertException(Component.literal("Measurement did not complete in time: " + measurementId), (int) helper.getTick());
                 }
                 result = String.format("preset=%s size=%d avgServerTickTime=%.2f", preset, size, getServerTickTime(helper));
             }
@@ -391,7 +391,7 @@ public class GameTestsPerformance {
      */
     protected static void clear(GameTestHelper helper, List<BlockPos> positions) {
         for (BlockPos pos : positions) {
-            if (helper.getBlockEntity(pos) instanceof Container container) {
+            if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof Container container) {
                 container.clearContent();
             }
             helper.setBlock(pos, Blocks.AIR);

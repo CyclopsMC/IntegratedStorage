@@ -175,6 +175,7 @@ public class IntegratedStorage extends ModBaseNeoForge<IntegratedStorage> {
                 GameTestsBatteryFilter.class,
                 GameTestsBatteryItem.class,
                 GameTestsBatteryItemCapabilities.class,
+                GameTestsBatteryTransactions.class,
                 GameTestsBatteryLockVoid.class,
                 GameTestsBatteryNetwork.class,
                 GameTestsBatterySettings.class,

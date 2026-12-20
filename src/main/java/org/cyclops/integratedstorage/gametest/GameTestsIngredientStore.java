@@ -15,7 +15,6 @@ import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 

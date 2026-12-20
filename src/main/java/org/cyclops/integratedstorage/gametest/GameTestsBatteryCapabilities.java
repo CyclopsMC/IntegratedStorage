@@ -2,6 +2,7 @@ package org.cyclops.integratedstorage.gametest;
 
 import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import org.cyclops.cyclopscore.gametest.GameTest;
@@ -17,10 +18,13 @@ import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.fluid.FluidStacksResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.resource.Resource;
+import net.neoforged.neoforge.transfer.resource.ResourceStack;
 import org.cyclops.commoncapabilities.api.capability.Capabilities;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
@@ -30,7 +34,6 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageHandler;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
@@ -53,10 +56,10 @@ public class GameTestsBatteryCapabilities {
 
     private static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
-        if (helper.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof BlockEntityIngredientBattery battery) {
             return battery;
         }
-        throw new GameTestAssertException("Expected a battery at " + pos);
+        throw new GameTestAssertException(Component.literal("Expected a battery at " + pos), (int) helper.getTick());
     }
 
     private static <T, M> IIngredientComponentStorage<T, M> storage(GameTestHelper helper, BlockPos pos, IngredientComponent<T, M> component, Direction side) {
@@ -161,16 +164,30 @@ public class GameTestsBatteryCapabilities {
         helper.succeed();
     }
 
-    private static IItemHandler itemHandler(GameTestHelper helper, BlockPos pos) {
-        return helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), Direction.UP);
+    private static ResourceHandler<ItemResource> itemHandler(GameTestHelper helper, BlockPos pos) {
+        return helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK, helper.absolutePos(pos), Direction.UP);
     }
 
-    private static IFluidHandler fluidHandler(GameTestHelper helper, BlockPos pos) {
-        return helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, helper.absolutePos(pos), Direction.UP);
+    private static ResourceHandler<FluidResource> fluidHandler(GameTestHelper helper, BlockPos pos) {
+        return helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK, helper.absolutePos(pos), Direction.UP);
     }
 
     private static void assertStack(GameTestHelper helper, ItemStack actual, Item item, int count, String message) {
         helper.assertTrue(actual.is(item) && actual.getCount() == count, message + ": expected " + count + " " + item + ", got " + actual);
+    }
+
+    private static <R extends Resource> void assertIndex(GameTestHelper helper, ResourceHandler<R> handler, int index, R resource, long amount, String message) {
+        helper.assertTrue(handler.getResource(index).equals(resource) && handler.getAmountAsLong(index) == amount,
+                message + ": expected " + amount + " " + resource + ", got " + handler.getAmountAsLong(index) + " " + handler.getResource(index));
+    }
+
+    private static void assertRejected(GameTestHelper helper, Runnable action, String message) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException e) {
+            return;
+        }
+        helper.fail(message);
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
@@ -188,64 +205,72 @@ public class GameTestsBatteryCapabilities {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerSlots(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        IItemHandler handler = itemHandler(helper, POS);
-        helper.assertValueEqual(handler.getSlots(), 1, "slots when empty");
-        helper.assertTrue(handler.insertItem(0, new ItemStack(Items.STONE, 100), false).isEmpty(), "inserted stone");
-        helper.assertTrue(handler.insertItem(0, new ItemStack(Items.DIRT, 10), false).isEmpty(), "inserted dirt");
-        helper.assertValueEqual(handler.getSlots(), 3, "slots");
-        helper.assertTrue(handler.getStackInSlot(0).isEmpty(), "insert slot is empty");
-        assertStack(helper, handler.getStackInSlot(1), Items.STONE, 64, "stone slot is capped");
-        assertStack(helper, handler.getStackInSlot(2), Items.DIRT, 10, "dirt slot");
-        helper.assertValueEqual(handler.getSlotLimit(1), 64, "stone slot limit");
-        helper.assertValueEqual(handler.getSlotLimit(0), Item.ABSOLUTE_MAX_STACK_SIZE, "insert slot limit");
-        helper.assertTrue(handler.insertItem(2, new ItemStack(Items.SAND, 5), false).isEmpty(), "inserted sand into the dirt slot");
-        assertStack(helper, handler.getStackInSlot(3), Items.SAND, 5, "sand slot");
-        helper.assertTrue(handler.getStackInSlot(4).isEmpty() && handler.getStackInSlot(-1).isEmpty(), "out of range slots are empty");
-        helper.assertTrue(handler.extractItem(0, 64, false).isEmpty(), "nothing extracted from the insert slot");
+        ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
+        helper.assertValueEqual(handler.size(), 1, "indexes when empty");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 0, ItemResource.of(Items.STONE), 100, false), 100, "inserted stone");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIRT), 10, false), 10, "inserted dirt");
+        helper.assertValueEqual(handler.size(), 3, "indexes");
+        helper.assertTrue(handler.getResource(0).isEmpty() && handler.getAmountAsLong(0) == 0, "insert index is empty");
+        assertIndex(helper, handler, 1, ItemResource.of(Items.STONE), 100, "stone index is not capped to the max stack size");
+        assertIndex(helper, handler, 2, ItemResource.of(Items.DIRT), 10, "dirt index");
+        long free = GeneralConfig.itemBatteryCapacity - 110;
+        helper.assertValueEqual(handler.getCapacityAsLong(1, ItemResource.of(Items.STONE)), 100 + free, "stone index capacity");
+        helper.assertValueEqual(handler.getCapacityAsLong(0, ItemResource.of(Items.SAND)), free, "insert index capacity");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 2, ItemResource.of(Items.SAND), 5, false), 0, "sand refused by the dirt index");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 1, ItemResource.of(Items.STONE), 5, false), 5, "stone accepted by the stone index");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 0, ItemResource.of(Items.SAND), 5, false), 5, "inserted sand");
+        assertIndex(helper, handler, 3, ItemResource.of(Items.SAND), 5, "sand index");
+        helper.assertTrue(handler.getResource(4).isEmpty() && handler.getResource(-1).isEmpty(), "out of range indexes are empty");
+        helper.assertTrue(handler.getAmountAsLong(4) == 0 && handler.getAmountAsLong(-1) == 0, "out of range indexes have no amount");
+        helper.assertValueEqual(GameTestsBattery.extract(handler, 0, ItemResource.of(Items.STONE), 64, false), 0, "nothing extracted from the insert index");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerSlotStability(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        IItemHandler handler = itemHandler(helper, POS);
-        handler.insertItem(0, new ItemStack(Items.STONE, 10), false);
-        handler.insertItem(0, new ItemStack(Items.DIRT, 10), false);
-        handler.insertItem(0, new ItemStack(Items.SAND, 10), false);
-        assertStack(helper, handler.extractItem(1, 4, false), Items.STONE, 4, "partial extraction");
-        assertStack(helper, handler.getStackInSlot(1), Items.STONE, 6, "stone keeps its slot");
-        assertStack(helper, handler.getStackInSlot(2), Items.DIRT, 10, "dirt keeps its slot");
-        assertStack(helper, handler.getStackInSlot(3), Items.SAND, 10, "sand keeps its slot");
-        assertStack(helper, handler.extractItem(1, 64, false), Items.STONE, 6, "full extraction");
-        helper.assertValueEqual(handler.getSlots(), 3, "slots");
-        assertStack(helper, handler.getStackInSlot(1), Items.SAND, 10, "last type moved into the freed slot");
-        assertStack(helper, handler.getStackInSlot(2), Items.DIRT, 10, "dirt keeps its slot");
+        ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.STONE), 10, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIRT), 10, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.SAND), 10, false);
+        helper.assertValueEqual(GameTestsBattery.extract(handler, 1, ItemResource.of(Items.STONE), 4, false), 4, "partial extraction");
+        assertIndex(helper, handler, 1, ItemResource.of(Items.STONE), 6, "stone keeps its index");
+        assertIndex(helper, handler, 2, ItemResource.of(Items.DIRT), 10, "dirt keeps its index");
+        assertIndex(helper, handler, 3, ItemResource.of(Items.SAND), 10, "sand keeps its index");
+        helper.assertValueEqual(GameTestsBattery.extract(handler, 1, ItemResource.of(Items.STONE), 64, false), 6, "full extraction");
+        helper.assertValueEqual(handler.size(), 3, "indexes");
+        assertIndex(helper, handler, 1, ItemResource.of(Items.SAND), 10, "last type moved into the freed index");
+        assertIndex(helper, handler, 2, ItemResource.of(Items.DIRT), 10, "dirt keeps its index");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerHopperStyleExtractLoop(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        IItemHandler handler = itemHandler(helper, POS);
-        handler.insertItem(0, new ItemStack(Items.STONE, 200), false);
-        handler.insertItem(0, new ItemStack(Items.DIRT, 1), false);
-        handler.insertItem(0, new ItemStack(Items.ENDER_PEARL, 40), false);
+        ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.STONE), 200, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIRT), 1, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.ENDER_PEARL), 40, false);
         for (int i = 0; i < 3; i++) {
-            handler.insertItem(0, new ItemStack(Items.DIAMOND_SWORD), false);
+            GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIAMOND_SWORD), 1, false);
         }
         Map<Item, Integer> extracted = new HashMap<>();
         int transfers = 0;
         boolean moved = true;
-        // Like hoppers: take from the first slot that can be extracted from
+        // Like hoppers: take from the first index that can be extracted from
         while (moved) {
             moved = false;
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                ItemStack simulated = handler.extractItem(slot, 64, true);
-                if (!simulated.isEmpty()) {
-                    ItemStack stack = handler.extractItem(slot, 64, false);
-                    helper.assertTrue(ItemStack.matches(simulated, stack), "simulation matches extraction");
-                    helper.assertTrue(stack.getCount() <= stack.getMaxStackSize(), "stack fits its max stack size: " + stack);
-                    extracted.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            for (int index = 0; index < handler.size(); index++) {
+                ItemResource resource = handler.getResource(index);
+                if (resource.isEmpty()) {
+                    continue;
+                }
+                int amount = Math.min(64, resource.getMaxStackSize());
+                int simulated = GameTestsBattery.extract(handler, index, resource, amount, true);
+                if (simulated > 0) {
+                    int count = GameTestsBattery.extract(handler, index, resource, amount, false);
+                    helper.assertValueEqual(count, simulated, "simulation matches extraction");
+                    extracted.merge(resource.getItem(), count, Integer::sum);
                     moved = true;
                     transfers++;
                     break;
@@ -254,7 +279,7 @@ public class GameTestsBatteryCapabilities {
             helper.assertTrue(transfers < 100, "extraction ends");
         }
         helper.assertValueEqual(extracted, Map.of(Items.STONE, 200, Items.DIRT, 1, Items.ENDER_PEARL, 40, Items.DIAMOND_SWORD, 3), "extracted");
-        helper.assertValueEqual(handler.getSlots(), 1, "slots after emptying");
+        helper.assertValueEqual(handler.size(), 1, "indexes after emptying");
         helper.assertValueEqual(battery.getStore().getTypeCount(), 0, "store is empty");
         helper.succeed();
     }
@@ -265,10 +290,10 @@ public class GameTestsBatteryCapabilities {
         battery(helper, batteryPos, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         helper.setBlock(batteryPos.above(), Blocks.HOPPER);
         helper.setBlock(POS, Blocks.HOPPER);
-        HopperBlockEntity input = (HopperBlockEntity) helper.getBlockEntity(batteryPos.above());
+        HopperBlockEntity input = helper.getBlockEntity(batteryPos.above(), HopperBlockEntity.class);
         input.setItem(0, new ItemStack(Items.STONE, 2));
         input.setItem(1, new ItemStack(Items.DIRT, 1));
-        HopperBlockEntity output = (HopperBlockEntity) helper.getBlockEntity(POS);
+        HopperBlockEntity output = helper.getBlockEntity(POS, HopperBlockEntity.class);
         helper.succeedWhen(() -> {
             helper.assertValueEqual(output.countItem(Items.STONE), 2, "stone in the lower hopper");
             helper.assertValueEqual(output.countItem(Items.DIRT), 1, "dirt in the lower hopper");
@@ -280,46 +305,48 @@ public class GameTestsBatteryCapabilities {
     public void testItemHandlerHoppersDrainFilledBattery(GameTestHelper helper) {
         BlockPos batteryPos = POS.above();
         battery(helper, batteryPos, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        IItemHandler handler = itemHandler(helper, batteryPos);
-        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 3), false);
-        handler.insertItem(0, new ItemStack(Items.OAK_LOG, 2), false);
-        handler.insertItem(0, new ItemStack(Items.ENDER_PEARL, 1), false);
-        handler.insertItem(0, new ItemStack(Items.DIAMOND_SWORD), false);
+        ResourceHandler<ItemResource> handler = itemHandler(helper, batteryPos);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.COBBLESTONE), 3, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.OAK_LOG), 2, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.ENDER_PEARL), 1, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIAMOND_SWORD), 1, false);
         helper.setBlock(POS, Blocks.HOPPER);
         helper.setBlock(POS.below(), Blocks.CHEST);
-        ChestBlockEntity chest = (ChestBlockEntity) helper.getBlockEntity(POS.below());
+        ChestBlockEntity chest = helper.getBlockEntity(POS.below(), ChestBlockEntity.class);
         helper.succeedWhen(() -> {
             helper.assertValueEqual(chest.countItem(Items.COBBLESTONE), 3, "cobblestone in the chest");
             helper.assertValueEqual(chest.countItem(Items.OAK_LOG), 2, "oak logs in the chest");
             helper.assertValueEqual(chest.countItem(Items.ENDER_PEARL), 1, "ender pearls in the chest");
             helper.assertValueEqual(chest.countItem(Items.DIAMOND_SWORD), 1, "swords in the chest");
-            helper.assertValueEqual(handler.getSlots(), 1, "battery is empty");
+            helper.assertValueEqual(handler.size(), 1, "battery is empty");
         });
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerRefusesBatteriesWithStore(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        IItemHandler handler = itemHandler(helper, POS);
+        ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
         ItemStack filled = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
         filled.set(RegistryEntries.COMPONENT_STORE_ID, 123);
-        helper.assertTrue(!handler.isItemValid(0, filled), "filled battery is not valid");
-        helper.assertTrue(handler.insertItem(0, filled, false) == filled, "filled battery refused");
-        helper.assertTrue(handler.isItemValid(0, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get())), "empty battery is valid");
+        helper.assertTrue(!handler.isValid(0, ItemResource.of(filled)), "filled battery is not valid");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 0, ItemResource.of(filled), 1, false), 0, "filled battery refused");
+        helper.assertTrue(handler.isValid(0, ItemResource.of(RegistryEntries.BLOCK_ITEM_BATTERY.get())), "empty battery is valid");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerCreative(GameTestHelper helper) {
         GameTestsBattery.<ItemStack, Integer>creativeStore(battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())).add(new ItemStack(Items.STONE));
-        IItemHandler handler = itemHandler(helper, POS);
-        helper.assertTrue(handler.insertItem(0, new ItemStack(Items.STONE), false).isEmpty(), "provided type is voided");
-        assertStack(helper, handler.insertItem(0, new ItemStack(Items.DIRT, 5), false), Items.DIRT, 5, "other type is refused");
-        helper.assertValueEqual(handler.getSlots(), 2, "slots");
+        ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 0, ItemResource.of(Items.STONE), 1, false), 1, "provided type is voided");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIRT), 5, false), 0, "other type is refused");
+        helper.assertValueEqual(handler.size(), 2, "indexes");
+        long amount = handler.getAmountAsLong(1);
+        helper.assertTrue(amount >= 64, "creative index has an amount");
         for (int i = 0; i < 3; i++) {
-            assertStack(helper, handler.extractItem(1, 64, false), Items.STONE, 64, "extracted from creative");
+            helper.assertValueEqual(GameTestsBattery.extract(handler, 1, ItemResource.of(Items.STONE), 64, false), 64, "extracted from creative");
         }
-        assertStack(helper, handler.getStackInSlot(1), Items.STONE, 64, "creative slot stays full");
+        assertIndex(helper, handler, 1, ItemResource.of(Items.STONE), amount, "creative index stays full");
         helper.succeed();
     }
 
@@ -336,7 +363,7 @@ public class GameTestsBatteryCapabilities {
         List<ItemStack> found = Lists.newArrayList(handler.findItems(new ItemStack(Items.STONE), ItemMatch.ITEM));
         helper.assertTrue(found.size() == 1, "found stone");
         assertStack(helper, found.get(0), Items.STONE, 26, "found stone");
-        helper.assertValueEqual(handler.getLimit(), GeneralConfig.itemBatteryCapacity, "limit");
+        helper.assertValueEqual(handler.getLimit(), (long) GeneralConfig.itemBatteryCapacity, "limit");
         helper.succeed();
     }
 
@@ -359,25 +386,28 @@ public class GameTestsBatteryCapabilities {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testHandlersIgnoreEmptyAndInvalidArguments(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        IItemHandler itemHandler = itemHandler(helper, POS);
+        ResourceHandler<ItemResource> itemHandler = itemHandler(helper, POS);
         ISlotlessItemHandler slotless = helper.getLevel().getCapability(Capabilities.SlotlessItemHandler.BLOCK, helper.absolutePos(POS), Direction.UP);
         ItemStack stone = new ItemStack(Items.STONE, 10);
-        helper.assertTrue(itemHandler.insertItem(0, ItemStack.EMPTY, false).isEmpty(), "empty stack");
-        helper.assertTrue(itemHandler.insertItem(-1, stone, false) == stone, "negative slot");
-        helper.assertTrue(itemHandler.insertItem(1, stone, false) == stone, "slot above the slot count");
+        // Empty resources are invalid arguments in the transfer API
+        assertRejected(helper, () -> GameTestsBattery.insert(itemHandler, 0, ItemResource.EMPTY, 10, false), "empty resource");
+        helper.assertValueEqual(GameTestsBattery.insert(itemHandler, 0, ItemResource.of(stone), 0, false), 0, "zero insertion");
+        helper.assertValueEqual(GameTestsBattery.insert(itemHandler, -1, ItemResource.of(stone), 10, false), 0, "negative index");
+        helper.assertValueEqual(GameTestsBattery.insert(itemHandler, 1, ItemResource.of(stone), 10, false), 0, "index above the size");
         helper.assertTrue(slotless.extractItem(64, false).isEmpty(), "extraction when empty");
         slotless.insertItem(stone, false);
         helper.assertTrue(slotless.extractItem(0, false).isEmpty(), "zero extraction");
 
         BlockPos fluidPos = POS.east();
         battery(helper, fluidPos, RegistryEntries.BLOCK_FLUID_BATTERY.get());
-        IFluidHandler fluidHandler = fluidHandler(helper, fluidPos);
-        helper.assertTrue(fluidHandler.isFluidValid(0, new FluidStack(Fluids.WATER, 1)), "water is valid");
-        helper.assertValueEqual(fluidHandler.fill(FluidStack.EMPTY, IFluidHandler.FluidAction.EXECUTE), 0, "empty fill");
-        fluidHandler.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE);
-        helper.assertTrue(fluidHandler.drain(FluidStack.EMPTY, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "empty drain");
-        helper.assertTrue(fluidHandler.drain(0, IFluidHandler.FluidAction.EXECUTE).isEmpty(), "zero drain");
-        helper.assertValueEqual(fluidHandler.getFluidInTank(0).getAmount(), 1000, "water is kept");
+        ResourceHandler<FluidResource> fluidHandler = fluidHandler(helper, fluidPos);
+        helper.assertTrue(fluidHandler.isValid(0, FluidResource.of(Fluids.WATER)), "water is valid");
+        assertRejected(helper, () -> GameTestsBattery.insert(fluidHandler, FluidResource.EMPTY, 1000, false), "empty fill");
+        GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.WATER), 1000, false);
+        assertRejected(helper, () -> GameTestsBattery.extract(fluidHandler, FluidResource.EMPTY, 1000, false), "empty drain");
+        helper.assertValueEqual(GameTestsBattery.extract(fluidHandler, FluidResource.of(Fluids.WATER), 0, false), 0, "zero drain");
+        helper.assertValueEqual(GameTestsBattery.extract(fluidHandler, 5, FluidResource.of(Fluids.WATER), 1000, false), 0, "drain from an index above the size");
+        assertIndex(helper, fluidHandler, 0, FluidResource.of(Fluids.WATER), 1000, "water is kept");
         helper.succeed();
     }
 
@@ -394,69 +424,77 @@ public class GameTestsBatteryCapabilities {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidHandlerFillDrain(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_FLUID_BATTERY.get());
-        IFluidHandler handler = fluidHandler(helper, POS);
-        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, 1000), IFluidHandler.FluidAction.EXECUTE), 1000, "filled water");
-        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.SIMULATE), 500, "simulated lava");
-        helper.assertValueEqual(handler.getTanks(), 2, "tanks after simulation");
-        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.EXECUTE), 500, "filled lava");
-        helper.assertValueEqual(handler.getTanks(), 3, "tanks");
-        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(0), new FluidStack(Fluids.WATER, 1000)), "water tank");
-        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(1), new FluidStack(Fluids.LAVA, 500)), "lava tank");
-        helper.assertTrue(handler.getFluidInTank(2).isEmpty(), "insert tank is empty");
-        int free = GeneralConfig.fluidBatteryCapacity - 1500;
-        helper.assertValueEqual(handler.getTankCapacity(0), 1000 + free, "water tank capacity");
-        helper.assertValueEqual(handler.getTankCapacity(2), free, "insert tank capacity");
-        helper.assertTrue(FluidStack.matches(handler.drain(new FluidStack(Fluids.WATER, 400), IFluidHandler.FluidAction.EXECUTE), new FluidStack(Fluids.WATER, 400)), "drained water");
-        helper.assertTrue(FluidStack.matches(handler.drain(10000, IFluidHandler.FluidAction.EXECUTE), new FluidStack(Fluids.WATER, 600)), "drained the first tank");
-        helper.assertTrue(FluidStack.matches(handler.getFluidInTank(0), new FluidStack(Fluids.LAVA, 500)), "lava moved into the freed tank");
-        helper.assertTrue(FluidStack.matches(handler.drain(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.SIMULATE), new FluidStack(Fluids.LAVA, 500)), "simulated drain");
-        helper.assertTrue(FluidStack.matches(handler.drain(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.EXECUTE), new FluidStack(Fluids.LAVA, 500)), "drained lava");
-        helper.assertValueEqual(handler.getTanks(), 1, "tanks after draining");
+        ResourceHandler<FluidResource> handler = fluidHandler(helper, POS);
+        FluidResource water = FluidResource.of(Fluids.WATER);
+        FluidResource lava = FluidResource.of(Fluids.LAVA);
+        helper.assertValueEqual(GameTestsBattery.insert(handler, water, 1000, false), 1000, "filled water");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, lava, 500, true), 500, "simulated lava");
+        helper.assertValueEqual(handler.size(), 2, "tanks after simulation");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, lava, 500, false), 500, "filled lava");
+        helper.assertValueEqual(handler.size(), 3, "tanks");
+        assertIndex(helper, handler, 0, water, 1000, "water tank");
+        assertIndex(helper, handler, 1, lava, 500, "lava tank");
+        helper.assertTrue(handler.getResource(2).isEmpty() && handler.getAmountAsLong(2) == 0, "insert tank is empty");
+        long free = GeneralConfig.fluidBatteryCapacity - 1500;
+        helper.assertValueEqual(handler.getCapacityAsLong(0, water), 1000 + free, "water tank capacity");
+        helper.assertValueEqual(handler.getCapacityAsLong(2, water), free, "insert tank capacity");
+        helper.assertValueEqual(GameTestsBattery.extract(handler, water, 400, false), 400, "drained water");
+        helper.assertValueEqual(GameTestsBattery.extract(handler, 0, handler.getResource(0), 10000, false), 600, "drained the first tank");
+        assertIndex(helper, handler, 0, lava, 500, "lava moved into the freed tank");
+        helper.assertValueEqual(GameTestsBattery.extract(handler, lava, 500, true), 500, "simulated drain");
+        helper.assertValueEqual(GameTestsBattery.extract(handler, lava, 500, false), 500, "drained lava");
+        helper.assertValueEqual(handler.size(), 1, "tanks after draining");
         helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidHandlerCapacity(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_FLUID_BATTERY.get());
-        IFluidHandler handler = fluidHandler(helper, POS);
+        ResourceHandler<FluidResource> handler = fluidHandler(helper, POS);
         int capacity = GeneralConfig.fluidBatteryCapacity;
-        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.WATER, capacity + 1000), IFluidHandler.FluidAction.EXECUTE), capacity, "filled up to capacity");
-        helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 1), IFluidHandler.FluidAction.EXECUTE), 0, "full");
-        helper.assertValueEqual(handler.getTankCapacity(0), capacity, "tank capacity");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, FluidResource.of(Fluids.WATER), capacity + 1000, false), capacity, "filled up to capacity");
+        helper.assertValueEqual(GameTestsBattery.insert(handler, FluidResource.of(Fluids.LAVA), 1, false), 0, "full");
+        helper.assertValueEqual(handler.getCapacityAsLong(0, FluidResource.of(Fluids.WATER)), (long) capacity, "tank capacity");
         helper.succeed();
     }
 
-    // Pipes simulate draining and filling before they execute both
+    // Pipes move fluids between handlers in a transaction, which they only commit if both sides agree
     @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidTransferLikePipes(GameTestHelper helper) {
         battery(helper, POS, RegistryEntries.BLOCK_FLUID_BATTERY.get());
-        IFluidHandler battery = fluidHandler(helper, POS);
-        FluidTank waterTank = new FluidTank(5000);
-        waterTank.fill(new FluidStack(Fluids.WATER, 5000), IFluidHandler.FluidAction.EXECUTE);
+        ResourceHandler<FluidResource> battery = fluidHandler(helper, POS);
+        FluidStacksResourceHandler waterTank = new FluidStacksResourceHandler(1, 5000);
+        GameTestsBattery.insert(waterTank, FluidResource.of(Fluids.WATER), 5000, false);
 
-        assertFluid(helper, FluidUtil.tryFluidTransfer(battery, waterTank, 3000, true), Fluids.WATER, 3000, "water into the battery");
-        helper.assertValueEqual(waterTank.getFluidAmount(), 2000, "water left in the tank");
+        assertMoved(helper, ResourceHandlerUtil.moveFirst(waterTank, battery, resource -> true, 3000, null), Fluids.WATER, 3000, "water into the battery");
+        helper.assertValueEqual(waterTank.getAmountAsLong(0), 2000L, "water left in the tank");
 
-        FluidTank lavaTank = new FluidTank(1000);
-        lavaTank.fill(new FluidStack(Fluids.LAVA, 500), IFluidHandler.FluidAction.EXECUTE);
-        helper.assertTrue(FluidUtil.tryFluidTransfer(lavaTank, battery, 1000, true).isEmpty(), "no water into a lava tank");
-        assertFluid(helper, FluidUtil.tryFluidTransfer(battery, lavaTank, 500, true), Fluids.LAVA, 500, "lava into the battery");
+        FluidStacksResourceHandler lavaTank = new FluidStacksResourceHandler(1, 1000);
+        GameTestsBattery.insert(lavaTank, FluidResource.of(Fluids.LAVA), 500, false);
+        helper.assertTrue(ResourceHandlerUtil.moveFirst(battery, lavaTank, resource -> true, 1000, null) == null, "no water into a lava tank");
+        assertMoved(helper, ResourceHandlerUtil.moveFirst(lavaTank, battery, resource -> true, 500, null), Fluids.LAVA, 500, "lava into the battery");
 
-        assertFluid(helper, FluidUtil.tryFluidTransfer(new FluidTank(1000), battery, 1000, true), Fluids.WATER, 1000, "water out of the battery");
-        FluidTank lavaOnly = new FluidTank(1000, stack -> stack.is(Fluids.LAVA));
-        assertFluid(helper, FluidUtil.tryFluidTransfer(lavaOnly, battery, new FluidStack(Fluids.LAVA, 1000), true), Fluids.LAVA, 500, "lava out of the battery");
+        assertMoved(helper, ResourceHandlerUtil.moveFirst(battery, new FluidStacksResourceHandler(1, 1000), resource -> true, 1000, null), Fluids.WATER, 1000, "water out of the battery");
+        FluidStacksResourceHandler lavaOnly = new FluidStacksResourceHandler(1, 1000) {
+            @Override
+            public boolean isValid(int index, FluidResource resource) {
+                return resource.is(Fluids.LAVA);
+            }
+        };
+        assertMoved(helper, ResourceHandlerUtil.moveFirst(battery, lavaOnly, resource -> resource.is(Fluids.LAVA), 1000, null), Fluids.LAVA, 500, "lava out of the battery");
 
         int free = GeneralConfig.fluidBatteryCapacity - 2000;
-        FluidTank largeTank = new FluidTank(GeneralConfig.fluidBatteryCapacity);
-        largeTank.fill(new FluidStack(Fluids.WATER, GeneralConfig.fluidBatteryCapacity), IFluidHandler.FluidAction.EXECUTE);
-        assertFluid(helper, FluidUtil.tryFluidTransfer(battery, largeTank, GeneralConfig.fluidBatteryCapacity, true), Fluids.WATER, free, "filled up to capacity");
-        helper.assertValueEqual(largeTank.getFluidAmount(), GeneralConfig.fluidBatteryCapacity - free, "rest left in the tank");
-        helper.assertTrue(FluidUtil.tryFluidTransfer(battery, largeTank, 1000, true).isEmpty(), "nothing into a full battery");
+        FluidStacksResourceHandler largeTank = new FluidStacksResourceHandler(1, GeneralConfig.fluidBatteryCapacity);
+        GameTestsBattery.insert(largeTank, FluidResource.of(Fluids.WATER), GeneralConfig.fluidBatteryCapacity, false);
+        assertMoved(helper, ResourceHandlerUtil.moveFirst(largeTank, battery, resource -> true, GeneralConfig.fluidBatteryCapacity, null), Fluids.WATER, free, "filled up to capacity");
+        helper.assertValueEqual(largeTank.getAmountAsLong(0), (long) GeneralConfig.fluidBatteryCapacity - free, "rest left in the tank");
+        helper.assertTrue(ResourceHandlerUtil.moveFirst(largeTank, battery, resource -> true, 1000, null) == null, "nothing into a full battery");
         helper.succeed();
     }
 
-    private static void assertFluid(GameTestHelper helper, FluidStack actual, Fluid fluid, int amount, String message) {
-        helper.assertTrue(actual.is(fluid) && actual.getAmount() == amount, message + ": expected " + amount + " " + fluid + ", got " + actual.getFluid() + " " + actual.getAmount());
+    private static void assertMoved(GameTestHelper helper, ResourceStack<FluidResource> actual, Fluid fluid, int amount, String message) {
+        helper.assertTrue(actual != null && actual.resource().is(fluid) && actual.amount() == amount, message + ": expected " + amount + " " + fluid + ", got " + actual);
     }
+
 
 }

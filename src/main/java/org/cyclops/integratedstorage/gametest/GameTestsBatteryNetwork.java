@@ -1,6 +1,7 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -35,7 +36,6 @@ import org.cyclops.integrateddynamics.core.network.IngredientObserver;
 import org.cyclops.integrateddynamics.core.network.PositionedAddonsNetworkIngredients;
 import org.cyclops.integrateddynamics.core.network.diagnostics.NetworkDiagnostics;
 import org.cyclops.integrateddynamics.core.part.PartTypes;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
@@ -63,10 +63,10 @@ public class GameTestsBatteryNetwork {
 
     static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
-        if (helper.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof BlockEntityIngredientBattery battery) {
             return battery;
         }
-        throw new GameTestAssertException("Expected a battery at " + pos);
+        throw new GameTestAssertException(Component.literal("Expected a battery at " + pos), (int) helper.getTick());
     }
 
     @SuppressWarnings("unchecked")
@@ -80,12 +80,12 @@ public class GameTestsBatteryNetwork {
 
     static INetwork network(GameTestHelper helper, BlockPos cablePos) {
         return NetworkHelpers.getNetwork(helper.getLevel(), helper.absolutePos(cablePos), null)
-                .orElseThrow(() -> new GameTestAssertException("No network at " + cablePos));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No network at " + cablePos), (int) helper.getTick()));
     }
 
     static <T, M> IPositionedAddonsNetworkIngredients<T, M> ingredientNetwork(GameTestHelper helper, BlockPos cablePos, IngredientComponent<T, M> component) {
         return NetworkHelpers.getIngredientNetwork(Optional.of(network(helper, cablePos)), component)
-                .orElseThrow(() -> new GameTestAssertException("No ingredient network for " + component));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No ingredient network for " + component), (int) helper.getTick()));
     }
 
     static boolean hasPosition(GameTestHelper helper, BlockPos cablePos, IngredientComponent<?, ?> component, BlockPos batteryPos) {
@@ -311,13 +311,13 @@ public class GameTestsBatteryNetwork {
         BlockPos absolutePos = helper.absolutePos(pos);
         INetworkElementProvider provider = helper.getLevel().getCapability(org.cyclops.integrateddynamics.Capabilities.NetworkElementProvider.BLOCK, absolutePos, null);
         if (provider == null) {
-            throw new GameTestAssertException("No network element provider at " + pos);
+            throw new GameTestAssertException(Component.literal("No network element provider at " + pos), (int) helper.getTick());
         }
         return provider.createNetworkElements(helper.getLevel(), absolutePos).stream()
                 .filter(element -> element instanceof IPositionedAddonNetworkElement)
                 .map(element -> (IPositionedAddonNetworkElement) element)
                 .findFirst()
-                .orElseThrow(() -> new GameTestAssertException("No positioned addon element at " + pos));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No positioned addon element at " + pos), (int) helper.getTick()));
     }
 
     @GameTest(template = TEMPLATE_EMPTY)

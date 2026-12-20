@@ -24,7 +24,6 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -57,7 +56,7 @@ public class GameTestsBatteryCreativeBinding {
         }
 
         @Override
-        public void displayClientMessage(Component message, boolean actionBar) {
+        public void sendOverlayMessage(Component message) {
             messages.add(message);
         }
     }

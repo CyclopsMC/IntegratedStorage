@@ -13,20 +13,23 @@ import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
@@ -35,7 +38,6 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.integrateddynamics.block.BlockEnergyBatteryConfig;
 import org.cyclops.integrateddynamics.blockentity.BlockEntityEnergyBattery;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.command.CommandTestBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
@@ -62,19 +64,19 @@ public class GameTestsCommandTestBattery {
     private static final BlockPos POS = new BlockPos(2, 1, 2);
 
     static CommandSourceStack source(FakePlayer player, int permission) {
-        return player.createCommandSourceStack().withPermission(permission).withSuppressedOutput();
+        return player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.forLevel(PermissionLevel.byId(permission))).withSuppressedOutput();
     }
 
     static int run(GameTestHelper helper, CommandSourceStack source, String command) {
         try {
             return helper.getLevel().getServer().getCommands().getDispatcher().execute(command, source);
         } catch (CommandSyntaxException e) {
-            throw new GameTestAssertException("Command failed: " + e.getMessage());
+            throw new GameTestAssertException(Component.literal("Command failed: " + e.getMessage()), (int) helper.getTick());
         }
     }
 
     static ItemStack given(GameTestHelper helper, FakePlayer player) {
-        List<ItemStack> items = player.getInventory().items.stream()
+        List<ItemStack> items = player.getInventory().getNonEquipmentItems().stream()
                 .filter(itemStack -> !itemStack.isEmpty())
                 .toList();
         helper.assertValueEqual(items.size(), 1, "given items");
@@ -131,8 +133,8 @@ public class GameTestsCommandTestBattery {
         damaged.setDamageValue(Items.DIAMOND_SWORD.getDefaultInstance().getMaxDamage() / 2);
         ItemStack named = new ItemStack(Items.DIAMOND_SWORD);
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Test"));
-        ItemStack book = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(
-                helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SHARPNESS), 5));
+        ItemStack book = EnchantmentHelper.createBook(new EnchantmentInstance(
+                helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 5));
         for (ItemStack prototype : List.of(new ItemStack(Items.STONE), new ItemStack(Items.DIAMOND_SWORD), damaged, named, book,
                 PotionContents.createItemStack(Items.POTION, Potions.STRENGTH),
                 PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.SWIFTNESS))) {
@@ -235,12 +237,12 @@ public class GameTestsCommandTestBattery {
 
         ItemStack battery = given(helper, player);
         helper.assertTrue(battery.is(org.cyclops.integrateddynamics.RegistryEntries.ITEM_ENERGY_BATTERY.value()), "energy battery");
-        IEnergyStorage energyStorage = battery.getCapability(Capabilities.EnergyStorage.ITEM);
-        helper.assertValueEqual(energyStorage.getEnergyStored(), Integer.MAX_VALUE, "energy");
-        helper.assertValueEqual(energyStorage.getMaxEnergyStored(), Integer.MAX_VALUE, "capacity");
+        EnergyHandler energyStorage = battery.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(battery));
+        helper.assertValueEqual(energyStorage.getAmountAsInt(), Integer.MAX_VALUE, "energy");
+        helper.assertValueEqual(energyStorage.getCapacityAsInt(), Integer.MAX_VALUE, "capacity");
 
         placeItem(helper, POS, battery);
-        BlockEntityEnergyBattery placed = helper.getBlockEntity(POS);
+        BlockEntityEnergyBattery placed = helper.getBlockEntity(POS, BlockEntityEnergyBattery.class);
         helper.assertValueEqual(placed.getEnergyStored(), Integer.MAX_VALUE, "placed energy");
         helper.assertValueEqual(placed.getMaxEnergyStored(), Integer.MAX_VALUE, "placed capacity");
         helper.succeed();
@@ -253,9 +255,9 @@ public class GameTestsCommandTestBattery {
         helper.assertValueEqual(run(helper, source, "integratedstorage testbattery integrateddynamics:energy 1000 @s"), 1, "result");
 
         ItemStack battery = given(helper, player);
-        IEnergyStorage energyStorage = battery.getCapability(Capabilities.EnergyStorage.ITEM);
-        helper.assertValueEqual(energyStorage.getEnergyStored(), 1000, "energy");
-        helper.assertValueEqual(energyStorage.getMaxEnergyStored(), BlockEnergyBatteryConfig.capacity, "default capacity");
+        EnergyHandler energyStorage = battery.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(battery));
+        helper.assertValueEqual(energyStorage.getAmountAsInt(), 1000, "energy");
+        helper.assertValueEqual(energyStorage.getCapacityAsInt(), BlockEnergyBatteryConfig.capacity, "default capacity");
         helper.assertFalse(battery.has(org.cyclops.cyclopscore.RegistryEntries.COMPONENT_CAPACITY), "no capacity component, like a crafted battery");
         helper.succeed();
     }
@@ -281,7 +283,7 @@ public class GameTestsCommandTestBattery {
         for (String type : List.of("integratedstorage:unknown", "item")) {
             try {
                 helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery " + type, source(player, 2));
-                throw new GameTestAssertException("Expected " + type + " to be refused");
+                throw new GameTestAssertException(Component.literal("Expected " + type + " to be refused"), (int) helper.getTick());
             } catch (CommandSyntaxException e) {
                 helper.assertTrue(e.getRawMessage() instanceof Component component
                         && component.getContents() instanceof TranslatableContents contents
@@ -317,7 +319,7 @@ public class GameTestsCommandTestBattery {
         for (String args : List.of("integratedstorage:item 1", "integrateddynamics:energy")) {
             try {
                 helper.getLevel().getServer().getCommands().getDispatcher().execute("integratedstorage testbattery " + args, source(player, 0));
-                throw new GameTestAssertException("Expected the command to be refused for " + args);
+                throw new GameTestAssertException(Component.literal("Expected the command to be refused for " + args), (int) helper.getTick());
             } catch (CommandSyntaxException e) {
                 // Commands that the source may not use are unknown to it
             }

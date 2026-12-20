@@ -8,7 +8,7 @@ import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
@@ -79,7 +79,7 @@ public class GameTestsAdvancements {
         }
         ItemStack result = menu.getSlot(0).getItem().copy();
         helper.assertFalse(result.isEmpty(), "the grid has a result");
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         helper.assertTrue(ItemStack.isSameItem(menu.getCarried(), result), "the result is taken");
         return result;
     }

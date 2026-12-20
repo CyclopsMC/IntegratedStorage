@@ -13,7 +13,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
@@ -76,7 +75,7 @@ public class GameTestsBatteryItem {
 
     void assertRecipe(GameTestHelper helper, ItemStack center, ItemStack expected) {
         CraftingInput input = grid(batteryGrid(center));
-        helper.assertValueEqual(helper.getLevel().getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, helper.getLevel()).size(), 1, "one recipe");
+        helper.assertValueEqual(helper.getLevel().recipeAccess().recipeMap().getRecipesFor(RecipeType.CRAFTING, input, helper.getLevel()).count(), 1L, "one recipe");
         ItemStack output = craft(helper, batteryGrid(center));
         helper.assertTrue(ItemStack.matches(output, expected), "output " + output);
         helper.succeed();

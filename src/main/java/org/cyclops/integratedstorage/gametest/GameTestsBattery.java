@@ -19,13 +19,18 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.resource.Resource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
@@ -53,6 +58,59 @@ public class GameTestsBattery {
         return StoreManager.getInstance();
     }
 
+    /**
+     * Copy block entity data to an item, like pick block with data in creative mode.
+     */
+    static void saveToItem(BlockEntity blockEntity, ItemStack itemStack) {
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(blockEntity.problemPath(), org.slf4j.LoggerFactory.getLogger(GameTestsBattery.class))) {
+            TagValueOutput output = TagValueOutput.createWithContext(reporter, blockEntity.getLevel().registryAccess());
+            blockEntity.saveCustomOnly(output);
+            blockEntity.removeComponentsFromTag(output);
+            BlockItem.setBlockEntityData(itemStack, blockEntity.getType(), output);
+            itemStack.applyComponents(blockEntity.collectComponents());
+        }
+    }
+
+    static <R extends Resource> int insert(ResourceHandler<R> handler, int index, R resource, int amount, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            int inserted = handler.insert(index, resource, amount, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return inserted;
+        }
+    }
+
+    static <R extends Resource> int insert(ResourceHandler<R> handler, R resource, int amount, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            int inserted = handler.insert(resource, amount, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return inserted;
+        }
+    }
+
+    static <R extends Resource> int extract(ResourceHandler<R> handler, int index, R resource, int amount, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            int extracted = handler.extract(index, resource, amount, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return extracted;
+        }
+    }
+
+    static <R extends Resource> int extract(ResourceHandler<R> handler, R resource, int amount, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            int extracted = handler.extract(resource, amount, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return extracted;
+        }
+    }
+
     static FakePlayer player(GameTestHelper helper, GameType gameType) {
         FakePlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "integratedstorage_test"));
         player.setGameMode(gameType);
@@ -72,10 +130,10 @@ public class GameTestsBattery {
     }
 
     private static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos) {
-        if (helper.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof BlockEntityIngredientBattery battery) {
             return battery;
         }
-        throw new GameTestAssertException("Expected a battery at " + pos);
+        throw new GameTestAssertException(Component.literal("Expected a battery at " + pos), (int) helper.getTick());
     }
 
     @SuppressWarnings("unchecked")

@@ -8,6 +8,8 @@ import net.minecraft.core.registries.Registries;
 import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -18,7 +20,6 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -121,7 +122,7 @@ public class GameTestsContentSummary {
 
         // Like a battery on the client, which has no store
         BlockEntityIngredientBattery received = new BlockEntityIngredientBattery(battery.getType(), battery.getBlockPos(), battery.getBlockState());
-        received.loadWithComponents(tag, registries);
+        received.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, tag));
         helper.assertValueEqual(received.getContentSummary(), battery.getContentSummary(), "received summary");
         helper.succeed();
     }

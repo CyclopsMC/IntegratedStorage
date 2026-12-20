@@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
 import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
@@ -22,7 +22,6 @@ import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypeRegistry;
@@ -98,8 +97,8 @@ public class GameTestsBatteryCombination {
      */
     static ItemStack craft(GameTestHelper helper, ItemStack... items) {
         CraftingInput input = grid(items);
-        return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
-                .map(recipe -> recipe.value().assemble(input, helper.getLevel().registryAccess()))
+        return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input))
                 .orElse(ItemStack.EMPTY);
     }
 
@@ -123,15 +122,17 @@ public class GameTestsBatteryCombination {
         CompoundTag missingItem = new CompoundTag();
         missingItem.putString("id", "missingmod:thing");
         missingItem.putInt("count", 1);
-        tag.getList(StoreSerializer.KEY_PALETTE, CompoundTag.TAG_COMPOUND).add(missingItem);
-        long[] counts = tag.getLongArray(StoreSerializer.KEY_COUNTS);
+        CompoundTag missingEntry = new CompoundTag();
+        missingEntry.put(StoreSerializer.KEY_INSTANCE, missingItem);
+        tag.getList(StoreSerializer.KEY_PALETTE).orElseThrow().add(missingEntry);
+        long[] counts = tag.getLongArray(StoreSerializer.KEY_COUNTS).orElseThrow();
         counts = Arrays.copyOf(counts, counts.length + 1);
         counts[counts.length - 1] = 5;
         tag.putLongArray(StoreSerializer.KEY_COUNTS, counts);
         PersistedStore<ItemStack, Integer> withUnknown = serializer.deserialize(helper.getLevel().registryAccess(), tag, GeneralConfig.getCapacityPolicy(IngredientComponent.ITEMSTACK));
         helper.assertValueEqual(withUnknown.unknownEntries().size(), 1, "unknown entry");
         helper.assertTrue(manager().unloadIfUnused(storeId), "unloaded");
-        helper.getLevel().getServer().overworld().getDataStorage().set(StoreManager.getName(storeId), new StoreSavedData(withUnknown));
+        manager().getStorage().set(manager().getType(storeId), new StoreSavedData(withUnknown));
         return withUnknown;
     }
 
@@ -208,9 +209,9 @@ public class GameTestsBatteryCombination {
         helper.assertValueEqual(menu.getSlot(0).getItem().get(RegistryEntries.COMPONENT_PENDING_STORE_IDS), List.of(storeA, storeB), "pending stores in the result slot");
 
         // Shift-clicking the result post-processes it twice
-        menu.clicked(0, 0, ClickType.QUICK_MOVE, player);
+        menu.clicked(0, 0, ContainerInput.QUICK_MOVE, player);
         helper.assertTrue(menu.getSlot(1).getItem().isEmpty() && menu.getSlot(5).getItem().isEmpty(), "inputs consumed");
-        List<ItemStack> crafted = player.getInventory().items.stream().filter(itemStack -> !itemStack.isEmpty()).toList();
+        List<ItemStack> crafted = player.getInventory().getNonEquipmentItems().stream().filter(itemStack -> !itemStack.isEmpty()).toList();
         helper.assertValueEqual(crafted.size(), 1, "one crafted battery");
         ItemStack output = crafted.getFirst();
         helper.assertValueEqual(output.get(RegistryEntries.COMPONENT_CAPACITY), 2L * GeneralConfig.itemBatteryCapacity, "summed capacity");
@@ -271,7 +272,7 @@ public class GameTestsBatteryCombination {
 
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        GameTestsBattery.saveToItem(battery, copy);
         helper.assertTrue(craft(helper, copy, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get())).isEmpty(), "store held by a block");
         helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE)), 20L, "contents of the placed battery");
         helper.succeed();
@@ -413,7 +414,7 @@ public class GameTestsBatteryCombination {
         PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, storeId);
 
         int mergedId = manager().merge(IntList.of(storeId), IngredientComponent.ITEMSTACK, 100);
-        StoreSavedData merged = helper.getLevel().getServer().overworld().getDataStorage().get(StoreSavedData.FACTORY, StoreManager.getName(mergedId));
+        StoreSavedData merged = manager().getStorage().get(manager().getType(mergedId));
         helper.assertValueEqual(merged.getData().unknownEntries(), withUnknown.unknownEntries(), "unknown entries are kept");
         helper.assertValueEqual(count((IIngredientStore<ItemStack, Integer>) merged.getData().store(), new ItemStack(Items.STONE)), 3L, "known entries");
         assertDeleted(helper, storeId);

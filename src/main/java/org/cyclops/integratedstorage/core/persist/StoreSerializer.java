@@ -178,7 +178,12 @@ public class StoreSerializer<T, M> {
         T prototype = null;
         if (prototypeTag instanceof CompoundTag compound) {
             try {
-                prototype = serializer.deserializeInstance(TagValueInput.create(ProblemReporter.DISCARDING, lookupProvider, compound));
+                // Value inputs return partial values on errors, which would drop unknown data such as data components of removed mods
+                ProblemReporter.Collector problems = new ProblemReporter.Collector();
+                prototype = serializer.deserializeInstance(TagValueInput.create(problems, lookupProvider, compound));
+                if (!problems.isEmpty()) {
+                    prototype = null;
+                }
             } catch (RuntimeException e) {
                 // Unreadable entries are kept below
             }

@@ -6,6 +6,7 @@ import net.minecraft.core.component.DataComponents;
 import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
@@ -14,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
@@ -23,8 +23,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -32,7 +33,6 @@ import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery;
@@ -105,10 +105,10 @@ public class GameTestsBatteryLockVoid {
         helper.assertValueEqual(count(battery, Items.STONE), 15L, "stone in the battery");
         helper.assertValueEqual(count(battery, Items.DIRT), 0L, "dirt in the battery");
 
-        IItemHandler itemHandler = battery.getItemHandler();
-        helper.assertFalse(itemHandler.isItemValid(0, new ItemStack(Items.DIRT)), "dirt is not valid for the item handler");
-        helper.assertTrue(itemHandler.isItemValid(0, new ItemStack(Items.STONE)), "stone is valid for the item handler");
-        helper.assertValueEqual(itemHandler.insertItem(0, new ItemStack(Items.DIRT, 3), false).getCount(), 3, "dirt is refused by the item handler");
+        ResourceHandler<ItemResource> itemHandler = battery.getItemHandler();
+        helper.assertFalse(itemHandler.isValid(0, ItemResource.of(Items.DIRT)), "dirt is not valid for the item handler");
+        helper.assertTrue(itemHandler.isValid(0, ItemResource.of(Items.STONE)), "stone is valid for the item handler");
+        helper.assertValueEqual(GameTestsBattery.insert(itemHandler, 0, ItemResource.of(Items.DIRT), 3, false), 0, "dirt is refused by the item handler");
         helper.assertValueEqual(battery.getSlotlessItemHandler().insertItem(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "dirt is refused by the slotless item handler");
         helper.succeed();
     }
@@ -170,7 +170,7 @@ public class GameTestsBatteryLockVoid {
         helper.assertTrue(battery.isVoidOverflow(), "voids overflow");
         helper.assertTrue(storage.insert(new ItemStack(Items.STONE, 64), true).isEmpty(), "stone is accepted when simulating");
         helper.assertTrue(storage.insert(new ItemStack(Items.STONE, 64), false).isEmpty(), "stone is accepted");
-        helper.assertTrue(battery.getItemHandler().insertItem(0, new ItemStack(Items.STONE, 10), false).isEmpty(), "stone is accepted by the item handler");
+        helper.assertValueEqual(GameTestsBattery.insert(battery.getItemHandler(), 0, ItemResource.of(Items.STONE), 10, false), 10, "stone is accepted by the item handler");
         helper.assertValueEqual(count(battery, Items.STONE), (long) GeneralConfig.itemBatteryCapacity, "stone in the battery");
         helper.assertValueEqual(storage.insert(new ItemStack(Items.DIRT, 64), false).getCount(), 64, "dirt does not fit and is not destroyed");
         helper.succeed();
@@ -213,10 +213,10 @@ public class GameTestsBatteryLockVoid {
         store.insert(new FluidStack(Fluids.WATER, 1000), false);
         battery.setLocked(true);
         battery.setVoidOverflow(true);
-        IFluidHandler fluidHandler = battery.getFluidHandler();
-        helper.assertFalse(fluidHandler.isFluidValid(0, new FluidStack(Fluids.LAVA, 1000)), "lava is not valid");
-        helper.assertValueEqual(fluidHandler.fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.EXECUTE), 0, "lava is refused");
-        helper.assertValueEqual(fluidHandler.fill(new FluidStack(Fluids.WATER, GeneralConfig.fluidBatteryCapacity), IFluidHandler.FluidAction.EXECUTE),
+        ResourceHandler<FluidResource> fluidHandler = battery.getFluidHandler();
+        helper.assertFalse(fluidHandler.isValid(0, FluidResource.of(Fluids.LAVA)), "lava is not valid");
+        helper.assertValueEqual(GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.LAVA), 1000, false), 0, "lava is refused");
+        helper.assertValueEqual(GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.WATER), GeneralConfig.fluidBatteryCapacity, false),
                 GeneralConfig.fluidBatteryCapacity, "all water is accepted");
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID), (long) GeneralConfig.fluidBatteryCapacity, "water in the battery");
         helper.succeed();
@@ -274,7 +274,7 @@ public class GameTestsBatteryLockVoid {
         battery.setVoidOverflow(true);
         CompoundTag tag = battery.saveWithFullMetadata(helper.getLevel().registryAccess());
         helper.assertTrue(tag.contains(BlockEntityIngredientBattery.NBT_LOCKED_TYPES), "saved locked types");
-        helper.assertTrue(tag.getBoolean(BlockEntityIngredientBattery.NBT_VOID_OVERFLOW), "saved void overflow");
+        helper.assertTrue(tag.getBooleanOr(BlockEntityIngredientBattery.NBT_VOID_OVERFLOW, false), "saved void overflow");
         BlockEntity loaded = BlockEntity.loadStatic(battery.getBlockPos(), battery.getBlockState(), tag, helper.getLevel().registryAccess());
         helper.assertTrue(loaded instanceof BlockEntityIngredientBattery, "loaded a battery");
         BlockEntityIngredientBattery loadedBattery = (BlockEntityIngredientBattery) loaded;
@@ -336,10 +336,11 @@ public class GameTestsBatteryLockVoid {
 
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        GameTestsBattery.saveToItem(battery, copy);
         helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_LOCKED_TYPES), lockedTo(Items.STONE), "locked types of the item");
         helper.assertTrue(copy.has(RegistryEntries.COMPONENT_VOID_OVERFLOW), "void overflow of the item");
-        CompoundTag blockEntityData = copy.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
+        TypedEntityData<?> typedData = copy.get(DataComponents.BLOCK_ENTITY_DATA);
+        CompoundTag blockEntityData = typedData == null ? new CompoundTag() : typedData.copyTagWithoutId();
         helper.assertFalse(blockEntityData.contains(BlockEntityIngredientBattery.NBT_LOCKED_TYPES), "no locked types in the block entity data");
         helper.assertFalse(blockEntityData.contains(BlockEntityIngredientBattery.NBT_VOID_OVERFLOW), "no void overflow in the block entity data");
         helper.succeed();

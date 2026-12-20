@@ -2,10 +2,12 @@ package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.cyclops.cyclopscore.datastructure.DimPos;
 import org.cyclops.integrateddynamics.api.evaluate.variable.IValueTypeListProxyFactoryTypeRegistry;
-import org.cyclops.integrateddynamics.api.evaluate.variable.ValueDeseralizationContext;
 import org.cyclops.integratedstorage.command.CommandTestBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.part.aspect.ValueTypeListProxyPositionedBatteryItems;
@@ -23,7 +25,6 @@ import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypeList;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypeLong;
 import org.cyclops.integrateddynamics.core.part.PartTypes;
 import org.cyclops.integrateddynamics.gametest.GameTestHelpersIntegratedDynamics;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
@@ -173,10 +174,12 @@ public class GameTestsBatteryAspects {
         helper.assertTrue(proxy.get(4).getRawValue().isEmpty(), "out of range");
 
         // Only the position is serialized
-        ValueDeseralizationContext context = ValueDeseralizationContext.of(helper.getLevel());
-        Tag tag = BatteryAspects.PROXY_BATTERY_ITEMS.serialize(context, proxy);
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        BatteryAspects.PROXY_BATTERY_ITEMS.serialize(output, proxy);
+        CompoundTag tag = output.buildResult();
         helper.assertFalse(tag.toString().contains("cobblestone"), "no contents in " + tag);
-        ValueTypeListProxyPositionedBatteryItems deserialized = BatteryAspects.PROXY_BATTERY_ITEMS.deserialize(context, tag);
+        ValueTypeListProxyPositionedBatteryItems deserialized = BatteryAspects.PROXY_BATTERY_ITEMS.deserialize(
+                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
         helper.assertTrue(deserialized.equals(proxy), "deserialized proxy has the same contents");
         store.clear();
         helper.assertValueEqual(deserialized.getLength(), 0, "deserialized proxy reads the battery");
