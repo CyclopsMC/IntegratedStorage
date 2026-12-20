@@ -6,7 +6,7 @@
 set -e
 
 BENCH_FILE="benchmark_results.json"
-RESULTS_FILE="runs/gameTestServer/logs/benchmark_results.txt"
+RESULTS_FILE="run/logs/benchmark_results.txt"
 
 echo "Parsing benchmark results..."
 

@@ -1,7 +1,5 @@
 {
   "type": "integratedstorage:crafting_special_battery_combination",
-  "item": {
-    "item": "integratedstorage:fluid_battery"
-  },
+  "item": "integratedstorage:fluid_battery",
   "maxCapacity": 2147483647
 }

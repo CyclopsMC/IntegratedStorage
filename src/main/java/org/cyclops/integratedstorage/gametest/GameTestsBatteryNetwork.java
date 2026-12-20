@@ -1,12 +1,13 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
@@ -19,8 +20,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -37,7 +36,6 @@ import org.cyclops.integrateddynamics.core.network.IngredientObserver;
 import org.cyclops.integrateddynamics.core.network.PositionedAddonsNetworkIngredients;
 import org.cyclops.integrateddynamics.core.network.diagnostics.NetworkDiagnostics;
 import org.cyclops.integrateddynamics.core.part.PartTypes;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
@@ -53,11 +51,9 @@ import java.util.UUID;
  * Tests for batteries in Integrated Dynamics networks.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryNetwork {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
 
@@ -67,10 +63,10 @@ public class GameTestsBatteryNetwork {
 
     static BlockEntityIngredientBattery battery(GameTestHelper helper, BlockPos pos, Block block) {
         helper.setBlock(pos, block);
-        if (helper.getBlockEntity(pos) instanceof BlockEntityIngredientBattery battery) {
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(pos)) instanceof BlockEntityIngredientBattery battery) {
             return battery;
         }
-        throw new GameTestAssertException("Expected a battery at " + pos);
+        throw new GameTestAssertException(Component.literal("Expected a battery at " + pos), (int) helper.getTick());
     }
 
     @SuppressWarnings("unchecked")
@@ -84,12 +80,12 @@ public class GameTestsBatteryNetwork {
 
     static INetwork network(GameTestHelper helper, BlockPos cablePos) {
         return NetworkHelpers.getNetwork(helper.getLevel(), helper.absolutePos(cablePos), null)
-                .orElseThrow(() -> new GameTestAssertException("No network at " + cablePos));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No network at " + cablePos), (int) helper.getTick()));
     }
 
     static <T, M> IPositionedAddonsNetworkIngredients<T, M> ingredientNetwork(GameTestHelper helper, BlockPos cablePos, IngredientComponent<T, M> component) {
         return NetworkHelpers.getIngredientNetwork(Optional.of(network(helper, cablePos)), component)
-                .orElseThrow(() -> new GameTestAssertException("No ingredient network for " + component));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No ingredient network for " + component), (int) helper.getTick()));
     }
 
     static boolean hasPosition(GameTestHelper helper, BlockPos cablePos, IngredientComponent<?, ?> component, BlockPos batteryPos) {
@@ -139,7 +135,7 @@ public class GameTestsBatteryNetwork {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         UUID measurement = NetworkDiagnostics.getInstance().startMeasurementWithoutPlayer("integratedstorage_battery_" + UUID.randomUUID(), 1);
         helper.onEachTick(() -> {
-            store(battery).insert(new ItemStack(Items.STONE), false);
+            GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE), false);
             NetworkHelpers.getIngredientNetwork(NetworkHelpers.getNetwork(helper.getLevel(), helper.absolutePos(CABLE), null), IngredientComponent.ITEMSTACK)
                     .ifPresent(IPositionedAddonsNetworkIngredients::scheduleObservation);
         });
@@ -157,9 +153,9 @@ public class GameTestsBatteryNetwork {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(isPushed(ingredientNetwork(helper, CABLE, IngredientComponent.ITEMSTACK), partPos(helper, BATTERY)), "battery is pushed"))
-                .thenExecute(() -> store(battery).insert(new ItemStack(Items.STONE, 10), false))
+                .thenExecute(() -> GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false))
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), 10L, "stone in the network"))
-                .thenExecute(() -> store(battery).extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 4, false))
+                .thenExecute(() -> GameTestsBattery.extract(store(battery), new ItemStack(Items.STONE), ItemMatch.ITEM, 4, false))
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), 6L, "stone in the network after extraction"))
                 .thenSucceed();
     }
@@ -168,7 +164,7 @@ public class GameTestsBatteryNetwork {
     public void testNetworkInsertsAndExtracts(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), 10L, "stone in the network"))
                 .thenExecute(() -> {
@@ -187,7 +183,7 @@ public class GameTestsBatteryNetwork {
     public void testBrokenBatteryLeavesNetwork(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), 10L, "stone in the network"))
                 .thenExecute(() -> helper.setBlock(BATTERY, Blocks.AIR))
@@ -208,8 +204,8 @@ public class GameTestsBatteryNetwork {
         cable(helper, cableA);
         cable(helper, cableMiddle);
         cable(helper, cableB);
-        store(battery(helper, batteryA, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
-        store(battery(helper, batteryB, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 5), false);
+        GameTestsBattery.insert(store(battery(helper, batteryA, RegistryEntries.BLOCK_ITEM_BATTERY.get())), new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery(helper, batteryB, RegistryEntries.BLOCK_ITEM_BATTERY.get())), new ItemStack(Items.STONE, 5), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, cableA, new ItemStack(Items.STONE)), 15L, "stone in the joined network"))
                 .thenExecute(() -> helper.setBlock(cableMiddle, Blocks.AIR))
@@ -244,7 +240,7 @@ public class GameTestsBatteryNetwork {
         cable(helper, CABLE);
         cable(helper, cableB);
         BlockEntityIngredientBattery source = GameTestsBattery.place(helper, batteryB, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        store(source).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(source), new ItemStack(Items.STONE, 10), false);
         int id = source.getStoreId();
         GameTestsBattery.breakBlock(helper, batteryB, GameType.SURVIVAL);
         BlockEntityIngredientBattery placed = GameTestsBattery.place(helper, BATTERY, GameTestsBattery.singleDrop(helper, batteryB));
@@ -258,7 +254,7 @@ public class GameTestsBatteryNetwork {
     public void testPlacedFilledItemIsInNetwork(GameTestHelper helper) {
         BlockPos sourcePos = new BlockPos(6, 1, 6);
         BlockEntityIngredientBattery source = GameTestsBattery.place(helper, sourcePos, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        store(source).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(source), new ItemStack(Items.STONE, 10), false);
         GameTestsBattery.breakBlock(helper, sourcePos, GameType.SURVIVAL);
         cable(helper, CABLE);
         GameTestsBattery.place(helper, BATTERY, GameTestsBattery.singleDrop(helper, sourcePos));
@@ -267,7 +263,7 @@ public class GameTestsBatteryNetwork {
 
     // Interfaces are how Integrated Tunnels adds storage blocks to a network, placed here like a player does
     private static void placeItemInterface(GameTestHelper helper, BlockPos clickedPos, Direction clickedFace) {
-        IPartType<?, ?> partType = PartTypes.REGISTRY.getPartType(ResourceLocation.parse("integratedtunnels:interface_item"));
+        IPartType<?, ?> partType = PartTypes.REGISTRY.getPartType(Identifier.parse("integratedtunnels:interface_item"));
         ItemStack itemStack = new ItemStack(partType.getItem());
         FakePlayer player = GameTestsBattery.player(helper, GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, itemStack);
@@ -287,7 +283,7 @@ public class GameTestsBatteryNetwork {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testInterfacePlacedOnCableCountsOnce(GameTestHelper helper) {
         cable(helper, CABLE);
-        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())), new ItemStack(Items.STONE, 10), false);
         placeItemInterface(helper, CABLE, Direction.EAST);
         assertCountedOnce(helper, CABLE);
     }
@@ -298,7 +294,7 @@ public class GameTestsBatteryNetwork {
         cable(helper, CABLE);
         cable(helper, CABLE.south());
         cable(helper, cableWithInterface);
-        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())), new ItemStack(Items.STONE, 10), false);
         placeItemInterface(helper, cableWithInterface, Direction.NORTH);
         assertCountedOnce(helper, CABLE);
     }
@@ -306,7 +302,7 @@ public class GameTestsBatteryNetwork {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testInterfacePlacedOnBatteryCountsOnce(GameTestHelper helper) {
         cable(helper, CABLE);
-        store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get())), new ItemStack(Items.STONE, 10), false);
         placeItemInterface(helper, BATTERY, Direction.WEST);
         assertCountedOnce(helper, CABLE);
     }
@@ -315,13 +311,13 @@ public class GameTestsBatteryNetwork {
         BlockPos absolutePos = helper.absolutePos(pos);
         INetworkElementProvider provider = helper.getLevel().getCapability(org.cyclops.integrateddynamics.Capabilities.NetworkElementProvider.BLOCK, absolutePos, null);
         if (provider == null) {
-            throw new GameTestAssertException("No network element provider at " + pos);
+            throw new GameTestAssertException(Component.literal("No network element provider at " + pos), (int) helper.getTick());
         }
         return provider.createNetworkElements(helper.getLevel(), absolutePos).stream()
                 .filter(element -> element instanceof IPositionedAddonNetworkElement)
                 .map(element -> (IPositionedAddonNetworkElement) element)
                 .findFirst()
-                .orElseThrow(() -> new GameTestAssertException("No positioned addon element at " + pos));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No positioned addon element at " + pos), (int) helper.getTick()));
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
@@ -343,7 +339,7 @@ public class GameTestsBatteryNetwork {
     public void testFluidBatteryInNetwork(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
-        store(battery).insert(new FluidStack(Fluids.WATER, 3000), false);
+        GameTestsBattery.insert(store(battery), new FluidStack(Fluids.WATER, 3000), false);
         helper.startSequence()
                 .thenWaitUntil(() -> {
                     helper.assertTrue(hasPosition(helper, CABLE, IngredientComponent.FLUIDSTACK, BATTERY), "battery is a position in the fluid network");
@@ -358,7 +354,7 @@ public class GameTestsBatteryNetwork {
     public void testCreativeBatteryInNetwork(GameTestHelper helper) {
         cable(helper, CABLE);
         GameTestsBattery.<ItemStack, Integer>creativeStore(battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get())).add(new ItemStack(Items.STONE));
-        store(battery(helper, CABLE.west(), RegistryEntries.BLOCK_ITEM_BATTERY.get())).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery(helper, CABLE.west(), RegistryEntries.BLOCK_ITEM_BATTERY.get())), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, CABLE, new ItemStack(Items.STONE)), Integer.MAX_VALUE + 10L, "stone in the network"))
                 .thenExecute(() -> {

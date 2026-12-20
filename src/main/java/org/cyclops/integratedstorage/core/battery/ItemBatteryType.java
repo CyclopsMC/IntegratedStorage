@@ -8,9 +8,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
@@ -18,6 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.level.Level;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -38,13 +38,13 @@ import java.util.Set;
  */
 public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
 
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, "item");
+    private static final Identifier ID = Identifier.fromNamespaceAndPath(Reference.MOD_ID, "item");
 
     protected ItemBatteryType() {
     }
 
     @Override
-    public ResourceLocation getId() {
+    public Identifier getId() {
         return ID;
     }
 
@@ -93,8 +93,7 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
      */
     @Override
     public boolean canStore(ItemStack instance) {
-        return !instance.has(RegistryEntries.COMPONENT_STORE_ID) && !instance.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)
-                && !instance.has(RegistryEntries.COMPONENT_STAGED_CHANGES);
+        return !instance.has(RegistryEntries.COMPONENT_STORE_ID) && !instance.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS);
     }
 
     /**
@@ -103,11 +102,11 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
     @Override
     public List<ItemStack> getKnownPrototypes(Level level) {
         FeatureFlagSet features = level.enabledFeatures();
-        List<Holder.Reference<Potion>> potions = BuiltInRegistries.POTION.holders()
+        List<Holder.Reference<Potion>> potions = BuiltInRegistries.POTION.listElements()
                 .filter(potion -> potion.value().isEnabled(features))
                 .toList();
-        List<Holder.Reference<Enchantment>> enchantments = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                .holders()
+        List<Holder.Reference<Enchantment>> enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .listElements()
                 .toList();
 
         // Default instances can have data components too, such as the water of potions
@@ -133,7 +132,7 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
             }
             if (item == Items.ENCHANTED_BOOK) {
                 for (Holder<Enchantment> enchantment : enchantments) {
-                    prototypes.add(EnchantedBookItem.createForEnchantment(new EnchantmentInstance(enchantment, enchantment.value().getMaxLevel())));
+                    prototypes.add(EnchantmentHelper.createBook(new EnchantmentInstance(enchantment, enchantment.value().getMaxLevel())));
                 }
             }
         }

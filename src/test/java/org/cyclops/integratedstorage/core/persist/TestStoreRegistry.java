@@ -5,9 +5,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
@@ -20,8 +20,8 @@ import static org.hamcrest.MatcherAssert.assertThat;
  */
 public class TestStoreRegistry {
 
-    private static final ResourceKey<Level> NETHER = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:the_nether"));
-    private static final ResourceLocation ITEMS = ResourceLocation.parse("minecraft:itemstack");
+    private static final ResourceKey<Level> NETHER = ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:the_nether"));
+    private static final Identifier ITEMS = Identifier.parse("minecraft:itemstack");
 
     @Test
     public void testOwnerRoundTrip() {
@@ -62,7 +62,7 @@ public class TestStoreRegistry {
         int b = 7;
         registry.put(a, new StoreMeta(ITEMS, 100, StoreOwner.ITEM));
         registry.put(b, new StoreMeta(ITEMS, 200, new StoreOwner.Block(NETHER, new BlockPos(1, 2, 3))));
-        StoreRegistry loaded = StoreRegistry.load(registry.save(new CompoundTag(), null), null);
+        StoreRegistry loaded = StoreRegistry.load(registry.save());
         assertThat(loaded.getStores(), is(registry.getStores()));
         assertThat(loaded.isDirty(), is(false));
     }
@@ -99,7 +99,7 @@ public class TestStoreRegistry {
         list.add(withoutComponent);
         CompoundTag tag = new CompoundTag();
         tag.put(StoreRegistry.KEY_STORES, list);
-        assertThat(StoreRegistry.load(tag, null).getStores(), is(Map.of(id, new StoreMeta(ITEMS, 100, StoreOwner.NONE))));
+        assertThat(StoreRegistry.load(tag).getStores(), is(Map.of(id, new StoreMeta(ITEMS, 100, StoreOwner.NONE))));
     }
 
 }

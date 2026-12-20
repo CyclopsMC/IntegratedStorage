@@ -1,0 +1,21 @@
+{
+  "model": {
+    "type": "integratedstorage:battery_animated",
+    "model": {
+      "type": "minecraft:composite",
+      "models": [
+        {
+          "type": "minecraft:model",
+          "model": "integratedstorage:block/fluid_battery"
+        },
+        {
+          "type": "minecraft:special",
+          "base": "integratedstorage:block/fluid_battery",
+          "model": {
+            "type": "integratedstorage:battery"
+          }
+        }
+      ]
+    }
+  }
+}

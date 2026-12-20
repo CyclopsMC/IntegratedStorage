@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.client.battery;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.chat.Component;
@@ -20,14 +20,14 @@ import javax.annotation.Nullable;
 public class ItemBatteryTypeClient implements IBatteryTypeClient<ItemStack> {
 
     @Override
-    public BlockEntityRendererProvider<BlockEntityIngredientBattery> getBlockEntityRenderer() {
+    public BlockEntityRendererProvider<BlockEntityIngredientBattery, RenderBlockEntityItemBattery.RenderState> getBlockEntityRenderer() {
         return RenderBlockEntityItemBattery::new;
     }
 
     @Override
-    public void renderPrototype(GuiGraphics guiGraphics, ItemStack prototype, int x, int y, @Nullable String quantity) {
-        guiGraphics.renderItem(prototype, x, y);
-        new GuiGraphicsExtended(guiGraphics).renderItemDecorations(Minecraft.getInstance().font, prototype, x, y, quantity);
+    public void renderPrototype(GuiGraphicsExtractor guiGraphics, ItemStack prototype, int x, int y, @Nullable String quantity) {
+        guiGraphics.item(prototype, x, y);
+        new GuiGraphicsExtended(guiGraphics).itemDecorations(Minecraft.getInstance().font, prototype, x, y, quantity);
     }
 
     // Only the first line, which includes the custom name and rarity color

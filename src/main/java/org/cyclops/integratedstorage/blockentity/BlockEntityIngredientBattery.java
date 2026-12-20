@@ -3,12 +3,13 @@ package org.cyclops.integratedstorage.blockentity;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Unit;
+import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -17,9 +18,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.capability.Capabilities;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
@@ -39,10 +43,9 @@ import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
-import org.cyclops.integratedstorage.capability.fluid.FluidHandlerBattery;
 import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery;
 import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageHandlerBattery;
-import org.cyclops.integratedstorage.capability.item.ItemHandlerBattery;
+import org.cyclops.integratedstorage.capability.resource.ResourceHandlerBattery;
 import org.cyclops.integratedstorage.capability.item.SlotlessItemHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.ContentSummarySync;
@@ -283,8 +286,6 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             return BatteryAbsorbResult.MAX_CAPACITY;
         }
         long newCapacity = capacity + count * itemCapacity;
-        // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see StagedChanges.
-        item.applyStagedChanges(itemStack);
         IntList storeIds = ItemBlockIngredientBattery.getStoreIds(itemStack);
         IngredientComponent<?, ?> component = getBatteryType().getIngredientComponent();
         switch (manager.checkMerge(storeId, storeIds, component, newCapacity)) {
@@ -441,9 +442,9 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
      * @return An item handler for item batteries, or null otherwise.
      */
     @Nullable
-    public IItemHandler getItemHandler() {
+    public ResourceHandler<ItemResource> getItemHandler() {
         IngredientComponentStorageBattery<ItemStack, Integer> storage = getIngredientStorage(IngredientComponent.ITEMSTACK);
-        return storage != null ? new ItemHandlerBattery(storage) : null;
+        return storage != null ? new ResourceHandlerBattery<>(storage, IngredientComponent.ITEMSTACK_CONVERTER, true) : null;
     }
 
     /**
@@ -459,9 +460,9 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
      * @return A fluid handler for fluid batteries, or null otherwise.
      */
     @Nullable
-    public IFluidHandler getFluidHandler() {
+    public ResourceHandler<FluidResource> getFluidHandler() {
         IngredientComponentStorageBattery<FluidStack, Integer> storage = getIngredientStorage(IngredientComponent.FLUIDSTACK);
-        return storage != null ? new FluidHandlerBattery(storage) : null;
+        return storage != null ? new ResourceHandlerBattery<>(storage, IngredientComponent.FLUIDSTACK_CONVERTER, false) : null;
     }
 
     @SuppressWarnings("unchecked")
@@ -694,7 +695,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     @Override
-    protected void applyImplicitComponents(DataComponentInput componentInput) {
+    protected void applyImplicitComponents(DataComponentGetter componentInput) {
         super.applyImplicitComponents(componentInput);
         setStoreId(componentInput.getOrDefault(RegistryEntries.COMPONENT_STORE_ID, StoreManager.NO_STORE));
         capacity = componentInput.getOrDefault(RegistryEntries.COMPONENT_CAPACITY, CAPACITY_UNSET);
@@ -734,37 +735,29 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     @Override
-    public void removeComponentsFromTag(CompoundTag tag) {
-        super.removeComponentsFromTag(tag);
-        tag.remove(NBT_STORE_ID);
-        tag.remove(NBT_CAPACITY);
-        tag.remove(NBT_PRIORITY);
-        tag.remove(NBT_CHANNEL);
-        tag.remove(NBT_LOCKED_TYPES);
-        tag.remove(NBT_VOID_OVERFLOW);
+    public void removeComponentsFromTag(ValueOutput output) {
+        super.removeComponentsFromTag(output);
+        output.discard(NBT_STORE_ID);
+        output.discard(NBT_CAPACITY);
+        output.discard(NBT_PRIORITY);
+        output.discard(NBT_CHANNEL);
+        output.discard(NBT_LOCKED_TYPES);
+        output.discard(NBT_VOID_OVERFLOW);
     }
 
     @Override
-    public void read(CompoundTag tag, HolderLookup.Provider provider) {
-        super.read(tag, provider);
-        setStoreId(tag.contains(NBT_STORE_ID, Tag.TAG_INT) ? tag.getInt(NBT_STORE_ID) : StoreManager.NO_STORE);
-        capacity = tag.contains(NBT_CAPACITY, Tag.TAG_LONG) ? tag.getLong(NBT_CAPACITY) : CAPACITY_UNSET;
-        priority = tag.contains(NBT_PRIORITY, Tag.TAG_INT) ? tag.getInt(NBT_PRIORITY) : DEFAULT_PRIORITY;
-        channel = tag.contains(NBT_CHANNEL, Tag.TAG_INT) ? tag.getInt(NBT_CHANNEL) : DEFAULT_CHANNEL;
-        filter.read(provider, tag);
-        voidOverflow = tag.getBoolean(NBT_VOID_OVERFLOW);
+    public void read(ValueInput input) {
+        super.read(input);
+        setStoreId(input.getIntOr(NBT_STORE_ID, StoreManager.NO_STORE));
+        capacity = input.getLongOr(NBT_CAPACITY, CAPACITY_UNSET);
+        priority = input.getIntOr(NBT_PRIORITY, DEFAULT_PRIORITY);
+        channel = input.getIntOr(NBT_CHANNEL, DEFAULT_CHANNEL);
+        filter.read(input);
+        voidOverflow = input.getBooleanOr(NBT_VOID_OVERFLOW, false);
         // Update tags do not contain the locked types
-        lockedTypes = null;
-        if (tag.contains(NBT_LOCKED_TYPES)) {
-            lockedTypes = filterLockedTypes(LockedTypes.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.get(NBT_LOCKED_TYPES))
-                    .resultOrPartial(error -> IntegratedStorage.clog(Level.WARN, "Could not read the locked types of the battery at " + getBlockPos() + ": " + error))
-                    .orElse(null));
-        }
+        lockedTypes = filterLockedTypes(input.read(NBT_LOCKED_TYPES, LockedTypes.CODEC).orElse(null));
         // Only update tags contain the summary
-        if (tag.contains(NBT_CONTENT_SUMMARY)) {
-            contentSummary = ContentSummary.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), tag.get(NBT_CONTENT_SUMMARY))
-                    .result().orElse(ContentSummary.EMPTY);
-        }
+        input.read(NBT_CONTENT_SUMMARY, ContentSummary.CODEC).ifPresent(summary -> contentSummary = summary);
     }
 
     @Override
@@ -779,27 +772,33 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     @Override
-    public void saveAdditional(CompoundTag tag, HolderLookup.Provider provider) {
-        super.saveAdditional(tag, provider);
+    public void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
         if (storeId != StoreManager.NO_STORE) {
-            tag.putInt(NBT_STORE_ID, storeId);
+            output.putInt(NBT_STORE_ID, storeId);
         }
         if (capacity != CAPACITY_UNSET) {
-            tag.putLong(NBT_CAPACITY, capacity);
+            output.putLong(NBT_CAPACITY, capacity);
         }
         if (priority != DEFAULT_PRIORITY) {
-            tag.putInt(NBT_PRIORITY, priority);
+            output.putInt(NBT_PRIORITY, priority);
         }
         if (channel != DEFAULT_CHANNEL) {
-            tag.putInt(NBT_CHANNEL, channel);
+            output.putInt(NBT_CHANNEL, channel);
         }
         if (voidOverflow) {
-            tag.putBoolean(NBT_VOID_OVERFLOW, true);
+            output.putBoolean(NBT_VOID_OVERFLOW, true);
         }
-        filter.write(provider, tag);
-        if (lockedTypes != null) {
-            LockedTypes.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), lockedTypes)
-                    .ifSuccess(lockedTypesTag -> tag.put(NBT_LOCKED_TYPES, lockedTypesTag));
+        filter.write(output);
+        output.storeNullable(NBT_LOCKED_TYPES, LockedTypes.CODEC, lockedTypes);
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        // Like the variables of parts, the filter is dropped instead of being kept in the battery item
+        if (level != null) {
+            Containers.dropContents(level, pos, getFilter().getInventory());
         }
     }
 
@@ -852,7 +851,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             IngredientComponent<?, ?> component = batteryType.getIngredientComponent();
             if (component == IngredientComponent.ITEMSTACK) {
                 add(
-                        net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
+                        net.neoforged.neoforge.capabilities.Capabilities.Item.BLOCK,
                         (blockEntity, context) -> blockEntity.getItemHandler()
                 );
                 add(
@@ -861,7 +860,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
                 );
             } else if (component == IngredientComponent.FLUIDSTACK) {
                 add(
-                        net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK,
+                        net.neoforged.neoforge.capabilities.Capabilities.Fluid.BLOCK,
                         (blockEntity, context) -> blockEntity.getFluidHandler()
                 );
             }

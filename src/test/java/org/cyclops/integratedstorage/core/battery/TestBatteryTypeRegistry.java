@@ -1,11 +1,11 @@
 package org.cyclops.integratedstorage.core.battery;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import static org.cyclops.integratedstorage.core.store.TestIngredients.assertThrows;
 import static org.hamcrest.CoreMatchers.is;
@@ -20,17 +20,17 @@ public class TestBatteryTypeRegistry {
 
     private BatteryTypeRegistry registry;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         registry = new BatteryTypeRegistry();
     }
 
     private static IngredientComponent<TestIngredients.TestStack, Integer> component(String name) {
-        return new IngredientComponent<>(ResourceLocation.parse("integratedstorage:test_" + name), new TestIngredients.Matcher(), new TestIngredients.Serializer(), TestIngredients.COMPONENT.getCategoryTypes());
+        return new IngredientComponent<>(Identifier.parse("integratedstorage:test_" + name), new TestIngredients.Matcher(), new TestIngredients.Serializer(), TestIngredients.COMPONENT.getCategoryTypes());
     }
 
     private static IBatteryType<TestIngredients.TestStack, Integer> type(String id, IngredientComponent<TestIngredients.TestStack, Integer> component) {
-        return new TestBatteryType(ResourceLocation.parse("integratedstorage:" + id), component, 10);
+        return new TestBatteryType(Identifier.parse("integratedstorage:" + id), component, 10);
     }
 
     @Test
@@ -38,7 +38,7 @@ public class TestBatteryTypeRegistry {
         IngredientComponent<TestIngredients.TestStack, Integer> component = component("a");
         IBatteryType<TestIngredients.TestStack, Integer> type = type("a", component);
         assertThat(registry.register(type), sameInstance(type));
-        assertThat(registry.getBatteryType(ResourceLocation.parse("integratedstorage:a")), sameInstance(type));
+        assertThat(registry.getBatteryType(Identifier.parse("integratedstorage:a")), sameInstance(type));
         assertThat(registry.getBatteryType(component), sameInstance(type));
         assertThat(registry.getBatteryTypes().contains(type), is(true));
     }
@@ -53,7 +53,7 @@ public class TestBatteryTypeRegistry {
 
     @Test
     public void testGetUnknown() {
-        assertThat(registry.getBatteryType(ResourceLocation.parse("integratedstorage:unknown")), is(nullValue()));
+        assertThat(registry.getBatteryType(Identifier.parse("integratedstorage:unknown")), is(nullValue()));
         assertThat(registry.getBatteryType(component("unknown")), is(nullValue()));
     }
 
@@ -77,7 +77,7 @@ public class TestBatteryTypeRegistry {
         IBatteryType<TestIngredients.TestStack, Integer> type = registry.register(type("c1", component));
         registry.indexComponents();
         assertThrows(IllegalArgumentException.class, () -> registry.register(type("c2", component)));
-        assertThat(registry.getBatteryType(ResourceLocation.parse("integratedstorage:c2")), is(nullValue()));
+        assertThat(registry.getBatteryType(Identifier.parse("integratedstorage:c2")), is(nullValue()));
         assertThat(registry.getBatteryType(component), sameInstance(type));
     }
 

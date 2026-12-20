@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.core.persist;
 
+import net.minecraft.core.RegistryAccess;
 import com.google.common.collect.Maps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -7,9 +8,10 @@ import net.minecraft.nbt.NbtIo;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.StoreCapacityPolicyQuantity;
+import org.cyclops.integratedstorage.core.store.StoreOperations;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestType;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +27,7 @@ import static org.cyclops.integratedstorage.core.store.TestIngredientStore.conte
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Stress and failure tests for saving and loading stores, through compressed NBT as in save files.
@@ -51,7 +53,7 @@ public class TestStoreStress {
     private static byte[] save(PersistedStore<TestStack, Integer> data) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(SERIALIZER.serialize(null, data), out);
+            NbtIo.writeCompressed(SERIALIZER.serialize(RegistryAccess.EMPTY, data), out);
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -61,7 +63,7 @@ public class TestStoreStress {
     private static PersistedStore<TestStack, Integer> load(byte[] file) {
         try {
             CompoundTag tag = NbtIo.readCompressed(new ByteArrayInputStream(file), NbtAccounter.unlimitedHeap());
-            return SERIALIZER.deserialize(null, tag, QUANTITY);
+            return SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -95,7 +97,7 @@ public class TestStoreStress {
         Set<TestStack> slotPrototypes = new java.util.HashSet<>();
         for (int slot = 0; slot < store.getTypeCount(); slot++) {
             TestStack slotPrototype = prototype(store.getSlotPrototype(slot));
-            assertTrue("unique slot " + slot, slotPrototypes.add(slotPrototype));
+            assertTrue(slotPrototypes.add(slotPrototype), "unique slot " + slot);
             assertThat("slot " + slot, store.getSlotQuantity(slot), is(expected.get(slotPrototype)));
         }
 
@@ -129,13 +131,13 @@ public class TestStoreStress {
             TestStack stack = stack(type(random.nextInt(20)), "d" + random.nextInt(100), 1 + random.nextInt(64));
             switch (random.nextInt(exactOnly ? 3 : 4)) {
                 case 0, 1 -> {
-                    TestStack remaining = store.insert(stack, false);
+                    TestStack remaining = StoreOperations.insert(store, stack, false);
                     apply(model, stack.withCount(stack.count() - remaining.count()), 1);
                 }
-                case 2 -> apply(model, store.extract(stack, TYPE | DATA, stack.count(), false), -1);
+                case 2 -> apply(model, StoreOperations.extract(store, stack, TYPE | DATA, stack.count(), false), -1);
                 default -> apply(model, random.nextBoolean()
-                        ? store.extract(stack(stack.type(), 1), TYPE, stack.count(), false)
-                        : store.extract(stack.count(), false), -1);
+                        ? StoreOperations.extract(store, stack(stack.type(), 1), TYPE, stack.count(), false)
+                        : StoreOperations.extract(store, stack.count(), false), -1);
             }
         }
     }
@@ -148,7 +150,7 @@ public class TestStoreStress {
         long start = System.nanoTime();
         for (int i = 0; i < PROTOTYPES; i++) {
             TestStack stack = stack(type(i % PROTOTYPE_TYPES), "component" + i, 1 + i % 64);
-            store.insert(stack, false);
+            StoreOperations.insert(store, stack, false);
             expected.put(prototype(stack), stack.count());
         }
         long insertMillis = (System.nanoTime() - start) / 1_000_000;
@@ -167,9 +169,9 @@ public class TestStoreStress {
         assertConsistent(loaded.store(), expected);
         assertThat("slot order", contents(loaded.store()), is(contents(store)));
         assertThat(loaded.unknownEntries(), is(List.of()));
-        assertTrue("insert took " + insertMillis + " ms", insertMillis < MAX_MILLIS);
-        assertTrue("save took " + saveMillis + " ms", saveMillis < MAX_MILLIS);
-        assertTrue("load took " + loadMillis + " ms", loadMillis < MAX_MILLIS);
+        assertTrue(insertMillis < MAX_MILLIS, "insert took " + insertMillis + " ms");
+        assertTrue(saveMillis < MAX_MILLIS, "save took " + saveMillis + " ms");
+        assertTrue(loadMillis < MAX_MILLIS, "load took " + loadMillis + " ms");
     }
 
     @Test
@@ -202,7 +204,7 @@ public class TestStoreStress {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 50_000);
         Map<TestStack, Long> model = Maps.newHashMap();
         mutate(store, model, 3, 500, false);
-        store.insert(stack(TestType.of("missing:removed_mod_item"), "enchanted", 7), false);
+        StoreOperations.insert(store, stack(TestType.of("missing:removed_mod_item"), "enchanted", 7), false);
 
         // Saved while the mod was present, and loaded after it was removed
         PersistedStore<TestStack, Integer> data = load(save(new PersistedStore<>(store, List.of())));

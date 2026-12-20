@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.inventory.Slot;
@@ -13,9 +13,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -30,7 +30,6 @@ import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypeOperator;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypes;
 import org.cyclops.integrateddynamics.core.evaluate.variable.Variable;
 import org.cyclops.integrateddynamics.gametest.GameTestHelpersIntegratedDynamics;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BatteryFilter;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -49,11 +48,9 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.sto
  * Tests for the filter variable of batteries.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryFilter {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
 
@@ -118,10 +115,10 @@ public class GameTestsBatteryFilter {
                     helper.assertTrue(networkInsert(helper, new ItemStack(Items.STONE, 10)).isEmpty(), "stone is accepted by the network");
                     helper.assertValueEqual(networkInsert(helper, new ItemStack(Items.DIRT, 10)).getCount(), 10, "dirt is refused by the network");
                     helper.assertValueEqual(storage(battery).insert(new ItemStack(Items.DIRT, 3), true).getCount(), 3, "dirt is refused when simulating");
-                    helper.assertValueEqual(battery.getItemHandler().insertItem(0, new ItemStack(Items.DIRT, 3), false).getCount(), 3, "dirt is refused by the item handler");
-                    helper.assertFalse(battery.getItemHandler().isItemValid(0, new ItemStack(Items.DIRT)), "dirt is not valid for the item handler");
+                    helper.assertValueEqual(GameTestsBattery.insert(battery.getItemHandler(), 0, ItemResource.of(Items.DIRT), 3, false), 0, "dirt is refused by the item handler");
+                    helper.assertFalse(battery.getItemHandler().isValid(0, ItemResource.of(Items.DIRT)), "dirt is not valid for the item handler");
                     helper.assertValueEqual(battery.getSlotlessItemHandler().insertItem(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "dirt is refused by the slotless item handler");
-                    helper.assertTrue(battery.getItemHandler().isItemValid(0, new ItemStack(Items.STONE)), "stone is valid for the item handler");
+                    helper.assertTrue(battery.getItemHandler().isValid(0, ItemResource.of(Items.STONE)), "stone is valid for the item handler");
                     helper.assertValueEqual(count(battery, Items.STONE), 10L, "stone in the battery");
                     helper.assertValueEqual(count(battery, Items.DIRT), 0L, "dirt in the battery");
                     helper.assertTrue(battery.getFilter().getErrors().isEmpty(), "no filter errors");
@@ -147,9 +144,9 @@ public class GameTestsBatteryFilter {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
         setFilter(battery, fluidFilter(helper, new FluidStack(Fluids.WATER, 1)));
-        IFluidHandler fluidHandler = battery.getFluidHandler();
-        helper.assertValueEqual(fluidHandler.fill(new FluidStack(Fluids.WATER, 2000), IFluidHandler.FluidAction.EXECUTE), 2000, "water is accepted");
-        helper.assertValueEqual(fluidHandler.fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.EXECUTE), 0, "lava is refused");
+        ResourceHandler<FluidResource> fluidHandler = battery.getFluidHandler();
+        helper.assertValueEqual(GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.WATER), 2000, false), 2000, "water is accepted");
+        helper.assertValueEqual(GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.LAVA), 1000, false), 0, "lava is refused");
         IIngredientStore<FluidStack, Integer> store = store(battery);
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID), 2000L, "water in the battery");
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID), 0L, "lava in the battery");
@@ -218,8 +215,8 @@ public class GameTestsBatteryFilter {
     public void testFilterIsCombinedWithLock(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
-        store(battery).insert(new ItemStack(Items.STONE, 1), false);
-        store(battery).insert(new ItemStack(Items.DIRT, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.DIRT, 1), false);
         battery.setLocked(true);
         setFilter(battery, itemFilter(helper, Items.STONE));
         helper.assertTrue(storage(battery).insert(new ItemStack(Items.STONE, 5), false).isEmpty(), "locked stone that passes the filter is accepted");

@@ -2,22 +2,22 @@ package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.cyclops.cyclopscore.datastructure.DimPos;
 import org.cyclops.integrateddynamics.api.evaluate.variable.IValueTypeListProxyFactoryTypeRegistry;
-import org.cyclops.integrateddynamics.api.evaluate.variable.ValueDeseralizationContext;
 import org.cyclops.integratedstorage.command.CommandTestBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.part.aspect.ValueTypeListProxyPositionedBatteryItems;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.integrateddynamics.api.evaluate.EvaluationException;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueObjectTypeItemStack;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypeDouble;
@@ -25,7 +25,6 @@ import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypeList;
 import org.cyclops.integrateddynamics.core.evaluate.variable.ValueTypeLong;
 import org.cyclops.integrateddynamics.core.part.PartTypes;
 import org.cyclops.integrateddynamics.gametest.GameTestHelpersIntegratedDynamics;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
@@ -43,11 +42,9 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBattery.place;
  * Tests for the battery aspects of Integrated Dynamics' readers.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryAspects {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     // The ID test helpers place a cable with the reader on its west side
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.west();
@@ -56,7 +53,7 @@ public class GameTestsBatteryAspects {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         IIngredientStore<ItemStack, Integer> store = store(battery);
         for (ItemStack itemStack : contents) {
-            helper.assertTrue(store.insert(itemStack, false).isEmpty(), "contents fit");
+            helper.assertTrue(GameTestsBattery.insert(store, itemStack, false).isEmpty(), "contents fit");
         }
         return store;
     }
@@ -65,7 +62,7 @@ public class GameTestsBatteryAspects {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
         IIngredientStore<FluidStack, Integer> store = store(battery);
         for (FluidStack fluidStack : contents) {
-            helper.assertTrue(store.insert(fluidStack, false).isEmpty(), "contents fit");
+            helper.assertTrue(GameTestsBattery.insert(store, fluidStack, false).isEmpty(), "contents fit");
         }
         return store;
     }
@@ -120,7 +117,7 @@ public class GameTestsBatteryAspects {
     public void testItemFillRatioFull(GameTestHelper helper) {
         IIngredientStore<ItemStack, Integer> store = itemBattery(helper);
         while (store.getUsed() < store.getCapacity()) {
-            store.insert(new ItemStack(Items.COBBLESTONE, (int) Math.min(64, store.getCapacity() - store.getUsed())), false);
+            GameTestsBattery.insert(store, new ItemStack(Items.COBBLESTONE, (int) Math.min(64, store.getCapacity() - store.getUsed())), false);
         }
         GameTestHelpersIntegratedDynamics.testReadAspect(CABLE, helper, PartTypes.INVENTORY_READER, BatteryAspects.Item.DOUBLE_FILLRATIO,
                 ValueTypeDouble.ValueDouble.of(1D));
@@ -170,17 +167,19 @@ public class GameTestsBatteryAspects {
                 DimPos.of(helper.getLevel(), helper.absolutePos(BATTERY)), Direction.EAST);
 
         // The battery is read when the list is accessed
-        store.insert(new ItemStack(Items.APPLE, 5), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.APPLE, 5), false);
         ValueTypeList.ValueList<?, ?> list = ValueTypeList.ValueList.ofFactory(proxy);
         helper.assertTrue(itemsEqual(list, List.of(new ItemStack(Items.COBBLESTONE, 130), new ItemStack(Items.DIAMOND, 10),
                 new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.APPLE, 5))), "current contents");
         helper.assertTrue(proxy.get(4).getRawValue().isEmpty(), "out of range");
 
         // Only the position is serialized
-        ValueDeseralizationContext context = ValueDeseralizationContext.of(helper.getLevel());
-        Tag tag = BatteryAspects.PROXY_BATTERY_ITEMS.serialize(context, proxy);
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        BatteryAspects.PROXY_BATTERY_ITEMS.serialize(output, proxy);
+        CompoundTag tag = output.buildResult();
         helper.assertFalse(tag.toString().contains("cobblestone"), "no contents in " + tag);
-        ValueTypeListProxyPositionedBatteryItems deserialized = BatteryAspects.PROXY_BATTERY_ITEMS.deserialize(context, tag);
+        ValueTypeListProxyPositionedBatteryItems deserialized = BatteryAspects.PROXY_BATTERY_ITEMS.deserialize(
+                TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
         helper.assertTrue(deserialized.equals(proxy), "deserialized proxy has the same contents");
         store.clear();
         helper.assertValueEqual(deserialized.getLength(), 0, "deserialized proxy reads the battery");

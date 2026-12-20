@@ -2,9 +2,10 @@ package org.cyclops.integratedstorage.part.aspect;
 
 import com.google.common.collect.Lists;
 import org.apache.commons.lang3.tuple.Pair;
+import net.minecraft.world.level.Level;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
-import org.cyclops.cyclopscore.helper.BlockEntityHelpers;
+import org.cyclops.cyclopscore.helper.IModHelpers;
 import org.cyclops.integrateddynamics.api.part.PartTarget;
 import org.cyclops.integrateddynamics.api.part.aspect.IAspect;
 import org.cyclops.integrateddynamics.api.part.aspect.IAspectRead;
@@ -19,7 +20,7 @@ import org.cyclops.integrateddynamics.core.part.PartTypes;
 import org.cyclops.integrateddynamics.core.part.aspect.build.IAspectValuePropagator;
 import org.cyclops.integrateddynamics.part.aspect.Aspects;
 import org.cyclops.integrateddynamics.part.aspect.read.AspectReadBuilders;
-import org.cyclops.integratedstorage.IntegratedStorage;
+import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -57,7 +58,11 @@ public class BatteryAspects {
      */
     @Nullable
     public static IIngredientStore<?, ?> getStore(DimPos pos, IngredientComponent<?, ?> component) {
-        return BlockEntityHelpers.get(pos, BlockEntityIngredientBattery.class)
+        Level level = pos.getLevel(true);
+        if (level == null) {
+            return null;
+        }
+        return IModHelpers.get().getBlockEntityHelpers().get(level, pos.getBlockPos(), BlockEntityIngredientBattery.class)
                 .filter(battery -> battery.getBatteryType().getIngredientComponent() == component)
                 .map(BlockEntityIngredientBattery::getStore)
                 .orElse(null);
@@ -90,17 +95,17 @@ public class BatteryAspects {
                 propGetStore(IngredientComponent.ITEMSTACK);
 
         public static final IAspectRead<ValueTypeLong.ValueLong, ValueTypeLong> LONG_CAPACITY =
-                AspectReadBuilders.BUILDER_LONG.byMod(IntegratedStorage._instance).handle(PROP_GET_STORE, "inventory")
+                AspectReadBuilders.BUILDER_LONG.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "inventory")
                         .handle(BatteryAspects::getCapacity).handle(AspectReadBuilders.PROP_GET_LONG, "batterycapacity").buildRead();
         public static final IAspectRead<ValueTypeLong.ValueLong, ValueTypeLong> LONG_USED =
-                AspectReadBuilders.BUILDER_LONG.byMod(IntegratedStorage._instance).handle(PROP_GET_STORE, "inventory")
+                AspectReadBuilders.BUILDER_LONG.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "inventory")
                         .handle(BatteryAspects::getUsed).handle(AspectReadBuilders.PROP_GET_LONG, "batteryused").buildRead();
         public static final IAspectRead<ValueTypeDouble.ValueDouble, ValueTypeDouble> DOUBLE_FILLRATIO =
-                AspectReadBuilders.BUILDER_DOUBLE.byMod(IntegratedStorage._instance).handle(PROP_GET_STORE, "inventory")
+                AspectReadBuilders.BUILDER_DOUBLE.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "inventory")
                         .handle(BatteryAspects::getFillRatio).handle(AspectReadBuilders.PROP_GET_DOUBLE, "batteryfillratio").buildRead();
         // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see ItemHandlerBattery.
         public static final IAspectRead<ValueTypeList.ValueList, ValueTypeList> LIST_ITEMS =
-                AspectReadBuilders.BUILDER_LIST.byMod(IntegratedStorage._instance).appendKind("inventory")
+                AspectReadBuilders.BUILDER_LIST.byMod(Reference.MOD_ID).appendKind("inventory")
                         .handle(input -> ValueTypeList.ValueList.ofFactory(new ValueTypeListProxyPositionedBatteryItems(
                                 input.getLeft().getTarget().getPos(), input.getLeft().getTarget().getSide())), "batteryitems").buildRead();
 
@@ -112,13 +117,13 @@ public class BatteryAspects {
                 propGetStore(IngredientComponent.FLUIDSTACK);
 
         public static final IAspectRead<ValueTypeLong.ValueLong, ValueTypeLong> LONG_CAPACITY =
-                AspectReadBuilders.BUILDER_LONG.byMod(IntegratedStorage._instance).handle(PROP_GET_STORE, "fluid")
+                AspectReadBuilders.BUILDER_LONG.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "fluid")
                         .handle(BatteryAspects::getCapacity).handle(AspectReadBuilders.PROP_GET_LONG, "batterycapacity").buildRead();
         public static final IAspectRead<ValueTypeLong.ValueLong, ValueTypeLong> LONG_USED =
-                AspectReadBuilders.BUILDER_LONG.byMod(IntegratedStorage._instance).handle(PROP_GET_STORE, "fluid")
+                AspectReadBuilders.BUILDER_LONG.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "fluid")
                         .handle(BatteryAspects::getUsed).handle(AspectReadBuilders.PROP_GET_LONG, "batteryused").buildRead();
         public static final IAspectRead<ValueTypeDouble.ValueDouble, ValueTypeDouble> DOUBLE_FILLRATIO =
-                AspectReadBuilders.BUILDER_DOUBLE.byMod(IntegratedStorage._instance).handle(PROP_GET_STORE, "fluid")
+                AspectReadBuilders.BUILDER_DOUBLE.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "fluid")
                         .handle(BatteryAspects::getFillRatio).handle(AspectReadBuilders.PROP_GET_DOUBLE, "batteryfillratio").buildRead();
 
     }

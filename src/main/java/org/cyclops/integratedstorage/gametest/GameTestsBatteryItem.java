@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -11,11 +11,8 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
@@ -37,8 +34,6 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination
  * Game tests for the recipes and tooltips of battery items.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryItem {
 
     private static final long ITEM_CAPACITY = GeneralConfig.itemBatteryCapacity;
@@ -80,7 +75,7 @@ public class GameTestsBatteryItem {
 
     void assertRecipe(GameTestHelper helper, ItemStack center, ItemStack expected) {
         CraftingInput input = grid(batteryGrid(center));
-        helper.assertValueEqual(helper.getLevel().getRecipeManager().getRecipesFor(RecipeType.CRAFTING, input, helper.getLevel()).size(), 1, "one recipe");
+        helper.assertValueEqual(helper.getLevel().recipeAccess().recipeMap().getRecipesFor(RecipeType.CRAFTING, input, helper.getLevel()).count(), 1L, "one recipe");
         ItemStack output = craft(helper, batteryGrid(center));
         helper.assertTrue(ItemStack.matches(output, expected), "output " + output);
         helper.succeed();
@@ -141,7 +136,7 @@ public class GameTestsBatteryItem {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipFluid(GameTestHelper helper) {
         ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
-                store -> store.insert(new FluidStack(Fluids.WATER, 12000), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 12000), false));
         helper.assertValueEqual(tooltip(itemStack), List.of(
                 "gui.integrateddynamics.battery.used(" + fluid(12000) + ", " + fluid(FLUID_CAPACITY) + ")",
                 "gui.integratedstorage.battery.types.integratedstorage.fluid(1)"
@@ -205,7 +200,7 @@ public class GameTestsBatteryItem {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipImageCreative(GameTestHelper helper) {
         ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY_CREATIVE.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
-                store -> store.insert(new FluidStack(Fluids.WATER, 1), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 1), false));
         BatteryTooltip tooltip = (BatteryTooltip) itemStack.getTooltipImage().orElseThrow();
         helper.assertTrue(tooltip.batteryType() == BatteryTypes.FLUID, "battery type");
         helper.assertTrue(tooltip.infinite(), "infinite");

@@ -5,11 +5,14 @@ import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import org.cyclops.cyclopscore.helper.IModHelpers;
 import org.cyclops.integrateddynamics.core.recipe.type.RecipeCapacityCombinationBase;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
@@ -45,10 +48,14 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
     /**
      * @param level The level.
      * @param battery A battery item.
-     * @return The highest maximum capacity of the combination recipes for the battery, or empty if it has none.
+     * @return The highest maximum capacity of the combination recipes for the battery,
+     *         or empty if it has none or if the level is not on the server, where recipes are not available.
      */
     public static OptionalLong getMaxCapacity(Level level, ItemStack battery) {
-        return level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING).stream()
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return OptionalLong.empty();
+        }
+        return IModHelpers.get().getCraftingHelpers().findRecipes(serverLevel, RecipeType.CRAFTING).stream()
                 .map(RecipeHolder::value)
                 .filter(recipe -> recipe instanceof RecipeBatteryCombination combination && combination.getItem().test(battery))
                 .mapToLong(recipe -> ((RecipeBatteryCombination) recipe).getMaxCapacity())
@@ -77,12 +84,6 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
         if (!inputs.stream().allMatch(input -> input.getItem() == output.getItem())) {
             return false;
         }
-        // Staged changes are not in a store yet, and applying them here would be a side effect
-        // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see StagedChanges.
-        if (inputs.stream().anyMatch(input -> input.has(RegistryEntries.COMPONENT_STAGED_CHANGES))) {
-            return false;
-        }
-
         // Each store can only be merged once
         IntList storeIds = new IntArrayList();
         for (ItemStack input : inputs) {
@@ -144,7 +145,7 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
 
     @Override
     public boolean matches(CraftingInput grid, Level level) {
-        ItemStack output = assemble(grid, level.registryAccess());
+        ItemStack output = assemble(grid);
         if (output.isEmpty()) {
             return false;
         }
@@ -158,7 +159,7 @@ public class RecipeBatteryCombination extends RecipeCapacityCombinationBase {
     }
 
     @Override
-    public RecipeSerializer<?> getSerializer() {
+    public RecipeSerializer<? extends CustomRecipe> getSerializer() {
         return RegistryEntries.RECIPESERIALIZER_BATTERY_COMBINATION.get();
     }
 

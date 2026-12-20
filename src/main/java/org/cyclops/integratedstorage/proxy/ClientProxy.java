@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.proxy;
 
 import net.neoforged.neoforge.common.NeoForge;
-import org.cyclops.cyclopscore.init.ModBase;
+import org.cyclops.cyclopscore.init.ModBaseNeoForge;
 import org.cyclops.cyclopscore.proxy.ClientProxyComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.client.render.blockentity.BatteryFocus;
@@ -19,7 +19,7 @@ public class ClientProxy extends ClientProxyComponent {
     }
 
     @Override
-    public ModBase getMod() {
+    public ModBaseNeoForge getMod() {
         return IntegratedStorage._instance;
     }
 

@@ -1,10 +1,11 @@
 package org.cyclops.integratedstorage.client.gui.tooltip;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.resources.ResourceLocation;
-import org.cyclops.cyclopscore.helper.IModHelpersNeoForge;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
+import org.cyclops.cyclopscore.helper.IModHelpers;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
@@ -15,15 +16,13 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Renders the largest entries of a battery item in a grid of bundle slots, with their quantities.
+ * Renders the largest entries of a battery item in a grid of slots, with their quantities.
  * @author rubensworks
  */
 public class ClientBatteryTooltip implements ClientTooltipComponent {
 
-    private static final ResourceLocation BACKGROUND_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/background");
-    private static final ResourceLocation SLOT_SPRITE = ResourceLocation.withDefaultNamespace("container/bundle/slot");
+    private static final Identifier SLOT_SPRITE = Identifier.withDefaultNamespace("container/slot");
     private static final int SLOT_SIZE = 18;
-    private static final int SLOT_SPRITE_HEIGHT = 20;
     private static final int MARGIN_Y = 4;
 
     private final BatteryTooltip tooltip;
@@ -33,35 +32,25 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
     }
 
     @Override
-    public int getHeight() {
-        return getBackgroundHeight() + MARGIN_Y;
+    public int getHeight(Font font) {
+        return tooltip.getRows() * SLOT_SIZE + MARGIN_Y;
     }
 
     @Override
     public int getWidth(Font font) {
-        return getBackgroundWidth();
-    }
-
-    protected int getBackgroundWidth() {
-        return tooltip.getColumns() * SLOT_SIZE + 2;
-    }
-
-    protected int getBackgroundHeight() {
-        return tooltip.getRows() * SLOT_SIZE + 2;
+        return tooltip.getColumns() * SLOT_SIZE;
     }
 
     @Override
-    public void renderImage(Font font, int x, int y, GuiGraphics guiGraphics) {
-        guiGraphics.blitSprite(BACKGROUND_SPRITE, x, y, getBackgroundWidth(), getBackgroundHeight());
+    public void extractImage(Font font, int x, int y, int w, int h, GuiGraphicsExtractor guiGraphics) {
         IBatteryTypeClient<?> client = getBatteryTypeClient();
         List<? extends ContentSummary.Entry<?>> entries = tooltip.summary().top().entries();
         int shown = tooltip.getShownEntries();
         int columns = tooltip.getColumns();
         for (int cell = 0; cell < columns * tooltip.getRows(); cell++) {
-            int slotX = x + 1 + (cell % columns) * SLOT_SIZE;
-            int slotY = y + 1 + (cell / columns) * SLOT_SIZE;
-            // Without the transparent rows below the slot sprite, so that rows are spaced like columns
-            guiGraphics.blitSprite(SLOT_SPRITE, SLOT_SIZE, SLOT_SPRITE_HEIGHT, 0, 0, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
+            int slotX = x + (cell % columns) * SLOT_SIZE;
+            int slotY = y + (cell / columns) * SLOT_SIZE;
+            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
             if (cell < shown) {
                 if (client != null) {
                     renderEntry(guiGraphics, client, entries.get(cell), slotX + 1, slotY + 1);
@@ -69,7 +58,7 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
             } else if (cell == shown && tooltip.getHiddenTypes() > 0) {
                 // Like the battery screen, the last cell counts the types that are not shown
                 String text = BatteryTooltip.getHiddenTypesText(tooltip.getHiddenTypes());
-                guiGraphics.drawString(font, text, slotX + 9 - font.width(text) / 2, slotY + 5, 0xFFFFFF, true);
+                guiGraphics.text(font, text, slotX + 9 - font.width(text) / 2, slotY + 5, 0xFFFFFFFF, true);
             }
         }
     }
@@ -82,8 +71,8 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
 
     // Entries of a summary belong to the battery type of the tooltip
     @SuppressWarnings("unchecked")
-    protected <T> void renderEntry(GuiGraphics guiGraphics, IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry, int x, int y) {
-        String quantity = tooltip.infinite() ? null : IModHelpersNeoForge.get().getGuiHelpers().quantityToScaledString(entry.quantity());
+    protected <T> void renderEntry(GuiGraphicsExtractor guiGraphics, IBatteryTypeClient<T> client, ContentSummary.Entry<?> entry, int x, int y) {
+        String quantity = tooltip.infinite() ? null : IModHelpers.get().getGuiHelpers().quantityToScaledString(entry.quantity());
         client.renderPrototype(guiGraphics, (T) entry.prototype(), x, y, quantity);
     }
 

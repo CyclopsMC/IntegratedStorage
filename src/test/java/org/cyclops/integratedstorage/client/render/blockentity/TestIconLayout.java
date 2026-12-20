@@ -1,12 +1,12 @@
 package org.cyclops.integratedstorage.client.render.blockentity;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Random;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author rubensworks
@@ -105,7 +105,7 @@ public class TestIconLayout {
                     IconLayout.Icon b = icons.get(j);
                     boolean apart = a.x() + a.size() <= b.x() + DELTA || b.x() + b.size() <= a.x() + DELTA
                             || a.y() + a.size() <= b.y() + DELTA || b.y() + b.size() <= a.y() + DELTA;
-                    assertTrue("Icons overlap: " + a + " " + b, apart);
+                    assertTrue(apart, "Icons overlap: " + a + " " + b);
                 }
             }
         }

@@ -4,18 +4,16 @@ import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.api.part.aspect.IAspect;
@@ -42,11 +40,9 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.has
  * Tests the advancements of the tutorials, by doing what they ask for.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsAdvancements {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     // ID's reader parts are placed on the west side of the cable
     private static final BlockPos BATTERY = CABLE.west();
@@ -57,7 +53,7 @@ public class GameTestsAdvancements {
     }
 
     private static boolean isDone(GameTestHelper helper, ServerPlayer player, String path) {
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Reference.MOD_ID, path);
+        Identifier id = Identifier.fromNamespaceAndPath(Reference.MOD_ID, path);
         AdvancementHolder advancement = helper.getLevel().getServer().getAdvancements().get(id);
         helper.assertTrue(advancement != null, "Advancement exists: " + id);
         return player.getAdvancements().getOrStartProgress(advancement).isDone();
@@ -83,7 +79,7 @@ public class GameTestsAdvancements {
         }
         ItemStack result = menu.getSlot(0).getItem().copy();
         helper.assertFalse(result.isEmpty(), "the grid has a result");
-        menu.clicked(0, 0, ClickType.PICKUP, player);
+        menu.clicked(0, 0, ContainerInput.PICKUP, player);
         helper.assertTrue(ItemStack.isSameItem(menu.getCarried(), result), "the result is taken");
         return result;
     }

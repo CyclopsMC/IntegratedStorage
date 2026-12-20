@@ -1,11 +1,10 @@
 package org.cyclops.integratedstorage.block;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.SoundType;
-import org.cyclops.cyclopscore.config.extendedconfig.BlockConfig;
-import org.cyclops.cyclopscore.init.ModBase;
+import org.cyclops.cyclopscore.config.extendedconfig.BlockClientConfig;
+import org.cyclops.cyclopscore.config.extendedconfig.BlockConfigCommon;
+import org.cyclops.cyclopscore.init.ModBaseNeoForge;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBatteryConfig;
 import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
@@ -15,19 +14,24 @@ import org.cyclops.integratedstorage.item.ItemBlockIngredientBattery;
  * Other mods can use this to add batteries for their own battery types.
  * @author rubensworks
  */
-public class BlockIngredientBatteryConfig extends BlockConfig {
+public class BlockIngredientBatteryConfig extends BlockConfigCommon<ModBaseNeoForge<?>> {
 
-    public BlockIngredientBatteryConfig(ModBase<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
+    public BlockIngredientBatteryConfig(ModBaseNeoForge<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
         super(
                 mod,
                 getName(batteryType, creative),
-                eConfig -> new BlockIngredientBattery(Block.Properties.of()
+                (eConfig, properties) -> new BlockIngredientBattery(properties
                         .sound(SoundType.METAL)
                         .strength(2.0F, 5.0F),
                         batteryType, creative, BlockEntityIngredientBatteryConfig.getHolder(mod, batteryType)),
-                (eConfig, block) -> new ItemBlockIngredientBattery((BlockIngredientBattery) block, new Item.Properties())
+                (eConfig, block) -> new ItemBlockIngredientBattery((BlockIngredientBattery) block, eConfig.createDefaultItemProperties())
         );
         mod.getModEventBus().addListener(createItemCapabilityRegistrar()::register);
+    }
+
+    @Override
+    public BlockClientConfig<ModBaseNeoForge<?>> constructBlockClientConfig() {
+        return new BlockIngredientBatteryConfigClient(this);
     }
 
     /**
@@ -52,7 +56,7 @@ public class BlockIngredientBatteryConfig extends BlockConfig {
      * @param creative If the creative battery.
      * @return The id of the battery block of the given type.
      */
-    public static ResourceLocation getId(ModBase<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
-        return ResourceLocation.fromNamespaceAndPath(mod.getModId(), getName(batteryType, creative));
+    public static Identifier getId(ModBaseNeoForge<?> mod, IBatteryType<?, ?> batteryType, boolean creative) {
+        return Identifier.fromNamespaceAndPath(mod.getModId(), getName(batteryType, creative));
     }
 }

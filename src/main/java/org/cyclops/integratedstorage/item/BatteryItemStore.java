@@ -1,12 +1,15 @@
 package org.cyclops.integratedstorage.item;
 
-import net.minecraft.world.item.ItemStack;
-import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
+import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
-import org.cyclops.integratedstorage.core.battery.StagedChanges;
+import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreMeta;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
@@ -14,22 +17,19 @@ import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.MapMaker;
 import javax.annotation.Nullable;
 import java.util.Iterator;
-import java.util.List;
 import java.util.Map;
 
 /**
  * The store of a battery item, as seen through its capabilities.
  *
- * The item's store is resolved on every call, so that this follows the item when its store changes.
- * Items without a store get one on their first insert.
+ * The item is read from its access on every call, so that this follows the item when its store changes.
+ * Items without a store get one on their first insert, which is set on the item through its access.
  * Items whose store can not be used, see {@link #resolve()}, have no contents and accept nothing.
  *
- * With staged changes, changes are kept in the item as {@link StagedChanges} instead of being applied to its store,
- * and reads include them. See {@link ItemBlockIngredientBattery#applyStagedChanges(ItemStack)}.
+ * Changes to the store are made in transactions.
+ * The content summary of the item is updated at the end of the tick, see {@link BatteryItemChanges}.
  *
  * Items are not network positions, so changes are not emitted.
  *
@@ -39,13 +39,9 @@ import java.util.Map;
  */
 public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
 
-    // Per stack, since capabilities are looked up again for each access, and building a view copies the store
-    private static final Map<ItemStack, StagedView<?, ?>> STAGED_VIEWS = new MapMaker().weakKeys().makeMap();
-
-    private final ItemStack itemStack;
+    private final ItemAccess access;
     private final ItemBlockIngredientBattery item;
     private final IBatteryType<T, M> batteryType;
-    private final boolean staged;
     private final IIngredientMatcher<T, M> matcher;
 
     private IngredientStore<T, M> emptyStore;
@@ -53,31 +49,29 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     private CreativeIngredientStore<T, M> creativeStore;
 
     /**
-     * @param itemStack A battery item.
+     * @param access The access to a battery item.
      * @param item The item of the battery.
      * @param batteryType The battery type of the item.
-     * @param staged If changes are staged in the item.
      */
-    public BatteryItemStore(ItemStack itemStack, ItemBlockIngredientBattery item, IBatteryType<T, M> batteryType, boolean staged) {
-        this.itemStack = itemStack;
+    public BatteryItemStore(ItemAccess access, ItemBlockIngredientBattery item, IBatteryType<T, M> batteryType) {
+        this.access = access;
         this.item = item;
         this.batteryType = batteryType;
-        this.staged = staged;
         this.matcher = batteryType.getIngredientComponent().getMatcher();
     }
 
-    public ItemStack getItemStack() {
-        return itemStack;
+    public ItemAccess getAccess() {
+        return access;
     }
 
     /**
-     * The store of an item can only be used by the item if the item is a single item without pending stores,
+     * The store of an item can only be used by the item if the item is a single item without pending stores or staged changes,
      * and if its store is held by an item, which excludes the stores of placed batteries, such as for copies from creative pick-block.
      * @return The store of the item, {@link #getEmptyStore()} if the item has no store yet, or null if the item can not use its store.
      */
     @Nullable
     public IIngredientStore<T, M> resolve() {
-        return itemStack.getCount() == 1 ? resolveIgnoringCount() : null;
+        return access.getAmount() == 1 ? resolveIgnoringCount() : null;
     }
 
     /**
@@ -88,10 +82,11 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     @Nullable
     public IIngredientStore<T, M> resolveIgnoringCount() {
         StoreManager manager = StoreManager.getInstanceOrNull();
-        if (manager == null || itemStack.getItem() != item || itemStack.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)) {
+        ItemResource resource = access.getResource();
+        if (manager == null || !resource.is(item) || resource.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)) {
             return null;
         }
-        Integer id = itemStack.get(RegistryEntries.COMPONENT_STORE_ID);
+        Integer id = resource.get(RegistryEntries.COMPONENT_STORE_ID);
         StoreMeta meta = id == null ? null : manager.getMeta(id);
         if (meta == null) {
             // Creative batteries do not learn types from inserts, so they need a store
@@ -115,7 +110,7 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
      */
     public IngredientStore<T, M> getEmptyStore() {
         if (emptyStore == null) {
-            emptyStore = new IngredientStore<>(getComponent(), item.getCapacity(itemStack), batteryType.getCapacityPolicy());
+            emptyStore = new IngredientStore<>(getComponent(), item.getCapacity(access.getResource()), batteryType.getCapacityPolicy());
         }
         return emptyStore;
     }
@@ -128,70 +123,45 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     }
 
     /**
-     * @return The contents of the item, including staged changes.
+     * @return The contents of the item.
      */
     protected IIngredientStore<T, M> view() {
         IIngredientStore<T, M> store = resolve();
-        if (store == null) {
-            return getUnusableStore();
-        }
-        return getStagedChanges() == null ? store : getStagedView(store);
+        return store == null ? getUnusableStore() : store;
     }
 
-    @SuppressWarnings("unchecked")
-    @Nullable
-    protected StagedChanges<T> getStagedChanges() {
-        StagedChanges<?> changes = itemStack.get(RegistryEntries.COMPONENT_STAGED_CHANGES);
-        return changes != null && changes.getType() == batteryType ? (StagedChanges<T>) changes : null;
-    }
-
-    @SuppressWarnings("unchecked")
-    protected IngredientStore<T, M> getStagedView(IIngredientStore<T, M> base) {
-        StagedChanges<T> changes = getStagedChanges();
-        StagedView<T, M> cached = (StagedView<T, M>) STAGED_VIEWS.get(itemStack);
-        if (cached == null || cached.base != base || cached.baseModificationCount != base.getModificationCount() || cached.changes != changes) {
-            IngredientStore<T, M> view = new IngredientStore<>(getComponent(), base.getCapacity(), batteryType.getCapacityPolicy());
-            for (int slot = 0; slot < base.getTypeCount(); slot++) {
-                view.restore(base.getSlotPrototype(slot), base.getSlotQuantity(slot));
-            }
-            if (changes != null) {
-                changes.applyTo(view);
-            }
-            cached = new StagedView<>(view, base, base.getModificationCount(), changes);
-            STAGED_VIEWS.put(itemStack, cached);
+    protected void onChanged() {
+        Integer id = access.getResource().get(RegistryEntries.COMPONENT_STORE_ID);
+        if (id != null && !item.isCreative()) {
+            BatteryItemChanges.markChanged(access, id);
         }
-        return cached.view;
     }
 
     /**
-     * Stage a change that was already applied to the staged view.
+     * Insert into a new store, which is only kept if the item can be changed to refer to it.
      */
-    protected void stage(T prototype, long change) {
-        StagedChanges<T> changes = getStagedChanges();
-        StagedChanges<T> updated = (changes == null ? StagedChanges.create(batteryType) : changes).with(prototype, change);
-        if (updated.isEmpty()) {
-            itemStack.remove(RegistryEntries.COMPONENT_STAGED_CHANGES);
-        } else {
-            itemStack.set(RegistryEntries.COMPONENT_STAGED_CHANGES, updated);
+    protected T insertIntoNewStore(T instance, TransactionContext transaction) {
+        // So that inserts of which nothing fits do not create a store
+        try (Transaction probe = Transaction.open(transaction)) {
+            if (matcher.getQuantity(getEmptyStore().insert(instance, probe)) == matcher.getQuantity(instance)) {
+                return instance;
+            }
         }
-        // The view already contains the change
-        StagedView<?, ?> cached = STAGED_VIEWS.get(itemStack);
-        if (cached != null) {
-            cached.changes = getStagedChanges();
-        }
-        BatteryItemChanges.markChanged(itemStack);
-    }
-
-    /**
-     * Create a store for an item that has none.
-     * @return The new store.
-     */
-    protected IIngredientStore<T, M> createStore() {
+        ItemResource resource = access.getResource();
         StoreManager manager = StoreManager.getInstance();
-        int id = manager.create(getComponent(), item.getCapacity(itemStack));
-        manager.releaseToItem(id);
-        itemStack.set(RegistryEntries.COMPONENT_STORE_ID, id);
-        return manager.get(id, getComponent());
+        try (Transaction subTransaction = Transaction.open(transaction)) {
+            int id = manager.createForItem(getComponent(), item.getCapacity(resource), subTransaction);
+            IIngredientStore<T, M> store = manager.get(id, getComponent());
+            T remaining = store.insert(instance, subTransaction);
+            ItemResource withStore = resource
+                    .with(RegistryEntries.COMPONENT_STORE_ID, id)
+                    .with(RegistryEntries.COMPONENT_CONTENT_SUMMARY, ContentSummary.of(batteryType, store));
+            if (access.exchange(withStore, 1, subTransaction) == 1) {
+                subTransaction.commit();
+                return remaining;
+            }
+        }
+        return instance;
     }
 
     @Override
@@ -220,70 +190,43 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
-    public T insert(T instance, boolean simulate) {
+    public T insert(T instance, TransactionContext transaction) {
         IIngredientStore<T, M> store = resolve();
         if (store == null) {
             return instance;
         }
-        if (staged) {
-            IngredientStore<T, M> view = getStagedView(store);
-            T remaining = view.insert(instance, simulate);
-            long inserted = matcher.getQuantity(instance) - matcher.getQuantity(remaining);
-            if (!simulate && inserted > 0) {
-                stage(instance, inserted);
-            }
-            return remaining;
-        }
         if (store == getEmptyStore()) {
-            T remaining = store.insert(instance, true);
-            if (simulate || matcher.getQuantity(remaining) == matcher.getQuantity(instance)) {
-                return remaining;
-            }
-            store = createStore();
+            return insertIntoNewStore(instance, transaction);
         }
-        T remaining = store.insert(instance, simulate);
-        if (!simulate && !item.isCreative()) {
-            BatteryItemChanges.markChanged(itemStack);
+        T remaining = store.insert(instance, transaction);
+        if (matcher.getQuantity(remaining) != matcher.getQuantity(instance)) {
+            onChanged();
         }
         return remaining;
     }
 
     @Override
-    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
+    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
         IIngredientStore<T, M> store = resolve();
-        if (store == null) {
+        if (store == null || store == getEmptyStore()) {
             return matcher.getEmptyInstance();
         }
-        if (staged) {
-            T extracted = getStagedView(store).extract(prototype, matchCondition, maxQuantity, simulate);
-            if (!simulate && !matcher.isEmpty(extracted)) {
-                stage(extracted, -matcher.getQuantity(extracted));
-            }
-            return extracted;
-        }
-        T extracted = store.extract(prototype, matchCondition, maxQuantity, simulate);
-        if (!simulate && !matcher.isEmpty(extracted) && !item.isCreative()) {
-            BatteryItemChanges.markChanged(itemStack);
+        T extracted = store.extract(prototype, matchCondition, maxQuantity, transaction);
+        if (!matcher.isEmpty(extracted)) {
+            onChanged();
         }
         return extracted;
     }
 
     @Override
-    public T extract(long maxQuantity, boolean simulate) {
+    public T extract(long maxQuantity, TransactionContext transaction) {
         IIngredientStore<T, M> store = resolve();
-        if (store == null) {
+        if (store == null || store == getEmptyStore()) {
             return matcher.getEmptyInstance();
         }
-        if (staged) {
-            T extracted = getStagedView(store).extract(maxQuantity, simulate);
-            if (!simulate && !matcher.isEmpty(extracted)) {
-                stage(extracted, -matcher.getQuantity(extracted));
-            }
-            return extracted;
-        }
-        T extracted = store.extract(maxQuantity, simulate);
-        if (!simulate && !matcher.isEmpty(extracted) && !item.isCreative()) {
-            BatteryItemChanges.markChanged(itemStack);
+        T extracted = store.extract(maxQuantity, transaction);
+        if (!matcher.isEmpty(extracted)) {
+            onChanged();
         }
         return extracted;
     }
@@ -321,19 +264,9 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     @Override
     public void clear() {
         IIngredientStore<T, M> store = resolve();
-        if (store == null) {
-            return;
-        }
-        if (staged) {
-            IngredientStore<T, M> view = getStagedView(store);
-            List<Map.Entry<T, Long>> entries = Lists.newArrayList(view.iterate());
-            view.clear();
-            for (Map.Entry<T, Long> entry : entries) {
-                stage(entry.getKey(), -entry.getValue());
-            }
-        } else if (store != getEmptyStore()) {
+        if (store != null && store != getEmptyStore()) {
             store.clear();
-            BatteryItemChanges.markChanged(itemStack);
+            onChanged();
         }
     }
 
@@ -351,25 +284,6 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
 
     @Override
     public void removeChangeListener(IIngredientComponentStorageChangeEmitter.IChangeListener<T, M> listener) {
-    }
-
-    /**
-     * The contents of a stack with its staged changes applied, and what they were built from.
-     * This must not refer to the stack, which is a weak key.
-     */
-    private static final class StagedView<T, M> {
-        private final IngredientStore<T, M> view;
-        private final IIngredientStore<T, M> base;
-        private final long baseModificationCount;
-        @Nullable
-        private StagedChanges<?> changes;
-
-        private StagedView(IngredientStore<T, M> view, IIngredientStore<T, M> base, long baseModificationCount, @Nullable StagedChanges<?> changes) {
-            this.view = view;
-            this.base = base;
-            this.baseModificationCount = baseModificationCount;
-            this.changes = changes;
-        }
     }
 
 }

@@ -3,9 +3,10 @@ package org.cyclops.integratedstorage.gametest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import io.netty.buffer.Unpooled;
 import net.minecraft.world.InteractionResult;
@@ -14,14 +15,11 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerListener;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.helper.ValueNotifierHelpers;
@@ -30,7 +28,6 @@ import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngred
 import org.cyclops.integrateddynamics.api.part.PartPos;
 import org.cyclops.integrateddynamics.api.part.PrioritizedPartPos;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
@@ -52,11 +49,9 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.sto
  * Tests for the priority and channel of batteries, and their gui.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatterySettings {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
     private static final BlockPos BATTERY_OTHER = CABLE.west();
@@ -124,7 +119,7 @@ public class GameTestsBatterySettings {
     public void testChannelChangeMovesContents(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, IPositionedAddonsNetwork.DEFAULT_CHANNEL, new ItemStack(Items.STONE)), 10L, "stone on the default channel"))
                 .thenExecute(() -> battery.setPriorityAndChannel(0, CHANNEL))
@@ -171,8 +166,8 @@ public class GameTestsBatterySettings {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         BlockEntityIngredientBattery batteryOther = battery(helper, BATTERY_OTHER, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
-        store(batteryOther).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(batteryOther), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(position(helper, IPositionedAddonsNetwork.DEFAULT_CHANNEL, BATTERY_OTHER).isPresent(), "both batteries in the network"))
                 .thenExecute(() -> batteryOther.setPriorityAndChannel(5, IPositionedAddonsNetwork.DEFAULT_CHANNEL))
@@ -224,8 +219,8 @@ public class GameTestsBatterySettings {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         battery.setPriorityAndChannel(-4, CHANNEL);
         CompoundTag tag = battery.saveWithFullMetadata(helper.getLevel().registryAccess());
-        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_PRIORITY), -4, "saved priority");
-        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_CHANNEL), CHANNEL, "saved channel");
+        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_PRIORITY).orElseThrow(), -4, "saved priority");
+        helper.assertValueEqual(tag.getInt(BlockEntityIngredientBattery.NBT_CHANNEL).orElseThrow(), CHANNEL, "saved channel");
         BlockEntity loaded = BlockEntity.loadStatic(battery.getBlockPos(), battery.getBlockState(), tag, helper.getLevel().registryAccess());
         helper.assertTrue(loaded instanceof BlockEntityIngredientBattery, "loaded a battery");
         helper.assertValueEqual(((BlockEntityIngredientBattery) loaded).getPriority(), -4, "loaded priority");
@@ -240,7 +235,7 @@ public class GameTestsBatterySettings {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testSettingsSurviveBreaking(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, BATTERY, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         battery.setPriorityAndChannel(7, CHANNEL);
         GameTestsBattery.breakBlock(helper, BATTERY, GameType.SURVIVAL);
         ItemStack drop = GameTestsBattery.singleDrop(helper, BATTERY);
@@ -273,15 +268,16 @@ public class GameTestsBatterySettings {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testSettingsSurviveCopying(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, BATTERY, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         battery.setPriorityAndChannel(7, CHANNEL);
 
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        GameTestsBattery.saveToItem(battery, copy);
         helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_PRIORITY), 7, "priority of the item");
         helper.assertValueEqual(copy.get(RegistryEntries.COMPONENT_CHANNEL), CHANNEL, "channel of the item");
-        CompoundTag blockEntityData = copy.getOrDefault(DataComponents.BLOCK_ENTITY_DATA, CustomData.EMPTY).copyTag();
+        TypedEntityData<?> typedData = copy.get(DataComponents.BLOCK_ENTITY_DATA);
+        CompoundTag blockEntityData = typedData == null ? new CompoundTag() : typedData.copyTagWithoutId();
         for (String key : new String[]{BlockEntityIngredientBattery.NBT_PRIORITY, BlockEntityIngredientBattery.NBT_CHANNEL, BlockEntityIngredientBattery.NBT_STORE_ID, BlockEntityIngredientBattery.NBT_CAPACITY}) {
             helper.assertFalse(blockEntityData.contains(key), "no " + key + " in the block entity data");
         }
@@ -329,15 +325,15 @@ public class GameTestsBatterySettings {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testContainerSummary(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
-        store(battery).insert(new ItemStack(Items.DIRT, 5), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.DIRT, 5), false);
         ContainerIngredientBattery container = openContainer(helper, battery);
         container.broadcastChanges();
         helper.assertValueEqual(container.getUsed(), store(battery).getUsed(), "used");
         helper.assertValueEqual(container.getCapacity(), (long) GeneralConfig.itemBatteryCapacity, "capacity");
         helper.assertValueEqual(container.getTypeCount(), 2, "type count");
 
-        store(battery).insert(new ItemStack(Items.GLASS, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.GLASS, 1), false);
         container.broadcastChanges();
         helper.assertValueEqual(container.getUsed(), store(battery).getUsed(), "used after inserting");
         helper.assertValueEqual(container.getTypeCount(), 3, "type count after inserting");

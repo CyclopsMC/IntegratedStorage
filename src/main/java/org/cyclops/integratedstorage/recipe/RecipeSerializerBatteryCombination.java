@@ -13,11 +13,11 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
  * Recipe serializer for battery combinations.
  * @author rubensworks
  */
-public class RecipeSerializerBatteryCombination implements RecipeSerializer<RecipeBatteryCombination> {
+public class RecipeSerializerBatteryCombination {
 
     public static final MapCodec<RecipeBatteryCombination> CODEC = RecordCodecBuilder.mapCodec(
             builder -> builder.group(
-                            Ingredient.CODEC_NONEMPTY.fieldOf("item").forGetter(RecipeBatteryCombination::getItem),
+                            Ingredient.CODEC.fieldOf("item").forGetter(RecipeBatteryCombination::getItem),
                             Codec.LONG.fieldOf("maxCapacity").forGetter(RecipeBatteryCombination::getMaxCapacity)
                     )
                     .apply(builder, RecipeBatteryCombination::new)
@@ -27,14 +27,5 @@ public class RecipeSerializerBatteryCombination implements RecipeSerializer<Reci
             ByteBufCodecs.VAR_LONG, RecipeBatteryCombination::getMaxCapacity,
             RecipeBatteryCombination::new
     );
-
-    @Override
-    public MapCodec<RecipeBatteryCombination> codec() {
-        return CODEC;
-    }
-
-    @Override
-    public StreamCodec<RegistryFriendlyByteBuf, RecipeBatteryCombination> streamCodec() {
-        return STREAM_CODEC;
-    }
+    public static final RecipeSerializer<RecipeBatteryCombination> SERIALIZER = new RecipeSerializer<>(CODEC, STREAM_CODEC);
 }

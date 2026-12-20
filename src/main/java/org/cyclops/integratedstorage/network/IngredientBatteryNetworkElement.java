@@ -1,12 +1,14 @@
 package org.cyclops.integratedstorage.network;
 
-import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.cyclopscore.datastructure.DimPos;
-import org.cyclops.cyclopscore.helper.BlockEntityHelpers;
+import org.cyclops.cyclopscore.helper.IModHelpers;
 import org.cyclops.integrateddynamics.api.network.IEventListenableNetworkElement;
 import org.cyclops.integrateddynamics.api.network.INetwork;
 import org.cyclops.integrateddynamics.api.network.INetworkElement;
@@ -72,7 +74,7 @@ public class IngredientBatteryNetworkElement extends ConsumingNetworkElementBase
     }
 
     @Override
-    public void beforeNetworkKill(INetwork network) {
+    public void beforeNetworkKill(INetwork network, @Nullable BlockState blockState, @Nullable BlockEntity blockEntity) {
 
     }
 
@@ -82,7 +84,7 @@ public class IngredientBatteryNetworkElement extends ConsumingNetworkElementBase
     }
 
     @Override
-    public void addDrops(List<ItemStack> itemStacks, boolean dropMainElement, boolean saveState) {
+    public void addDrops(BlockState blockState, BlockEntity blockEntity, List<ItemStack> itemStacks, boolean dropMainElement, boolean saveState) {
 
     }
 
@@ -106,7 +108,7 @@ public class IngredientBatteryNetworkElement extends ConsumingNetworkElementBase
     }
 
     @Override
-    public void onNetworkRemoval(INetwork network) {
+    public void onNetworkRemoval(INetwork network, BlockState blockState, BlockEntity blockEntity) {
         getIngredientNetwork(network).ifPresent(this::removePosition);
     }
 
@@ -121,7 +123,7 @@ public class IngredientBatteryNetworkElement extends ConsumingNetworkElementBase
     }
 
     @Override
-    public void onNeighborBlockChange(@Nullable INetwork network, BlockGetter level, Block neighbourBlock, BlockPos neighbourBlockPos) {
+    public void onNeighborBlockChange(@Nullable INetwork network, BlockGetter level, @Nullable Direction side) {
 
     }
 
@@ -159,7 +161,8 @@ public class IngredientBatteryNetworkElement extends ConsumingNetworkElementBase
     // The battery listens to changes of the variables in the network, for its own variables
     @Override
     public Optional<BlockEntityIngredientBattery> getNetworkEventListener() {
-        return BlockEntityHelpers.get(pos, BlockEntityIngredientBattery.class);
+        Level level = pos.getLevel(true);
+        return level == null ? Optional.empty() : IModHelpers.get().getBlockEntityHelpers().get(level, pos.getBlockPos(), BlockEntityIngredientBattery.class);
     }
 
     @Override

@@ -8,7 +8,7 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ExtraCodecs;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -126,18 +126,18 @@ public record ContentSummary(long used, int typeCount, Top<?> top) {
 
         public static final Top<?> EMPTY = new Top<>(null, List.of());
 
-        public static final Codec<Top<?>> CODEC = ResourceLocation.CODEC.partialDispatch("type", Top::getTypeId, Top::getMapCodec);
+        public static final Codec<Top<?>> CODEC = Identifier.CODEC.partialDispatch("type", Top::getTypeId, Top::getMapCodec);
 
         public static final StreamCodec<RegistryFriendlyByteBuf, Top<?>> STREAM_CODEC = StreamCodec.of(Top::encode, Top::decode);
 
-        protected static DataResult<ResourceLocation> getTypeId(Top<?> top) {
+        protected static DataResult<Identifier> getTypeId(Top<?> top) {
             if (top.type() == null) {
                 return DataResult.error(() -> "Empty entries have no type");
             }
             return DataResult.success(top.type().getId());
         }
 
-        protected static DataResult<MapCodec<? extends Top<?>>> getMapCodec(ResourceLocation id) {
+        protected static DataResult<MapCodec<? extends Top<?>>> getMapCodec(Identifier id) {
             IBatteryType<?, ?> type = BatteryTypeRegistry.getInstance().getBatteryType(id);
             if (type == null) {
                 return DataResult.error(() -> "Unknown battery type " + id);
@@ -153,7 +153,7 @@ public record ContentSummary(long used, int typeCount, Top<?> top) {
         protected static void encode(RegistryFriendlyByteBuf buf, Top<?> top) {
             buf.writeBoolean(top.type() != null);
             if (top.type() != null) {
-                ResourceLocation.STREAM_CODEC.encode(buf, top.type().getId());
+                Identifier.STREAM_CODEC.encode(buf, top.type().getId());
                 encodeEntries(buf, top);
             }
         }
@@ -171,7 +171,7 @@ public record ContentSummary(long used, int typeCount, Top<?> top) {
             if (!buf.readBoolean()) {
                 return EMPTY;
             }
-            ResourceLocation id = ResourceLocation.STREAM_CODEC.decode(buf);
+            Identifier id = Identifier.STREAM_CODEC.decode(buf);
             IBatteryType<?, ?> type = BatteryTypeRegistry.getInstance().getBatteryType(id);
             if (type == null) {
                 throw new DecoderException("Unknown battery type " + id);

@@ -8,7 +8,7 @@ import com.mojang.serialization.MapCodec;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientInstanceWrapper;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
@@ -28,7 +28,7 @@ import java.util.Set;
  */
 public final class LockedTypes<T> {
 
-    public static final Codec<LockedTypes<?>> CODEC = ResourceLocation.CODEC.partialDispatch("type",
+    public static final Codec<LockedTypes<?>> CODEC = Identifier.CODEC.partialDispatch("type",
             lockedTypes -> DataResult.success(lockedTypes.getType().getId()), LockedTypes::getMapCodec);
 
     public static final StreamCodec<RegistryFriendlyByteBuf, LockedTypes<?>> STREAM_CODEC = StreamCodec.of(LockedTypes::encode, LockedTypes::decode);
@@ -123,7 +123,7 @@ public final class LockedTypes<T> {
         return "LockedTypes{type=" + type.getId() + ", prototypes=" + prototypes + "}";
     }
 
-    protected static DataResult<MapCodec<? extends LockedTypes<?>>> getMapCodec(ResourceLocation id) {
+    protected static DataResult<MapCodec<? extends LockedTypes<?>>> getMapCodec(Identifier id) {
         IBatteryType<?, ?> type = BatteryTypeRegistry.getInstance().getBatteryType(id);
         if (type == null) {
             return DataResult.error(() -> "Unknown battery type " + id);
@@ -157,7 +157,7 @@ public final class LockedTypes<T> {
     }
 
     protected static void encode(RegistryFriendlyByteBuf buf, LockedTypes<?> lockedTypes) {
-        ResourceLocation.STREAM_CODEC.encode(buf, lockedTypes.getType().getId());
+        Identifier.STREAM_CODEC.encode(buf, lockedTypes.getType().getId());
         encodePrototypes(buf, lockedTypes);
     }
 
@@ -170,7 +170,7 @@ public final class LockedTypes<T> {
     }
 
     protected static LockedTypes<?> decode(RegistryFriendlyByteBuf buf) {
-        ResourceLocation id = ResourceLocation.STREAM_CODEC.decode(buf);
+        Identifier id = Identifier.STREAM_CODEC.decode(buf);
         IBatteryType<?, ?> type = BatteryTypeRegistry.getInstance().getBatteryType(id);
         if (type == null) {
             throw new DecoderException("Unknown battery type " + id);

@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.core.store;
 
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter;
 
@@ -19,7 +20,8 @@ import java.util.Map;
  * If a match condition includes the primary quantifier of the component,
  * it means that the requested quantity must be available in a single entry.
  *
- * Every successful non-simulated mutation emits its changes to the change listeners.
+ * Inserts and extractions happen in transactions, which revert them if they are aborted.
+ * Their changes are emitted to the change listeners when the outermost transaction closes, so reverted changes are not emitted.
  *
  * Stores are not thread-safe.
  *
@@ -47,20 +49,22 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public int getTypeCount();
 
     /**
-     * @return A counter that changes on every non-simulated modification, so that callers can poll for changes.
+     * @return A counter that changes on commits of transactions with modifications, and on other modifications,
+     *         so that callers can poll for changes.
      */
     public long getModificationCount();
 
     /**
-     * Insert the given instance.
+     * Insert the given instance in a transaction, which reverts the insertion if it is aborted.
+     * The store must not be modified outside of transactions while it has changes in an open transaction.
      * @param instance An instance. The store keeps its own copy, so the caller may still modify the instance afterwards.
-     * @param simulate If the insertion should be simulated.
+     * @param transaction The transaction.
      * @return The remaining part of the instance that could not be inserted, or the empty instance.
      */
-    public T insert(T instance, boolean simulate);
+    public T insert(T instance, TransactionContext transaction);
 
     /**
-     * Extract from an entry that matches the given prototype.
+     * Extract from an entry that matches the given prototype, in a transaction, which reverts the extraction if it is aborted.
      * If multiple entries match, which one is used is unspecified,
      * but it is deterministic for the same sequence of operations.
      * @param prototype A prototype, its quantity is ignored.
@@ -68,19 +72,19 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
      *                       If it includes the primary quantifier, exactly maxQuantity is extracted or nothing.
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
-     * @param simulate If the extraction should be simulated.
+     * @param transaction The transaction.
      * @return The extracted instance, or the empty instance. The store keeps no reference to it, so the caller may modify it.
      */
-    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate);
+    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction);
 
     /**
-     * Extract from the entry in the first slot.
+     * Extract from the entry in the first slot, in a transaction, which reverts the extraction if it is aborted.
      * @param maxQuantity The maximum quantity to extract,
      *                    capped to {@link org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher#getMaximumQuantity()}.
-     * @param simulate If the extraction should be simulated.
+     * @param transaction The transaction.
      * @return The extracted instance, or the empty instance. The store keeps no reference to it, so the caller may modify it.
      */
-    public T extract(long maxQuantity, boolean simulate);
+    public T extract(long maxQuantity, TransactionContext transaction);
 
     /**
      * Iterate over all entries in slot order.
@@ -94,7 +98,7 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
 
     /**
      * Iterate over the entries that match the given prototype, in an unspecified order.
-     * This uses the same lookups as {@link #extract(Object, Object, long, boolean)}.
+     * This uses the same lookups as {@link #extract(Object, Object, long, TransactionContext)}.
      *
      * The keys are the stored prototypes, which must not be modified.
      * The store must not be modified during iteration.

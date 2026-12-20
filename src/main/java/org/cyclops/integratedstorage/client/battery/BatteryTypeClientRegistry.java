@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.client.battery;
 
 import com.google.common.collect.Maps;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClientRegistry;
@@ -17,7 +17,7 @@ public final class BatteryTypeClientRegistry implements IBatteryTypeClientRegist
 
     private static BatteryTypeClientRegistry INSTANCE = new BatteryTypeClientRegistry();
 
-    private final Map<ResourceLocation, IBatteryTypeClient<?>> clients = Maps.newHashMap();
+    private final Map<Identifier, IBatteryTypeClient<?>> clients = Maps.newHashMap();
 
     // Not private, so that tests can use a fresh registry
     BatteryTypeClientRegistry() {

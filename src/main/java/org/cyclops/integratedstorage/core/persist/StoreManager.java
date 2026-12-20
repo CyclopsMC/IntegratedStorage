@@ -11,16 +11,22 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.util.Util;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
+import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientInstanceWrapper;
 import org.cyclops.integratedstorage.GeneralConfig;
@@ -38,6 +44,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -46,11 +53,11 @@ import java.util.function.Consumer;
  *
  * Each store has a non-negative id from {@link IntegratedStorage#globalCounters}.
  * It is saved in its own {@link StoreSavedData}, as "integratedstorage/store_&lt;id&gt;.dat"
- * in the data folder of the overworld, regardless of the dimension in which it is used.
+ * in the data folder of the server, regardless of the dimension in which it is used.
  * NeoForge scans the root data folder for temporary files on every read of saved data,
  * so the subfolder keeps reads fast in worlds with many stores.
  *
- * Vanilla's {@link DimensionDataStorage} keeps all saved data in memory until the server stops.
+ * Vanilla's {@link SavedDataStorage} keeps all saved data in memory until the server stops.
  * Therefore, holders of stores, such as loaded batteries, must add a reference to their store while they use it,
  * so that stores without references can be unloaded with {@link #unloadIfUnused(int)}.
  * This happens automatically after {@link GeneralConfig#unusedStoreUnloadMinutes}.
@@ -67,7 +74,7 @@ import java.util.function.Consumer;
 public class StoreManager {
 
     public static final String FOLDER = "integratedstorage";
-    public static final String NAME_PREFIX = FOLDER + "/store_";
+    public static final String NAME_PREFIX = "store_";
     public static final String GLOBALCOUNTER_KEY = "store";
     public static final int NO_STORE = -1;
     private static final int UNLOAD_CHECK_INTERVAL = 200;
@@ -79,10 +86,11 @@ public class StoreManager {
     private final Int2ObjectMap<StoreSavedData> loaded = new Int2ObjectOpenHashMap<>();
     private final Int2IntMap references = new Int2IntOpenHashMap();
     private final Int2IntMap unreferencedSince = new Int2IntOpenHashMap();
-    private final Set<String> unloadedNames = new HashSet<>();
+    private final IntSet unloadedIds = new IntOpenHashSet();
     private final IntSet deleted = new IntOpenHashSet();
     private final Int2ObjectMap<Path> deletedSinceSave = new Int2ObjectOpenHashMap<>();
     private final Int2ObjectMap<Path> deletedBeforeSave = new Int2ObjectOpenHashMap<>();
+    private final IntList discardedIds = new IntArrayList();
     private boolean folderPrepared;
     @Nullable
     private StoreRegistry registry;
@@ -117,7 +125,7 @@ public class StoreManager {
     public static void onServerStopped(ServerStoppedEvent event) {
         if (instance != null) {
             instance.deleteSavedFiles();
-            IOUtilities.waitUntilIOWorkerComplete();
+            instance.waitForIO();
         }
         instance = null;
     }
@@ -139,16 +147,36 @@ public class StoreManager {
         }
     }
 
-    public static String getName(int id) {
-        return NAME_PREFIX + id;
+    /**
+     * @param id A store id.
+     * @return The id of the saved data of the store.
+     */
+    public static Identifier getName(int id) {
+        return Identifier.fromNamespaceAndPath(FOLDER, NAME_PREFIX + id);
+    }
+
+    /**
+     * @param id A store id.
+     * @return The type of the saved data of the store.
+     */
+    public SavedDataType<StoreSavedData> getType(int id) {
+        return StoreSavedData.type(getName(id), server.registryAccess());
+    }
+
+    /**
+     * @param id A store id.
+     * @return The file of the store.
+     */
+    public Path getDataFile(int id) {
+        return getStorage().getDataFile(getName(id));
     }
 
     public MinecraftServer getServer() {
         return server;
     }
 
-    protected DimensionDataStorage getStorage() {
-        DimensionDataStorage storage = server.overworld().getDataStorage();
+    public SavedDataStorage getStorage() {
+        SavedDataStorage storage = server.getDataStorage();
         if (!folderPrepared) {
             folderPrepared = true;
             prepareFolder(storage);
@@ -160,22 +188,59 @@ public class StoreManager {
      * Create the folder of the store files, since saving does not create it,
      * and remove temporary files that interrupted saves left behind in it.
      * NeoForge only removes those in the root data folder.
-     * @param storage The data storage of the overworld.
+     * @param storage The data storage of the server.
      */
-    protected void prepareFolder(DimensionDataStorage storage) {
-        Path folder = storage.getDataFile(getName(0)).toPath().getParent();
+    protected void prepareFolder(SavedDataStorage storage) {
+        Path folder = storage.getDataFile(getName(0)).getParent();
         try {
             Files.createDirectories(folder);
         } catch (IOException e) {
             IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not create the store folder " + folder + ": " + e.getMessage());
             return;
         }
-        IOUtilities.withIOWorker(() -> IOUtilities.tryCleanupTempFiles(folder, null));
+        runOnIOThread(storage, () -> IOUtilities.tryCleanupTempFiles(folder, null));
+    }
+
+    /**
+     * Run a task after the pending writes of the server's saved data, in order with them.
+     * @param storage The data storage of the server.
+     * @param task The task.
+     */
+    protected void runOnIOThread(SavedDataStorage storage, Runnable task) {
+        storage.pendingWriteFuture = storage.pendingWriteFuture.thenRunAsync(task, Util.ioPool());
+    }
+
+    /**
+     * Wait until all pending writes of the server's saved data have finished.
+     */
+    public void waitForIO() {
+        getStorage().pendingWriteFuture.join();
+    }
+
+    /**
+     * Write a store to its file, after the pending writes of the server's saved data.
+     * @param id A store id.
+     * @param data The saved data of the store.
+     */
+    protected void write(int id, StoreSavedData data) {
+        CompoundTag tag = new CompoundTag();
+        tag.put("data", data.save(server.registryAccess()));
+        NbtUtils.addCurrentDataVersion(tag);
+        Path file = getDataFile(id);
+        runOnIOThread(getStorage(), () -> {
+            try {
+                Files.createDirectories(file.getParent());
+                IOUtilities.writeNbtCompressed(tag, file);
+            } catch (IOException e) {
+                IntegratedStorage.clog(org.apache.logging.log4j.Level.ERROR, "Could not save store " + id + ": " + e.getMessage());
+            }
+        });
+        data.setDirty(false);
     }
 
     public StoreRegistry getRegistry() {
         if (registry == null) {
-            registry = getStorage().computeIfAbsent(StoreRegistry.FACTORY, StoreRegistry.NAME);
+            registry = getStorage().computeIfAbsent(StoreRegistry.TYPE);
         }
         return registry;
     }
@@ -207,15 +272,31 @@ public class StoreManager {
         return add(new PersistedStore<>(store, List.of()), StoreOwner.NONE);
     }
 
+    /**
+     * Create a new empty store that is held by an item, in a transaction.
+     * It is only written when the root transaction is committed, and it is discarded if the transaction is aborted,
+     * so that simulated inserts into empty battery items do not write files or use up ids.
+     * @param component The ingredient component.
+     * @param capacity The capacity.
+     * @param transaction The transaction.
+     * @return The id of the new store.
+     * @param <T> The instance type.
+     * @param <M> The matching condition parameter.
+     */
+    public <T, M> int createForItem(IngredientComponent<T, M> component, long capacity, TransactionContext transaction) {
+        // Discarded ids were never saved, and the counter is past them
+        int id = discardedIds.isEmpty() ? nextId() : discardedIds.removeInt(discardedIds.size() - 1);
+        IngredientStore<T, M> store = new IngredientStore<>(component, capacity, GeneralConfig.getCapacityPolicy(component));
+        new CreationJournal(id, new StoreSavedData(new PersistedStore<>(store, List.of()))).create(transaction);
+        return id;
+    }
+
     protected int add(PersistedStore<?, ?> data, StoreOwner owner) {
         int id = nextId();
-        String name = getName(id);
         StoreSavedData savedData = new StoreSavedData(data);
-        savedData.setDirty();
-        DimensionDataStorage storage = getStorage();
+        getStorage().set(getType(id), savedData);
         // The counter and registry are only saved on a full save, so without this file a crash could hand out this id again
-        savedData.save(storage.getDataFile(name), server.registryAccess());
-        storage.set(name, savedData);
+        write(id, savedData);
         onLoaded(id, savedData);
         getRegistry().put(id, createMeta(data, owner));
         return id;
@@ -235,14 +316,13 @@ public class StoreManager {
     }
 
     protected int nextCounterValue() {
-        return IntegratedStorage.globalCounters.getNext(GLOBALCOUNTER_KEY);
+        return IntegratedStorage.globalCounters.get().getNext(GLOBALCOUNTER_KEY);
     }
 
     protected boolean isUsed(int id) {
-        String name = getName(id);
-        DimensionDataStorage storage = getStorage();
-        return getRegistry().get(id) != null || storage.cache.get(name) != null
-                || unloadedNames.contains(name) || deleted.contains(id) || storage.getDataFile(name).exists();
+        SavedDataStorage storage = getStorage();
+        return getRegistry().get(id) != null || storage.cache.getOrDefault(getType(id), Optional.empty()).isPresent()
+                || unloadedIds.contains(id) || deleted.contains(id) || Files.exists(getDataFile(id));
     }
 
     protected StoreMeta createMeta(PersistedStore<?, ?> data, StoreOwner owner) {
@@ -283,8 +363,8 @@ public class StoreManager {
                 return NO_STORE;
             }
             int copyId = add(source.getData().copy(), claim);
-            IntegratedStorage.clog("Store " + id + " is already held by the block at " + current.pos() + " in " + current.dimension().location()
-                    + ", so the block at " + pos + " in " + dimension.location() + " gets a copy with id " + copyId);
+            IntegratedStorage.clog("Store " + id + " is already held by the block at " + current.pos() + " in " + current.dimension().identifier()
+                    + ", so the block at " + pos + " in " + dimension.identifier() + " gets a copy with id " + copyId);
             return copyId;
         }
         getRegistry().put(id, meta.withOwner(claim));
@@ -319,11 +399,9 @@ public class StoreManager {
         references.remove(id);
         unreferencedSince.remove(id);
         deleted.add(id);
-        String name = getName(id);
-        DimensionDataStorage storage = getStorage();
-        storage.cache.remove(name);
-        unloadedNames.remove(name);
-        deletedSinceSave.put(id, storage.getDataFile(name).toPath());
+        getStorage().cache.remove(getType(id));
+        unloadedIds.remove(id);
+        deletedSinceSave.put(id, getDataFile(id));
         getRegistry().remove(id);
     }
 
@@ -339,7 +417,7 @@ public class StoreManager {
 
     /**
      * Delete the files of stores that were deleted before the last full save.
-     * This is done by NeoForge's IO worker, after pending saves.
+     * This is done after the pending writes of the server's saved data.
      */
     public void deleteSavedFiles() {
         if (deletedBeforeSave.isEmpty()) {
@@ -347,8 +425,8 @@ public class StoreManager {
         }
         Int2ObjectMap<Path> files = new Int2ObjectOpenHashMap<>(deletedBeforeSave);
         deletedBeforeSave.clear();
-        // The IO worker runs tasks in order, so pending writes of these stores can not recreate their files
-        IOUtilities.withIOWorker(() -> {
+        // Pending writes of these stores finish first, so they can not recreate their files
+        runOnIOThread(getStorage(), () -> {
             for (Int2ObjectMap.Entry<Path> file : files.int2ObjectEntrySet()) {
                 try {
                     Files.deleteIfExists(file.getValue());
@@ -597,12 +675,11 @@ public class StoreManager {
                 // Its file is kept until after the next full save
                 return null;
             }
-            String name = getName(id);
-            if (unloadedNames.remove(name)) {
+            if (unloadedIds.remove(id)) {
                 // Unloaded stores are written asynchronously, so that write must finish before reading it again
-                IOUtilities.waitUntilIOWorkerComplete();
+                waitForIO();
             }
-            data = getStorage().get(StoreSavedData.FACTORY, name);
+            data = getStorage().get(getType(id));
             if (data != null) {
                 onLoaded(id, data);
                 int unknown = data.getData().unknownEntries().size();
@@ -672,11 +749,11 @@ public class StoreManager {
         if (data == null) {
             return false;
         }
-        String name = getName(id);
-        DimensionDataStorage storage = getStorage();
-        data.save(storage.getDataFile(name), server.registryAccess());
-        storage.cache.remove(name);
-        unloadedNames.add(name);
+        if (data.isDirty()) {
+            write(id, data);
+        }
+        getStorage().cache.remove(getType(id));
+        unloadedIds.add(id);
         boolean[] warned = {false};
         data.getData().store().setModificationListener(() -> {
             if (!warned[0]) {
@@ -707,6 +784,56 @@ public class StoreManager {
             }
         }
         return unloaded;
+    }
+
+
+    /**
+     * A store created in a transaction, see {@link #createForItem(IngredientComponent, long, TransactionContext)}.
+     */
+    private class CreationJournal extends SnapshotJournal<Boolean> {
+
+        private final int id;
+        private final StoreSavedData data;
+        private boolean created;
+
+        private CreationJournal(int id, StoreSavedData data) {
+            this.id = id;
+            this.data = data;
+        }
+
+        private void create(TransactionContext transaction) {
+            updateSnapshots(transaction);
+            created = true;
+            getStorage().set(getType(id), data);
+            onLoaded(id, data);
+            getRegistry().put(id, createMeta(data.getData(), StoreOwner.ITEM));
+        }
+
+        @Override
+        protected Boolean createSnapshot() {
+            return created;
+        }
+
+        @Override
+        protected void revertToSnapshot(Boolean snapshot) {
+            if (created && !snapshot) {
+                created = false;
+                loaded.remove(id);
+                references.remove(id);
+                unreferencedSince.remove(id);
+                getStorage().cache.remove(getType(id));
+                getRegistry().remove(id);
+                discardedIds.add(id);
+            }
+        }
+
+        @Override
+        protected void onRootCommit(Boolean originalState) {
+            // Not if it was deleted in the meantime
+            if (created && loaded.get(id) == data) {
+                write(id, data);
+            }
+        }
     }
 
 }

@@ -1,27 +1,26 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.HolderLookup;
-import net.minecraft.gametest.framework.GameTestGenerator;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
+import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
-import org.cyclops.integratedstorage.capability.fluid.FluidHandlerBattery;
 import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery;
-import org.cyclops.integratedstorage.capability.item.ItemHandlerBattery;
 import org.cyclops.integratedstorage.capability.item.SlotlessItemHandlerBattery;
+import org.cyclops.integratedstorage.capability.resource.ResourceHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.persist.PersistedStore;
 import org.cyclops.integratedstorage.core.persist.StoreSerializer;
@@ -31,9 +30,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
@@ -46,10 +43,10 @@ import java.util.function.IntUnaryOperator;
  *
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
 public class GameTestsPerformanceStore {
 
-    public static final String TEMPLATE = Reference.MOD_ID + ":" + GameTestsPerformance.TEMPLATE_EMPTY;
+    public static final String TEMPLATE = GameTestsPerformance.TEMPLATE_EMPTY;
+    public static final int TIMEOUT_TICKS = 6000;
     public static final int[] SIZES = {10, 1_000, 100_000};
     /**
      * The number of measured operations per benchmark.
@@ -70,62 +67,281 @@ public class GameTestsPerformanceStore {
      */
     public static final int ROUNDS = 5;
 
-    @GameTestGenerator
-    public Collection<TestFunction> generateBenchmarks() {
-        List<TestFunction> tests = new ArrayList<>();
-        for (int size : SIZES) {
-            // Directly on the store
-            tests.add(benchmark("store_insert_item", size, OPERATIONS, helper -> items(helper, size),
-                    f -> i -> f.store.insert(f.prototype(i), false).isEmpty() ? 1 : 0));
-            tests.add(benchmark("store_extract_item", size, OPERATIONS, helper -> items(helper, size),
-                    f -> i -> f.store.extract(f.prototype(i), f.exact, 1, false).getCount()));
-            // Ignoring data components, as when extracting by item from a network
-            tests.add(benchmark("store_extract_partial_item", size, OPERATIONS, helper -> items(helper, size),
-                    f -> i -> f.store.extract(f.prototype(i), ItemMatch.ITEM, 1, false).getCount()));
-            tests.add(benchmark("store_insert_fluid", size, OPERATIONS, helper -> fluids(helper, size),
-                    f -> i -> f.store.insert(f.prototype(i), false).isEmpty() ? 1 : 0));
-            tests.add(benchmark("store_extract_fluid", size, OPERATIONS, helper -> fluids(helper, size),
-                    f -> i -> f.store.extract(f.prototype(i), f.exact, 1, false).getAmount()));
+    /*
+     * Each benchmark and size is a separate test in its own environment, so that they run one by one.
+     * Sizes must match SIZES.
+     */
 
-            // Through the capabilities, inserting and extracting a unit per operation
-            tests.add(benchmark("storage_transfer_item", size, OPERATIONS, helper -> items(helper, size), f -> i -> {
-                f.storage.insert(f.prototype(i), false);
-                return f.storage.extract(f.prototype(i), f.exact, false).getCount();
-            }));
-            tests.add(benchmark("itemhandler_transfer_item", size, OPERATIONS, helper -> items(helper, size), f -> {
-                IItemHandler handler = new ItemHandlerBattery(f.storage);
-                return i -> {
-                    handler.insertItem(ItemHandlerBattery.SLOT_INSERT, f.prototype(i), false);
-                    return handler.extractItem(f.slot(i), 1, false).getCount();
-                };
-            }));
-            tests.add(benchmark("slotlessitemhandler_transfer_item", size, OPERATIONS, helper -> items(helper, size), f -> {
-                ISlotlessItemHandler handler = new SlotlessItemHandlerBattery(f.storage);
-                return i -> {
-                    handler.insertItem(f.prototype(i), false);
-                    return handler.extractItem(f.prototype(i), ItemMatch.EXACT, false).getCount();
-                };
-            }));
-            tests.add(benchmark("fluidhandler_transfer_fluid", size, OPERATIONS, helper -> fluids(helper, size), f -> {
-                IFluidHandler handler = new FluidHandlerBattery(f.storage);
-                return i -> {
-                    handler.fill(f.prototype(i), IFluidHandler.FluidAction.EXECUTE);
-                    return handler.drain(f.prototype(i), IFluidHandler.FluidAction.EXECUTE).getAmount();
-                };
-            }));
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_insert_item_10")
+    public void testPerformanceStoreInsertItem10(GameTestHelper helper) {
+        storeInsertItem(helper, 10);
+    }
 
-            // Saving and loading, through compressed NBT as in save files
-            int persistenceOperations = Math.max(3, Math.min(OPERATIONS, PERSISTENCE_OPERATION_TYPES / size));
-            tests.add(benchmark("store_save_item", size, persistenceOperations, helper -> items(helper, size),
-                    f -> i -> save(f).length));
-            tests.add(benchmark("store_load_item", size, persistenceOperations, helper -> items(helper, size), f -> {
-                byte[] file = save(f);
-                return i -> load(f, file).store().getTypeCount();
-            }));
-            tests.add(new TestFunction("performance_store_file_item_" + size, "gametestsperformancestore.store_file_item_size_" + size,
-                    TEMPLATE, 6000, 0, true, helper -> testFileSize(helper, size)));
-        }
-        return tests;
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_insert_item_1000")
+    public void testPerformanceStoreInsertItem1000(GameTestHelper helper) {
+        storeInsertItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_insert_item_100000")
+    public void testPerformanceStoreInsertItem100000(GameTestHelper helper) {
+        storeInsertItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_item_10")
+    public void testPerformanceStoreExtractItem10(GameTestHelper helper) {
+        storeExtractItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_item_1000")
+    public void testPerformanceStoreExtractItem1000(GameTestHelper helper) {
+        storeExtractItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_item_100000")
+    public void testPerformanceStoreExtractItem100000(GameTestHelper helper) {
+        storeExtractItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_partial_item_10")
+    public void testPerformanceStoreExtractPartialItem10(GameTestHelper helper) {
+        storeExtractPartialItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_partial_item_1000")
+    public void testPerformanceStoreExtractPartialItem1000(GameTestHelper helper) {
+        storeExtractPartialItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_partial_item_100000")
+    public void testPerformanceStoreExtractPartialItem100000(GameTestHelper helper) {
+        storeExtractPartialItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_insert_fluid_10")
+    public void testPerformanceStoreInsertFluid10(GameTestHelper helper) {
+        storeInsertFluid(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_insert_fluid_1000")
+    public void testPerformanceStoreInsertFluid1000(GameTestHelper helper) {
+        storeInsertFluid(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_insert_fluid_100000")
+    public void testPerformanceStoreInsertFluid100000(GameTestHelper helper) {
+        storeInsertFluid(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_fluid_10")
+    public void testPerformanceStoreExtractFluid10(GameTestHelper helper) {
+        storeExtractFluid(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_fluid_1000")
+    public void testPerformanceStoreExtractFluid1000(GameTestHelper helper) {
+        storeExtractFluid(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_extract_fluid_100000")
+    public void testPerformanceStoreExtractFluid100000(GameTestHelper helper) {
+        storeExtractFluid(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_storage_transfer_item_10")
+    public void testPerformanceStorageTransferItem10(GameTestHelper helper) {
+        storageTransferItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_storage_transfer_item_1000")
+    public void testPerformanceStorageTransferItem1000(GameTestHelper helper) {
+        storageTransferItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_storage_transfer_item_100000")
+    public void testPerformanceStorageTransferItem100000(GameTestHelper helper) {
+        storageTransferItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_itemhandler_transfer_item_10")
+    public void testPerformanceItemHandlerTransferItem10(GameTestHelper helper) {
+        itemHandlerTransferItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_itemhandler_transfer_item_1000")
+    public void testPerformanceItemHandlerTransferItem1000(GameTestHelper helper) {
+        itemHandlerTransferItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_itemhandler_transfer_item_100000")
+    public void testPerformanceItemHandlerTransferItem100000(GameTestHelper helper) {
+        itemHandlerTransferItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_slotlessitemhandler_transfer_item_10")
+    public void testPerformanceSlotlessItemHandlerTransferItem10(GameTestHelper helper) {
+        slotlessItemHandlerTransferItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_slotlessitemhandler_transfer_item_1000")
+    public void testPerformanceSlotlessItemHandlerTransferItem1000(GameTestHelper helper) {
+        slotlessItemHandlerTransferItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_slotlessitemhandler_transfer_item_100000")
+    public void testPerformanceSlotlessItemHandlerTransferItem100000(GameTestHelper helper) {
+        slotlessItemHandlerTransferItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_fluidhandler_transfer_fluid_10")
+    public void testPerformanceFluidHandlerTransferFluid10(GameTestHelper helper) {
+        fluidHandlerTransferFluid(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_fluidhandler_transfer_fluid_1000")
+    public void testPerformanceFluidHandlerTransferFluid1000(GameTestHelper helper) {
+        fluidHandlerTransferFluid(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_fluidhandler_transfer_fluid_100000")
+    public void testPerformanceFluidHandlerTransferFluid100000(GameTestHelper helper) {
+        fluidHandlerTransferFluid(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_save_item_10")
+    public void testPerformanceStoreSaveItem10(GameTestHelper helper) {
+        storeSaveItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_save_item_1000")
+    public void testPerformanceStoreSaveItem1000(GameTestHelper helper) {
+        storeSaveItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_save_item_100000")
+    public void testPerformanceStoreSaveItem100000(GameTestHelper helper) {
+        storeSaveItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_load_item_10")
+    public void testPerformanceStoreLoadItem10(GameTestHelper helper) {
+        storeLoadItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_load_item_1000")
+    public void testPerformanceStoreLoadItem1000(GameTestHelper helper) {
+        storeLoadItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_load_item_100000")
+    public void testPerformanceStoreLoadItem100000(GameTestHelper helper) {
+        storeLoadItem(helper, 100000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_file_item_10")
+    public void testPerformanceStoreFileItem10(GameTestHelper helper) {
+        storeFileItem(helper, 10);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_file_item_1000")
+    public void testPerformanceStoreFileItem1000(GameTestHelper helper) {
+        storeFileItem(helper, 1000);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, environment = Reference.MOD_ID + ":performance_store_file_item_100000")
+    public void testPerformanceStoreFileItem100000(GameTestHelper helper) {
+        storeFileItem(helper, 100000);
+    }
+
+    // Directly on the store
+
+    protected static void storeInsertItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_insert_item", size, OPERATIONS, h -> items(h, size),
+                f -> i -> GameTestsBattery.insert(f.store, f.prototype(i), false).isEmpty() ? 1 : 0);
+    }
+
+    protected static void storeExtractItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_extract_item", size, OPERATIONS, h -> items(h, size),
+                f -> i -> GameTestsBattery.extract(f.store, f.prototype(i), f.exact, 1, false).getCount());
+    }
+
+    // Ignoring data components, as when extracting by item from a network
+    protected static void storeExtractPartialItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_extract_partial_item", size, OPERATIONS, h -> items(h, size),
+                f -> i -> GameTestsBattery.extract(f.store, f.prototype(i), ItemMatch.ITEM, 1, false).getCount());
+    }
+
+    protected static void storeInsertFluid(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_insert_fluid", size, OPERATIONS, h -> fluids(h, size),
+                f -> i -> GameTestsBattery.insert(f.store, f.prototype(i), false).isEmpty() ? 1 : 0);
+    }
+
+    protected static void storeExtractFluid(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_extract_fluid", size, OPERATIONS, h -> fluids(h, size),
+                f -> i -> GameTestsBattery.extract(f.store, f.prototype(i), f.exact, 1, false).getAmount());
+    }
+
+    // Through the capabilities, inserting and extracting a unit per operation
+
+    protected static void storageTransferItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "storage_transfer_item", size, OPERATIONS, h -> items(h, size), f -> i -> {
+            f.storage.insert(f.prototype(i), false);
+            return f.storage.extract(f.prototype(i), f.exact, false).getCount();
+        });
+    }
+
+    protected static void itemHandlerTransferItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "itemhandler_transfer_item", size, OPERATIONS, h -> items(h, size), f -> {
+            ResourceHandler<ItemResource> handler = new ResourceHandlerBattery<>(f.storage, IngredientComponent.ITEMSTACK_CONVERTER, true);
+            return i -> {
+                ItemResource resource = ItemResource.of(f.prototype(i));
+                GameTestsBattery.insert(handler, 0, resource, 1, false);
+                return GameTestsBattery.extract(handler, f.slot(i), resource, 1, false);
+            };
+        });
+    }
+
+    protected static void slotlessItemHandlerTransferItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "slotlessitemhandler_transfer_item", size, OPERATIONS, h -> items(h, size), f -> {
+            ISlotlessItemHandler handler = new SlotlessItemHandlerBattery(f.storage);
+            return i -> {
+                handler.insertItem(f.prototype(i), false);
+                return handler.extractItem(f.prototype(i), ItemMatch.EXACT, false).getCount();
+            };
+        });
+    }
+
+    protected static void fluidHandlerTransferFluid(GameTestHelper helper, int size) {
+        runBenchmark(helper, "fluidhandler_transfer_fluid", size, OPERATIONS, h -> fluids(h, size), f -> {
+            ResourceHandler<FluidResource> handler = new ResourceHandlerBattery<>(f.storage, IngredientComponent.FLUIDSTACK_CONVERTER, false);
+            return i -> {
+                FluidStack prototype = f.prototype(i);
+                FluidResource resource = FluidResource.of(prototype);
+                GameTestsBattery.insert(handler, resource, prototype.getAmount(), false);
+                return GameTestsBattery.extract(handler, resource, prototype.getAmount(), false);
+            };
+        });
+    }
+
+    // Saving and loading, through compressed NBT as in save files
+
+    protected static int persistenceOperations(int size) {
+        return Math.max(3, Math.min(OPERATIONS, PERSISTENCE_OPERATION_TYPES / size));
+    }
+
+    protected static void storeSaveItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_save_item", size, persistenceOperations(size), h -> items(h, size),
+                f -> i -> save(f).length);
+    }
+
+    protected static void storeLoadItem(GameTestHelper helper, int size) {
+        runBenchmark(helper, "store_load_item", size, persistenceOperations(size), h -> items(h, size), f -> {
+            byte[] file = save(f);
+            return i -> load(f, file).store().getTypeCount();
+        });
+    }
+
+    protected static void storeFileItem(GameTestHelper helper, int size) {
+        testFileSize(helper, size);
     }
 
     protected static Fixture<ItemStack, Integer> items(GameTestHelper helper, int size) {
@@ -165,20 +381,6 @@ public class GameTestsPerformanceStore {
         IntegratedStorage.clog(Level.INFO, String.format("Benchmark store_file_item size %d: %d bytes", size, bytes));
         GameTestsPerformance.writeResults(List.of(String.format("preset=store_file_item size=%d serializedBytes=%d", size, bytes)), true);
         helper.succeed();
-    }
-
-    /**
-     * @param name The benchmark name.
-     * @param size The number of types.
-     * @param operations The number of measured operations.
-     * @param fixtureFactory Creates a fixture, which is done anew for each round.
-     * @param operationFactory A factory for the operation to measure, taking an operation index and returning a positive value if it had effect.
-     * @return A test that appends the average execution time of the operation to the benchmark results.
-     */
-    protected static <F> TestFunction benchmark(String name, int size, int operations, Function<GameTestHelper, F> fixtureFactory,
-                                                Function<F, IntUnaryOperator> operationFactory) {
-        return new TestFunction("performance_" + name + "_" + size, "gametestsperformancestore." + name + "_size_" + size,
-                TEMPLATE, 6000, 0, true, helper -> runBenchmark(helper, name, size, operations, fixtureFactory, operationFactory));
     }
 
     protected static <F> void runBenchmark(GameTestHelper helper, String name, int size, int operations,
@@ -257,10 +459,10 @@ public class GameTestsPerformanceStore {
         }
 
         /**
-         * @return The item handler slot of the given prototype, as slots follow the order in which types were added.
+         * @return The item handler index of the given prototype, as indexes follow the order in which types were added, after the empty index.
          */
         public int slot(int i) {
-            return ItemHandlerBattery.SLOT_INSERT + 1 + Math.floorMod(i, this.prototypes.size());
+            return 1 + Math.floorMod(i, this.prototypes.size());
         }
     }
 

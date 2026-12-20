@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -19,14 +19,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -44,11 +41,9 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.sto
  * Tests for binding creative batteries to the ingredient of a held item.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryCreativeBinding {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
 
@@ -61,7 +56,7 @@ public class GameTestsBatteryCreativeBinding {
         }
 
         @Override
-        public void displayClientMessage(Component message, boolean actionBar) {
+        public void sendOverlayMessage(Component message) {
             messages.add(message);
         }
     }
@@ -122,7 +117,7 @@ public class GameTestsBatteryCreativeBinding {
         helper.assertTrue(rightClick(helper, player, BATTERY, new ItemStack(Items.WATER_BUCKET)).consumesAction(), "binding consumes the click");
         helper.assertValueEqual(player.getMainHandItem().getItem(), Items.WATER_BUCKET, "bucket is not emptied");
         helper.assertValueEqual(player.messages, List.of(provided("provided", new FluidStack(Fluids.WATER, 1).getHoverName())), "messages");
-        helper.assertValueEqual(store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 5000, true).getAmount(), 5000, "water is provided");
+        helper.assertValueEqual(GameTestsBattery.extract(store, new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 5000, true).getAmount(), 5000, "water is provided");
 
         player.messages.clear();
         rightClick(helper, player, BATTERY, new ItemStack(Items.BUCKET));
@@ -175,13 +170,13 @@ public class GameTestsBatteryCreativeBinding {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testInsertsDoNotBind(GameTestHelper helper) {
         IIngredientStore<ItemStack, Integer> store = itemStore(helper, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
-        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is refused");
+        helper.assertValueEqual(GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is refused");
         helper.assertValueEqual(store.getTypeCount(), 0, "types");
 
         RecordingPlayer player = player(helper, GameType.CREATIVE);
         rightClick(helper, player, BATTERY, new ItemStack(Items.STONE));
-        helper.assertTrue(store.insert(new ItemStack(Items.STONE, 3), false).isEmpty(), "provided type is voided");
-        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is still refused");
+        helper.assertTrue(GameTestsBattery.insert(store, new ItemStack(Items.STONE, 3), false).isEmpty(), "provided type is voided");
+        helper.assertValueEqual(GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is still refused");
         helper.assertValueEqual(store.getTypeCount(), 1, "types");
         helper.succeed();
     }

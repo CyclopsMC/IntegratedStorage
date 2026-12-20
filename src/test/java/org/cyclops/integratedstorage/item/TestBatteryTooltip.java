@@ -1,13 +1,13 @@
 package org.cyclops.integratedstorage.item;
 
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.stream.IntStream;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author rubensworks

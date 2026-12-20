@@ -5,7 +5,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientSerializer;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -26,13 +29,15 @@ import java.util.List;
  * Entries that can not be read, such as entries of removed mods, are kept in a separate list,
  * and are read again on every load, so that they come back once they can be read.
  *
+ * Format version 1 was written in Minecraft 1.21.1, and is not supported anymore.
+ *
  * @param <T> The instance type.
  * @param <M> The matching condition parameter.
  * @author rubensworks
  */
 public class StoreSerializer<T, M> {
 
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
     public static final String KEY_FORMAT_VERSION = "FormatVersion";
     public static final String KEY_COMPONENT = "Component";
     public static final String KEY_CAPACITY = "Capacity";
@@ -59,9 +64,9 @@ public class StoreSerializer<T, M> {
      * @return The name of the ingredient component of the serialized store.
      * @throws IllegalArgumentException If the tag has no valid component name.
      */
-    public static ResourceLocation readComponentName(CompoundTag tag) throws IllegalArgumentException {
-        String value = tag.getString(KEY_COMPONENT);
-        ResourceLocation name = value.isEmpty() ? null : ResourceLocation.tryParse(value);
+    public static Identifier readComponentName(CompoundTag tag) throws IllegalArgumentException {
+        String value = tag.getStringOr(KEY_COMPONENT, "");
+        Identifier name = value.isEmpty() ? null : Identifier.tryParse(value);
         if (name == null) {
             throw new IllegalArgumentException("Invalid ingredient component name: '" + value + "'");
         }
@@ -89,7 +94,9 @@ public class StoreSerializer<T, M> {
             T prototype = store.getSlotPrototype(slot);
             long count = store.getSlotQuantity(slot);
             try {
-                palette.add(serializer.serializeInstance(lookupProvider, prototype));
+                TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, lookupProvider);
+                serializer.serializeInstance(output, prototype);
+                palette.add(output.buildResult());
                 counts[written++] = count;
             } catch (RuntimeException e) {
                 LOGGER.error("Could not save {} x {}, it will be missing when the store is loaded again", count, prototype, e);
@@ -116,22 +123,22 @@ public class StoreSerializer<T, M> {
      */
     public PersistedStore<T, M> deserialize(HolderLookup.Provider lookupProvider, CompoundTag tag,
                                             IStoreCapacityPolicy<T> capacityPolicy) throws IllegalArgumentException {
-        int formatVersion = tag.getInt(KEY_FORMAT_VERSION);
-        if (formatVersion < 1 || formatVersion > FORMAT_VERSION) {
+        int formatVersion = tag.getIntOr(KEY_FORMAT_VERSION, 0);
+        if (formatVersion != FORMAT_VERSION) {
             throw new IllegalArgumentException("Unsupported store format version " + formatVersion);
         }
-        ResourceLocation componentName = readComponentName(tag);
+        Identifier componentName = readComponentName(tag);
         if (!componentName.equals(component.getName())) {
             throw new IllegalArgumentException("Expected a store of " + component.getName() + ", got " + componentName);
         }
-        long capacity = tag.getLong(KEY_CAPACITY);
+        long capacity = tag.getLongOr(KEY_CAPACITY, 0);
         if (capacity < 0) {
             throw new IllegalArgumentException("Invalid store capacity " + capacity);
         }
         if (!(tag.get(KEY_PALETTE) instanceof ListTag palette)) {
             throw new IllegalArgumentException("Missing store palette");
         }
-        long[] counts = tag.getLongArray(KEY_COUNTS);
+        long[] counts = tag.getLongArray(KEY_COUNTS).orElseGet(() -> new long[0]);
         if (counts.length != palette.size()) {
             throw new IllegalArgumentException("The store palette has " + palette.size() + " entries, but there are " + counts.length + " counts");
         }
@@ -141,9 +148,10 @@ public class StoreSerializer<T, M> {
         for (int i = 0; i < palette.size(); i++) {
             restoreOrKeep(lookupProvider, store, palette.get(i), counts[i], unknownEntries);
         }
-        for (Tag unknown : tag.getList(KEY_UNKNOWN, Tag.TAG_COMPOUND)) {
-            CompoundTag entry = (CompoundTag) unknown;
-            restoreOrKeep(lookupProvider, store, entry.get(KEY_PROTOTYPE), entry.getLong(KEY_COUNT), unknownEntries);
+        for (Tag unknown : tag.getListOrEmpty(KEY_UNKNOWN)) {
+            if (unknown instanceof CompoundTag entry) {
+                restoreOrKeep(lookupProvider, store, entry.get(KEY_PROTOTYPE), entry.getLongOr(KEY_COUNT, 0), unknownEntries);
+            }
         }
         return new PersistedStore<>(store, unknownEntries);
     }
@@ -155,10 +163,17 @@ public class StoreSerializer<T, M> {
             return;
         }
         T prototype = null;
-        try {
-            prototype = serializer.deserializeInstance(lookupProvider, prototypeTag);
-        } catch (RuntimeException e) {
-            // Unreadable entries are kept below
+        if (prototypeTag instanceof CompoundTag compound) {
+            try {
+                // Value inputs return partial values on errors, which would drop unknown data such as data components of removed mods
+                ProblemReporter.Collector problems = new ProblemReporter.Collector();
+                prototype = serializer.deserializeInstance(TagValueInput.create(problems, lookupProvider, compound));
+                if (!problems.isEmpty()) {
+                    prototype = null;
+                }
+            } catch (RuntimeException e) {
+                // Unreadable entries are kept below
+            }
         }
         if (prototype == null || matcher.isEmpty(prototype)) {
             CompoundTag entry = new CompoundTag();

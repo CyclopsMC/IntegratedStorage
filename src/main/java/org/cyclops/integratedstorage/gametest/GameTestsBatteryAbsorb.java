@@ -4,7 +4,7 @@ import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Player;
@@ -18,17 +18,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.block.BlockIngredientBattery;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.persist.PersistedStore;
-import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.persist.StoreSavedData;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
@@ -50,8 +46,6 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryCombination
  * Tests absorbing battery items into placed batteries.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryAbsorb {
 
     private static final BlockPos POS = new BlockPos(2, 1, 2);
@@ -61,7 +55,7 @@ public class GameTestsBatteryAbsorb {
     static BlockEntityIngredientBattery itemBatteryBlock(GameTestHelper helper, BlockPos pos, ItemStack... contents) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, pos, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
         for (ItemStack content : contents) {
-            GameTestsBattery.itemStore(battery).insert(content, false);
+            GameTestsBattery.insert(GameTestsBattery.itemStore(battery), content, false);
         }
         return battery;
     }
@@ -188,7 +182,7 @@ public class GameTestsBatteryAbsorb {
         BlockEntityIngredientBattery other = itemBatteryBlock(helper, POS_OTHER);
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        battery.saveToItem(copy, helper.getLevel().registryAccess());
+        GameTestsBattery.saveToItem(battery, copy);
 
         helper.assertValueEqual(battery.absorb(copy.copy()), BatteryAbsorbResult.IN_USE, "own store");
         helper.assertValueEqual(other.absorb(copy.copy()), BatteryAbsorbResult.IN_USE, "store of another battery");
@@ -215,7 +209,7 @@ public class GameTestsBatteryAbsorb {
     public void testAbsorbRefusesOtherComponent(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
         ItemStack fluidBattery = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 1000,
-                store -> store.insert(new FluidStack(Fluids.WATER, 100), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 100), false));
         int fluidStoreId = fluidBattery.get(RegistryEntries.COMPONENT_STORE_ID);
         ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 100);
         item.set(RegistryEntries.COMPONENT_STORE_ID, fluidStoreId);
@@ -235,7 +229,7 @@ public class GameTestsBatteryAbsorb {
         PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, sourceId);
 
         helper.assertValueEqual(battery.absorb(item), BatteryAbsorbResult.ABSORBED, "result");
-        StoreSavedData target = helper.getLevel().getServer().overworld().getDataStorage().get(StoreSavedData.FACTORY, StoreManager.getName(battery.getStoreId()));
+        StoreSavedData target = manager().getStorage().get(manager().getType(battery.getStoreId()));
         helper.assertValueEqual(target.getData().unknownEntries(), withUnknown.unknownEntries(), "unknown entries are kept");
         helper.assertTrue(target.getData().store() == battery.getStore(), "saves the store of the battery");
         helper.assertValueEqual(count(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE)), 23L, "known entries");

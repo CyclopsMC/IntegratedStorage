@@ -5,8 +5,8 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.integratedstorage.core.store.TestIngredientStoreChanges.Event;
 import org.cyclops.integratedstorage.core.store.TestIngredientStoreChanges.RecordingListener;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
@@ -27,7 +27,7 @@ public class TestCreativeIngredientStore {
     private CreativeIngredientStore<TestStack, Integer> store;
     private RecordingListener listener;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         prototypes = new IngredientStore<>(COMPONENT, Long.MAX_VALUE);
         store = new CreativeIngredientStore<>(prototypes);
@@ -59,8 +59,8 @@ public class TestCreativeIngredientStore {
     public void testInsertKnownIsVoided() {
         store.add(stack(STONE, 1));
         listener.events.clear();
-        assertThat(store.insert(stack(STONE, 500), true), is(EMPTY_STACK));
-        assertThat(store.insert(stack(STONE, 500), false), is(EMPTY_STACK));
+        assertThat(StoreOperations.insert(store, stack(STONE, 500), true), is(EMPTY_STACK));
+        assertThat(StoreOperations.insert(store, stack(STONE, 500), false), is(EMPTY_STACK));
         assertThat(contents(prototypes), is(List.of(stack(STONE, 1))));
         assertThat(store.getModificationCount(), is(1L));
         assertThat(listener.events, is(List.of()));
@@ -70,10 +70,10 @@ public class TestCreativeIngredientStore {
     public void testInsertUnknownIsRefused() {
         store.add(stack(STONE, "a", 1));
         listener.events.clear();
-        assertThat(store.insert(stack(DIRT, 5), true), is(stack(DIRT, 5)));
-        assertThat(store.insert(stack(DIRT, 5), false), is(stack(DIRT, 5)));
-        assertThat(store.insert(stack(STONE, "b", 5), false), is(stack(STONE, "b", 5)));
-        assertThat(store.insert(EMPTY_STACK, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.insert(store, stack(DIRT, 5), true), is(stack(DIRT, 5)));
+        assertThat(StoreOperations.insert(store, stack(DIRT, 5), false), is(stack(DIRT, 5)));
+        assertThat(StoreOperations.insert(store, stack(STONE, "b", 5), false), is(stack(STONE, "b", 5)));
+        assertThat(StoreOperations.insert(store, EMPTY_STACK, false), is(EMPTY_STACK));
         assertThat(contents(prototypes), is(List.of(stack(STONE, "a", 1))));
         assertThat(listener.events, is(List.of()));
     }
@@ -82,8 +82,8 @@ public class TestCreativeIngredientStore {
     public void testModificationCountFollowsPrototypes() {
         store.add(stack(STONE, 5));
         assertThat(store.getModificationCount(), is(1L));
-        store.insert(stack(STONE, 7), false);
-        store.extract(stack(STONE, 1), ANY, 5, false);
+        StoreOperations.insert(store, stack(STONE, 7), false);
+        StoreOperations.extract(store, stack(STONE, 1), ANY, 5, false);
         assertThat(store.getModificationCount(), is(1L));
         store.add(stack(DIRT, 1));
         assertThat(store.getModificationCount(), is(2L));
@@ -94,9 +94,9 @@ public class TestCreativeIngredientStore {
     @Test
     public void testExtractIsInfinite() {
         store.add(stack(STONE, 1));
-        assertThat(store.extract(stack(STONE, 1), EXACT & ~QUANTITY, 1000, false), is(stack(STONE, 1000)));
-        assertThat(store.extract(stack(STONE, 1), EXACT & ~QUANTITY, Long.MAX_VALUE, false), is(stack(STONE, MAX)));
-        assertThat(store.extract(1000, false), is(stack(STONE, 1000)));
+        assertThat(StoreOperations.extract(store, stack(STONE, 1), EXACT & ~QUANTITY, 1000, false), is(stack(STONE, 1000)));
+        assertThat(StoreOperations.extract(store, stack(STONE, 1), EXACT & ~QUANTITY, Long.MAX_VALUE, false), is(stack(STONE, MAX)));
+        assertThat(StoreOperations.extract(store, 1000, false), is(stack(STONE, 1000)));
         assertThat(contents(prototypes), is(List.of(stack(STONE, 1))));
         assertThat(listener.events.size(), is(1));
     }
@@ -104,18 +104,18 @@ public class TestCreativeIngredientStore {
     @Test
     public void testExtractExactQuantity() {
         store.add(stack(STONE, 1));
-        assertThat(store.extract(stack(STONE, 1), EXACT, 1000, false), is(stack(STONE, 1000)));
-        assertThat(store.extract(stack(STONE, 1), EXACT, MAX + 1, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.extract(store, stack(STONE, 1), EXACT, 1000, false), is(stack(STONE, 1000)));
+        assertThat(StoreOperations.extract(store, stack(STONE, 1), EXACT, MAX + 1, false), is(EMPTY_STACK));
     }
 
     @Test
     public void testExtractUnknownIsEmpty() {
         store.add(stack(STONE, "a", 1));
-        assertThat(store.extract(stack(DIRT, 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
-        assertThat(store.extract(stack(STONE, "b", 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
-        assertThat(store.extract(stack(STONE, "b", 1), TYPE, 10, false), is(stack(STONE, "a", 10)));
-        assertThat(store.extract(0, false), is(EMPTY_STACK));
-        assertThat(new CreativeIngredientStore<>(new IngredientStore<>(COMPONENT, 10)).extract(10, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.extract(store, stack(DIRT, 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.extract(store, stack(STONE, "b", 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.extract(store, stack(STONE, "b", 1), TYPE, 10, false), is(stack(STONE, "a", 10)));
+        assertThat(StoreOperations.extract(store, 0, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.extract(new CreativeIngredientStore<>(new IngredientStore<>(COMPONENT, 10)), 10, false), is(EMPTY_STACK));
     }
 
     @Test
@@ -152,7 +152,7 @@ public class TestCreativeIngredientStore {
         listener.events.clear();
         assertThat(store.remove(stack(STONE, "a", 64)), is(true));
         assertThat(contents(prototypes), is(List.of(stack(STONE, "b", 1))));
-        assertThat(store.extract(stack(STONE, "a", 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
+        assertThat(StoreOperations.extract(store, stack(STONE, "a", 1), EXACT & ~QUANTITY, 10, false), is(EMPTY_STACK));
         assertThat(listener.events, is(List.of(new Event(Change.DELETION, ImmutableMultiset.of(stack(STONE, "a", MAX))))));
     }
 

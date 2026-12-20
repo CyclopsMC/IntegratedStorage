@@ -1,17 +1,17 @@
 package org.cyclops.integratedstorage.client.battery;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.api.battery.client.IBatteryTypeClient;
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import javax.annotation.Nullable;
 
@@ -28,13 +28,13 @@ public class TestBatteryTypeClientRegistry {
 
     private BatteryTypeClientRegistry registry;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         registry = new BatteryTypeClientRegistry();
     }
 
     private static IBatteryType<TestStack, Integer> type(String id) {
-        return new TestBatteryType(ResourceLocation.parse("integratedstorage:" + id), TestIngredients.COMPONENT, 10);
+        return new TestBatteryType(Identifier.parse("integratedstorage:" + id), TestIngredients.COMPONENT, 10);
     }
 
     @Test
@@ -65,12 +65,12 @@ public class TestBatteryTypeClientRegistry {
 
         @Nullable
         @Override
-        public BlockEntityRendererProvider<BlockEntityIngredientBattery> getBlockEntityRenderer() {
+        public BlockEntityRendererProvider<BlockEntityIngredientBattery, ?> getBlockEntityRenderer() {
             return null;
         }
 
         @Override
-        public void renderPrototype(GuiGraphics guiGraphics, TestStack prototype, int x, int y, @Nullable String quantity) {
+        public void renderPrototype(GuiGraphicsExtractor guiGraphics, TestStack prototype, int x, int y, @Nullable String quantity) {
         }
 
         @Override

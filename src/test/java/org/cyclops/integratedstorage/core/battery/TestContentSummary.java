@@ -6,13 +6,14 @@ import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
+import org.cyclops.integratedstorage.core.store.StoreOperations;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
@@ -21,16 +22,16 @@ import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author rubensworks
  */
 public class TestContentSummary {
 
-    static final TestBatteryType TYPE = new TestBatteryType(ResourceLocation.parse("integratedstorage:test_summary"), COMPONENT, 100);
+    static final TestBatteryType TYPE = new TestBatteryType(Identifier.parse("integratedstorage:test_summary"), COMPONENT, 100);
 
-    @BeforeClass
+    @BeforeAll
     public static void beforeAll() {
         // The codecs look up battery types in the global registry
         if (BatteryTypeRegistry.getInstance().getBatteryType(TYPE.getId()) == null) {
@@ -51,7 +52,7 @@ public class TestContentSummary {
     static IngredientStore<TestStack, Integer> store(long capacity, TestStack... stacks) {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, capacity);
         for (TestStack stack : stacks) {
-            store.insert(stack, false);
+            StoreOperations.insert(store, stack, false);
         }
         return store;
     }
@@ -65,7 +66,7 @@ public class TestContentSummary {
     public void testOf() {
         IngredientStore<TestStack, Integer> store = store(100, stack(STONE, 20), stack(DIRT, 5));
         assertThat(ContentSummary.of(TYPE, store), is(summary(25, 2, stack(STONE, 20), stack(DIRT, 5))));
-        store.insert(stack(SAND, 1000), false);
+        StoreOperations.insert(store, stack(SAND, 1000), false);
         assertThat(ContentSummary.of(TYPE, store), is(summary(100, 3, stack(SAND, 75), stack(STONE, 20), stack(DIRT, 5))));
     }
 
@@ -86,7 +87,7 @@ public class TestContentSummary {
     public void testOfMaxEntries() {
         IngredientStore<TestStack, Integer> store = store(1000);
         for (int i = 1; i <= 12; i++) {
-            store.insert(stack(STONE, "x" + i, i), false);
+            StoreOperations.insert(store, stack(STONE, "x" + i, i), false);
         }
         List<ContentSummary.Entry<?>> entries = List.copyOf(ContentSummary.of(TYPE, store).top().entries());
         assertThat(entries.size(), is(ContentSummary.MAX_TOP_ENTRIES));
@@ -99,7 +100,7 @@ public class TestContentSummary {
     public void testOfMaxEntriesEqualQuantities() {
         IngredientStore<TestStack, Integer> store = store(1000);
         for (int i = 0; i < 12; i++) {
-            store.insert(stack(STONE, "x" + i, 1), false);
+            StoreOperations.insert(store, stack(STONE, "x" + i, 1), false);
         }
         List<ContentSummary.Entry<?>> entries = List.copyOf(ContentSummary.of(TYPE, store).top().entries());
         assertThat(entries.size(), is(ContentSummary.MAX_TOP_ENTRIES));
@@ -116,7 +117,7 @@ public class TestContentSummary {
 
     @Test
     public void testOfOtherComponent() {
-        IngredientComponent<TestStack, Integer> other = new IngredientComponent<>(ResourceLocation.parse("integratedstorage:test_other"),
+        IngredientComponent<TestStack, Integer> other = new IngredientComponent<>(Identifier.parse("integratedstorage:test_other"),
                 new TestIngredients.Matcher(), new TestIngredients.Serializer(), COMPONENT.getCategoryTypes());
         assertThrows(IllegalArgumentException.class, () -> ContentSummary.of(TYPE, new IngredientStore<>(other, 100)));
     }

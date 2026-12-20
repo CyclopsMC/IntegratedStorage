@@ -1,6 +1,6 @@
 {
   "parent": "item/generated",
   "textures": {
-    "layer0": "integrateddynamics:aspect/read/integer/fluid/totalcapacity"
+    "layer0": "integrateddynamics:aspect/read/long/fluid/totalcapacity"
   }
 }

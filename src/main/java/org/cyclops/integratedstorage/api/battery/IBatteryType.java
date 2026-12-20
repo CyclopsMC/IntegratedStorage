@@ -5,7 +5,7 @@ import net.minecraft.locale.Language;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -28,7 +28,7 @@ public interface IBatteryType<T, M> {
     /**
      * @return The unique id of this type.
      */
-    public ResourceLocation getId();
+    public Identifier getId();
 
     /**
      * @return The ingredient component that batteries of this type store.

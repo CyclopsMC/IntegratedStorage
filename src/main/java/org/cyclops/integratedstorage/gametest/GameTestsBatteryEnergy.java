@@ -1,17 +1,15 @@
 package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.network.chat.Component;
+import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.cyclops.integrateddynamics.api.network.INetwork;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetwork;
 import org.cyclops.integrateddynamics.blockentity.BlockEntityEnergyBattery;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
 import org.cyclops.integratedstorage.GeneralConfig;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
 import org.cyclops.integratedstorage.network.IngredientBatteryNetworkElement;
 
@@ -23,21 +21,19 @@ import static org.cyclops.integratedstorage.gametest.GameTestsBatteryNetwork.net
  * Tests the energy that batteries use in a network.
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class GameTestsBatteryEnergy {
 
-    public static final String TEMPLATE_EMPTY = "empty10";
+    public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     private static final BlockPos CABLE = new BlockPos(2, 1, 2);
     private static final BlockPos BATTERY = CABLE.east();
     private static final BlockPos ENERGY_BATTERY = CABLE.west();
 
-    private static IngredientBatteryNetworkElement element(INetwork network) {
+    private static IngredientBatteryNetworkElement element(GameTestHelper helper, INetwork network) {
         return network.getElements().stream()
                 .filter(e -> e instanceof IngredientBatteryNetworkElement)
                 .map(e -> (IngredientBatteryNetworkElement) e)
                 .findFirst()
-                .orElseThrow(() -> new GameTestAssertException("No battery in the network"));
+                .orElseThrow(() -> new GameTestAssertException(Component.literal("No battery in the network"), (int) helper.getTick()));
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
@@ -45,7 +41,7 @@ public class GameTestsBatteryEnergy {
         cable(helper, CABLE);
         battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         helper.succeedWhen(() -> {
-            IngredientBatteryNetworkElement element = element(network(helper, CABLE));
+            IngredientBatteryNetworkElement element = element(helper, network(helper, CABLE));
             helper.assertValueEqual(element.getConsumptionRate(), GeneralConfig.batteryBaseConsumption, "consumption rate");
             // Energy usage is disabled in Integrated Dynamics by default, so batteries are not ticked
             helper.assertFalse(element.isUpdate(), "battery is ticked");
@@ -57,12 +53,12 @@ public class GameTestsBatteryEnergy {
         cable(helper, CABLE);
         battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
         helper.setBlock(ENERGY_BATTERY, org.cyclops.integrateddynamics.RegistryEntries.BLOCK_ENERGY_BATTERY.value());
-        BlockEntityEnergyBattery energyBattery = helper.getBlockEntity(ENERGY_BATTERY);
+        BlockEntityEnergyBattery energyBattery = helper.getBlockEntity(ENERGY_BATTERY, BlockEntityEnergyBattery.class);
         energyBattery.setEnergyStored(1000);
         int rate = GeneralConfig.batteryBaseConsumption;
         helper.startSequence()
                 .thenWaitUntil(() -> {
-                    element(network(helper, CABLE));
+                    element(helper, network(helper, CABLE));
                     helper.assertTrue(NetworkHelpers.getEnergyNetworkChecked(network(helper, CABLE)).getChannel(IPositionedAddonsNetwork.DEFAULT_CHANNEL)
                             .extract(1000L, true) == 1000L, "energy in the network");
                 })
@@ -72,7 +68,7 @@ public class GameTestsBatteryEnergy {
                     org.cyclops.integrateddynamics.GeneralConfig.energyConsumptionMultiplier = 3;
                     try {
                         INetwork network = network(helper, CABLE);
-                        IngredientBatteryNetworkElement element = element(network);
+                        IngredientBatteryNetworkElement element = element(helper, network);
                         helper.assertTrue(element.isUpdate(), "battery is ticked");
 
                         helper.assertTrue(network.canUpdate(element), "battery is powered");
