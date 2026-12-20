@@ -117,7 +117,7 @@ public class GameTestsBatteryCreativeBinding {
         helper.assertTrue(rightClick(helper, player, BATTERY, new ItemStack(Items.WATER_BUCKET)).consumesAction(), "binding consumes the click");
         helper.assertValueEqual(player.getMainHandItem().getItem(), Items.WATER_BUCKET, "bucket is not emptied");
         helper.assertValueEqual(player.messages, List.of(provided("provided", new FluidStack(Fluids.WATER, 1).getHoverName())), "messages");
-        helper.assertValueEqual(store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 5000, true).getAmount(), 5000, "water is provided");
+        helper.assertValueEqual(GameTestsBattery.extract(store, new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 5000, true).getAmount(), 5000, "water is provided");
 
         player.messages.clear();
         rightClick(helper, player, BATTERY, new ItemStack(Items.BUCKET));
@@ -170,13 +170,13 @@ public class GameTestsBatteryCreativeBinding {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testInsertsDoNotBind(GameTestHelper helper) {
         IIngredientStore<ItemStack, Integer> store = itemStore(helper, RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get());
-        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is refused");
+        helper.assertValueEqual(GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is refused");
         helper.assertValueEqual(store.getTypeCount(), 0, "types");
 
         RecordingPlayer player = player(helper, GameType.CREATIVE);
         rightClick(helper, player, BATTERY, new ItemStack(Items.STONE));
-        helper.assertTrue(store.insert(new ItemStack(Items.STONE, 3), false).isEmpty(), "provided type is voided");
-        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is still refused");
+        helper.assertTrue(GameTestsBattery.insert(store, new ItemStack(Items.STONE, 3), false).isEmpty(), "provided type is voided");
+        helper.assertValueEqual(GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 3), false).getCount(), 3, "unknown type is still refused");
         helper.assertValueEqual(store.getTypeCount(), 1, "types");
         helper.succeed();
     }

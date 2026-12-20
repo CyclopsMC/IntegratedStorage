@@ -215,8 +215,8 @@ public class GameTestsBatteryFilter {
     public void testFilterIsCombinedWithLock(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
-        store(battery).insert(new ItemStack(Items.STONE, 1), false);
-        store(battery).insert(new ItemStack(Items.DIRT, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.DIRT, 1), false);
         battery.setLocked(true);
         setFilter(battery, itemFilter(helper, Items.STONE));
         helper.assertTrue(storage(battery).insert(new ItemStack(Items.STONE, 5), false).isEmpty(), "locked stone that passes the filter is accepted");

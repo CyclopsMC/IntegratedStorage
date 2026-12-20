@@ -119,7 +119,7 @@ public class GameTestsBatterySettings {
     public void testChannelChangeMovesContents(GameTestHelper helper) {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(itemsInChannel(helper, IPositionedAddonsNetwork.DEFAULT_CHANNEL, new ItemStack(Items.STONE)), 10L, "stone on the default channel"))
                 .thenExecute(() -> battery.setPriorityAndChannel(0, CHANNEL))
@@ -166,8 +166,8 @@ public class GameTestsBatterySettings {
         cable(helper, CABLE);
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         BlockEntityIngredientBattery batteryOther = battery(helper, BATTERY_OTHER, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
-        store(batteryOther).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(batteryOther), new ItemStack(Items.STONE, 10), false);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertTrue(position(helper, IPositionedAddonsNetwork.DEFAULT_CHANNEL, BATTERY_OTHER).isPresent(), "both batteries in the network"))
                 .thenExecute(() -> batteryOther.setPriorityAndChannel(5, IPositionedAddonsNetwork.DEFAULT_CHANNEL))
@@ -235,7 +235,7 @@ public class GameTestsBatterySettings {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testSettingsSurviveBreaking(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, BATTERY, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         battery.setPriorityAndChannel(7, CHANNEL);
         GameTestsBattery.breakBlock(helper, BATTERY, GameType.SURVIVAL);
         ItemStack drop = GameTestsBattery.singleDrop(helper, BATTERY);
@@ -268,7 +268,7 @@ public class GameTestsBatterySettings {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testSettingsSurviveCopying(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, BATTERY, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
         battery.setPriorityAndChannel(7, CHANNEL);
 
         // Like a battery that is copied with pick block in creative mode
@@ -325,15 +325,15 @@ public class GameTestsBatterySettings {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testContainerSummary(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
-        store(battery).insert(new ItemStack(Items.STONE, 10), false);
-        store(battery).insert(new ItemStack(Items.DIRT, 5), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.DIRT, 5), false);
         ContainerIngredientBattery container = openContainer(helper, battery);
         container.broadcastChanges();
         helper.assertValueEqual(container.getUsed(), store(battery).getUsed(), "used");
         helper.assertValueEqual(container.getCapacity(), (long) GeneralConfig.itemBatteryCapacity, "capacity");
         helper.assertValueEqual(container.getTypeCount(), 2, "type count");
 
-        store(battery).insert(new ItemStack(Items.GLASS, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.GLASS, 1), false);
         container.broadcastChanges();
         helper.assertValueEqual(container.getUsed(), store(battery).getUsed(), "used after inserting");
         helper.assertValueEqual(container.getTypeCount(), 3, "type count after inserting");

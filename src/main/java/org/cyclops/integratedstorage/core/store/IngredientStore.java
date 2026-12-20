@@ -127,16 +127,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
-    public T insert(T instance, boolean simulate) {
-        return insert(instance, simulate, null);
-    }
-
-    @Override
     public T insert(T instance, TransactionContext transaction) {
-        return insert(instance, false, transaction);
-    }
-
-    protected T insert(T instance, boolean simulate, @Nullable TransactionContext transaction) {
         if (matcher.isEmpty(instance)) {
             return matcher.getEmptyInstance();
         }
@@ -150,10 +141,8 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         long unitCost = capacityPolicy.getUnitCost(prototype);
         long accepted = free <= 0 ? 0 : Math.min(quantity, free / unitCost);
 
-        if (accepted > 0 && !simulate) {
-            if (transaction != null) {
-                beforeTransactionalChange(transaction);
-            }
+        if (accepted > 0) {
+            beforeChange(transaction);
             boolean created = entry == null;
             if (created) {
                 entry = createEntry(prototype);
@@ -161,7 +150,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
             entry.count += accepted;
             used += unitCost * accepted;
             changeEmitter.emitAddition(prototype, accepted);
-            afterChange(transaction, new Change<>(entry, accepted, created));
+            undoLog.add(new Change<>(entry, accepted, created));
         }
         return accepted == quantity ? matcher.getEmptyInstance() : matcher.withQuantity(instance, quantity - accepted);
     }
@@ -191,7 +180,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     /**
-     * @param listener A listener that is called after every non-simulated modification, or null.
+     * @param listener A listener that is called after every modification, or null.
      *                 Unlike change listeners, this does not allocate anything per modification.
      */
     public void setModificationListener(@Nullable Runnable listener) {
@@ -199,16 +188,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
-    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
-        return extract(prototype, matchCondition, maxQuantity, simulate, null);
-    }
-
-    @Override
     public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
-        return extract(prototype, matchCondition, maxQuantity, false, transaction);
-    }
-
-    protected T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate, @Nullable TransactionContext transaction) {
         if (maxQuantity <= 0) {
             return matcher.getEmptyInstance();
         }
@@ -221,25 +201,16 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         if (entry == null) {
             return matcher.getEmptyInstance();
         }
-        return take(entry, Math.min(quantity, entry.count), simulate, transaction);
-    }
-
-    @Override
-    public T extract(long maxQuantity, boolean simulate) {
-        return extract(maxQuantity, simulate, null);
+        return take(entry, Math.min(quantity, entry.count), transaction);
     }
 
     @Override
     public T extract(long maxQuantity, TransactionContext transaction) {
-        return extract(maxQuantity, false, transaction);
-    }
-
-    protected T extract(long maxQuantity, boolean simulate, @Nullable TransactionContext transaction) {
         if (maxQuantity <= 0 || slots.isEmpty()) {
             return matcher.getEmptyInstance();
         }
         Entry<T, M> entry = slots.get(0);
-        return take(entry, Math.min(Math.min(maxQuantity, matcher.getMaximumQuantity()), entry.count), simulate, transaction);
+        return take(entry, Math.min(Math.min(maxQuantity, matcher.getMaximumQuantity()), entry.count), transaction);
     }
 
     @Override
@@ -399,21 +370,17 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         return null;
     }
 
-    protected T take(Entry<T, M> entry, long quantity, boolean simulate, @Nullable TransactionContext transaction) {
+    protected T take(Entry<T, M> entry, long quantity, TransactionContext transaction) {
         T prototype = entry.getPrototype();
-        if (!simulate) {
-            if (transaction != null) {
-                beforeTransactionalChange(transaction);
-            }
-            entry.count -= quantity;
-            used -= capacityPolicy.getUnitCost(prototype) * quantity;
-            boolean removed = entry.count == 0;
-            if (removed) {
-                removeEntry(entry);
-            }
-            changeEmitter.emitDeletion(prototype, quantity);
-            afterChange(transaction, new Change<>(entry, -quantity, removed));
+        beforeChange(transaction);
+        entry.count -= quantity;
+        used -= capacityPolicy.getUnitCost(prototype) * quantity;
+        boolean removed = entry.count == 0;
+        if (removed) {
+            removeEntry(entry);
         }
+        changeEmitter.emitDeletion(prototype, quantity);
+        undoLog.add(new Change<>(entry, -quantity, removed));
         return withQuantityCopy(prototype, quantity);
     }
 
@@ -450,20 +417,12 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         used += capacityPolicy.getTypeOverhead();
     }
 
-    protected void beforeTransactionalChange(TransactionContext transaction) {
+    protected void beforeChange(TransactionContext transaction) {
         journal.updateSnapshots(transaction);
         if (!transactionBatch) {
             // Changes are coalesced until the outermost transaction closes, so aborted changes are not emitted
             transactionBatch = true;
             changeEmitter.beginBatch();
-        }
-    }
-
-    protected void afterChange(@Nullable TransactionContext transaction, Change<T, M> change) {
-        if (transaction != null) {
-            undoLog.add(change);
-        } else {
-            onModified();
         }
     }
 

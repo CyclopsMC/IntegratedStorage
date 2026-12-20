@@ -51,14 +51,14 @@ public class GameTestsStoreSerializer {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemStoreRoundTrip(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, Long.MAX_VALUE);
-        store.insert(new ItemStack(Items.STONE, 64), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 64), false);
         ItemStack named = new ItemStack(Items.STONE);
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
-        store.insert(named.copyWithCount(5), false);
+        GameTestsBattery.insert(store, named.copyWithCount(5), false);
         ItemStack damaged = new ItemStack(Items.DIAMOND_SWORD);
         damaged.setDamageValue(100);
-        store.insert(damaged, false);
-        store.insert(new ItemStack(Items.DIAMOND_SWORD), false);
+        GameTestsBattery.insert(store, damaged, false);
+        GameTestsBattery.insert(store, new ItemStack(Items.DIAMOND_SWORD), false);
         store.restore(new ItemStack(Items.COBBLESTONE), 3_000_000_000L);
 
         PersistedStore<ItemStack, Integer> loaded = roundTrip(helper, new PersistedStore<>(store, List.of()));
@@ -70,10 +70,10 @@ public class GameTestsStoreSerializer {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidStoreRoundTrip(GameTestHelper helper) {
         IngredientStore<FluidStack, Integer> store = new IngredientStore<>(IngredientComponent.FLUIDSTACK, Long.MAX_VALUE, IStoreCapacityPolicy.ofTypeOverhead(100));
-        store.insert(new FluidStack(Fluids.WATER, 5000), false);
+        GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 5000), false);
         FluidStack named = new FluidStack(Fluids.WATER, 250);
         named.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
-        store.insert(named, false);
+        GameTestsBattery.insert(store, named, false);
         store.restore(new FluidStack(Fluids.LAVA, 1), 5_000_000_000L);
 
         PersistedStore<FluidStack, Integer> loaded = roundTrip(helper, new PersistedStore<>(store, List.of()));
@@ -87,8 +87,8 @@ public class GameTestsStoreSerializer {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         StoreSerializer<ItemStack, Integer> serializer = new StoreSerializer<>(IngredientComponent.ITEMSTACK);
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 1000);
-        store.insert(new ItemStack(Items.STONE, 10), false);
-        store.insert(new ItemStack(Items.DIRT, 20), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 20), false);
         CompoundTag tag = serializer.serialize(registries, new PersistedStore<>(store, List.of()));
 
         // Insert a removed item, and a known item with a removed data component, between the two known entries

@@ -9,6 +9,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.StoreCapacityPolicyQuantity;
+import org.cyclops.integratedstorage.core.store.StoreOperations;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestType;
 import org.junit.jupiter.api.Test;
@@ -61,8 +62,8 @@ public class TestStoreSerializer {
     @Test
     public void testFormat() {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 100);
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(DIRT, "a", 5), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(DIRT, "a", 5), false);
         CompoundTag tag = SERIALIZER.serialize(RegistryAccess.EMPTY, persisted(store));
 
         assertThat(tag.getIntOr(KEY_FORMAT_VERSION, -1), is(FORMAT_VERSION));
@@ -76,18 +77,18 @@ public class TestStoreSerializer {
     @Test
     public void testRoundTripKeepsContentsAndSlots() {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 1000);
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(STONE, "a", 20), false);
-        store.insert(stack(DIRT, 30), false);
-        store.insert(stack(SAND, "b", 40), false);
-        store.extract(stack(STONE, 1), TYPE | DATA, 10, false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, "a", 20), false);
+        StoreOperations.insert(store, stack(DIRT, 30), false);
+        StoreOperations.insert(store, stack(SAND, "b", 40), false);
+        StoreOperations.extract(store, stack(STONE, 1), TYPE | DATA, 10, false);
 
         IngredientStore<TestStack, Integer> loaded = roundTrip(persisted(store), QUANTITY).store();
         assertThat(contents(loaded), is(List.of(stack(SAND, "b", 40), stack(STONE, "a", 20), stack(DIRT, 30))));
         assertThat(loaded.getCapacity(), is(1000L));
         assertThat(loaded.getUsed(), is(90L));
         assertThat(loaded.getQuantity(stack(STONE, 1), TYPE), is(20L));
-        assertThat(loaded.extract(stack(SAND, 1), TYPE, 5, false), is(stack(SAND, "b", 5)));
+        assertThat(StoreOperations.extract(loaded, stack(SAND, 1), TYPE, 5, false), is(stack(SAND, "b", 5)));
     }
 
     @Test
@@ -104,7 +105,7 @@ public class TestStoreSerializer {
         IngredientStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, IStoreCapacityPolicy.ofTypeOverhead(3)).store();
         assertThat(contents(loaded), is(List.of(stack(STONE, 8), stack(DIRT, 8))));
         assertThat(loaded.getUsed(), is(22L));
-        assertThat(loaded.insert(stack(STONE, 1), false), is(stack(STONE, 1)));
+        assertThat(StoreOperations.insert(loaded, stack(STONE, 1), false), is(stack(STONE, 1)));
     }
 
     @Test
@@ -162,9 +163,9 @@ public class TestStoreSerializer {
     @Test
     public void testUnserializableEntriesAreLeftOut() {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 100);
-        store.insert(stack(STONE, 1), false);
-        store.insert(stack(TestType.of("unserializable"), 2), false);
-        store.insert(stack(DIRT, 3), false);
+        StoreOperations.insert(store, stack(STONE, 1), false);
+        StoreOperations.insert(store, stack(TestType.of("unserializable"), 2), false);
+        StoreOperations.insert(store, stack(DIRT, 3), false);
         CompoundTag tag = SERIALIZER.serialize(RegistryAccess.EMPTY, persisted(store));
         assertThat(tag.getLongArray(KEY_COUNTS).orElseThrow(), is(new long[]{1, 3}));
         assertThat(contents(SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY).store()), is(List.of(stack(STONE, 1), stack(DIRT, 3))));
@@ -210,8 +211,8 @@ public class TestStoreSerializer {
     @Test
     public void testCopy() {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 100, IStoreCapacityPolicy.ofTypeOverhead(2));
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(DIRT, 5), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(DIRT, 5), false);
         CompoundTag unknown = new CompoundTag();
         unknown.putLong(KEY_COUNT, 1);
         PersistedStore<TestStack, Integer> data = new PersistedStore<>(store, List.of(unknown));
@@ -224,7 +225,7 @@ public class TestStoreSerializer {
         assertThat(copy.unknownEntries(), is(data.unknownEntries()));
         assertThat(copy.unknownEntries().get(0), not(sameInstance(unknown)));
 
-        copy.store().insert(stack(SAND, 1), false);
+        StoreOperations.insert(copy.store(), stack(SAND, 1), false);
         assertThat(contents(store), is(List.of(stack(STONE, 10), stack(DIRT, 5))));
     }
 

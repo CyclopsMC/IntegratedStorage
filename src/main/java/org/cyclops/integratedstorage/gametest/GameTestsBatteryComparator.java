@@ -58,11 +58,11 @@ public class GameTestsBatteryComparator {
     public void testItemBattery(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
         helper.assertValueEqual(signal(helper, POS), 0, "empty");
-        itemStore(battery).insert(new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.insert(itemStore(battery), new ItemStack(Items.STONE, 1), false);
         helper.assertValueEqual(signal(helper, POS), 1, "one item");
-        itemStore(battery).insert(new ItemStack(Items.DIRT, (int) (ITEM_CAPACITY / 2 - 1)), false);
+        GameTestsBattery.insert(itemStore(battery), new ItemStack(Items.DIRT, (int) (ITEM_CAPACITY / 2 - 1)), false);
         helper.assertValueEqual(signal(helper, POS), 8, "half");
-        itemStore(battery).insert(new ItemStack(Items.DIRT, (int) (ITEM_CAPACITY / 2)), false);
+        GameTestsBattery.insert(itemStore(battery), new ItemStack(Items.DIRT, (int) (ITEM_CAPACITY / 2)), false);
         helper.assertValueEqual(signal(helper, POS), 15, "full");
         helper.succeed();
     }
@@ -71,11 +71,11 @@ public class GameTestsBatteryComparator {
     public void testFluidBattery(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS, new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY.get()));
         helper.assertValueEqual(signal(helper, POS), 0, "empty");
-        fluidStore(battery).insert(new FluidStack(Fluids.WATER, 1), false);
+        GameTestsBattery.insert(fluidStore(battery), new FluidStack(Fluids.WATER, 1), false);
         helper.assertValueEqual(signal(helper, POS), 1, "one mB");
-        fluidStore(battery).insert(new FluidStack(Fluids.LAVA, (int) FLUID_CAPACITY - 1), false);
+        GameTestsBattery.insert(fluidStore(battery), new FluidStack(Fluids.LAVA, (int) FLUID_CAPACITY - 1), false);
         helper.assertValueEqual(signal(helper, POS), 15, "full");
-        fluidStore(battery).extract(new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID, 1, false);
+        GameTestsBattery.extract(fluidStore(battery), new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID, 1, false);
         helper.assertValueEqual(signal(helper, POS), 14, "almost full");
         helper.succeed();
     }
@@ -97,10 +97,10 @@ public class GameTestsBatteryComparator {
         helper.setBlock(comparatorPos, Blocks.COMPARATOR.defaultBlockState().setValue(ComparatorBlock.FACING, Direction.WEST));
         helper.runAfterDelay(5, () -> {
             helper.assertValueEqual(comparatorOutput(helper, comparatorPos), 0, "empty");
-            itemStore(battery).insert(new ItemStack(Items.STONE, (int) (ITEM_CAPACITY / 2)), false);
+            GameTestsBattery.insert(itemStore(battery), new ItemStack(Items.STONE, (int) (ITEM_CAPACITY / 2)), false);
             helper.runAfterDelay(5, () -> {
                 helper.assertValueEqual(comparatorOutput(helper, comparatorPos), 8, "half");
-                itemStore(battery).extract(ITEM_CAPACITY, false);
+                GameTestsBattery.extract(itemStore(battery), ITEM_CAPACITY, false);
                 helper.runAfterDelay(5, () -> {
                     helper.assertValueEqual(comparatorOutput(helper, comparatorPos), 0, "emptied");
                     helper.succeed();

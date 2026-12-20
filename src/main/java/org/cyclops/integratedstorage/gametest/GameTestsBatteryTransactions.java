@@ -36,7 +36,7 @@ public class GameTestsBatteryTransactions {
     private static BlockEntityIngredientBattery battery(GameTestHelper helper, ItemStack... contents) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, POS, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
         for (ItemStack content : contents) {
-            GameTestsBattery.itemStore(battery).insert(content, false);
+            GameTestsBattery.insert(GameTestsBattery.itemStore(battery), content, false);
         }
         return battery;
     }

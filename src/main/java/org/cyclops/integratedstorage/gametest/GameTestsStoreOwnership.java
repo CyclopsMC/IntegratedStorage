@@ -92,8 +92,8 @@ public class GameTestsStoreOwnership {
         TestManager manager = new TestManager(helper);
         int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
         IIngredientStore<ItemStack, Integer> store = manager.get(id, IngredientComponent.ITEMSTACK);
-        store.insert(new ItemStack(Items.DIRT, 5), false);
-        store.insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 5), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
         manager.claimForBlock(id, Level.OVERWORLD, POS_A);
         manager.active.add(owner(POS_A));
 
@@ -110,7 +110,7 @@ public class GameTestsStoreOwnership {
         helper.assertTrue(ItemStack.matches(copy.getSlotPrototype(1), new ItemStack(Items.STONE)), "stone in slot 1");
         helper.assertValueEqual(copy.getSlotQuantity(1), 10L, "stone count");
 
-        copy.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 10, false);
+        GameTestsBattery.extract(copy, new ItemStack(Items.STONE), ItemMatch.ITEM, 10, false);
         helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.ITEM), 10L, "original unchanged");
 
         // The copy is saved on its own

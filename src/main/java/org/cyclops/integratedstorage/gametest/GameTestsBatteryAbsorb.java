@@ -55,7 +55,7 @@ public class GameTestsBatteryAbsorb {
     static BlockEntityIngredientBattery itemBatteryBlock(GameTestHelper helper, BlockPos pos, ItemStack... contents) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, pos, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
         for (ItemStack content : contents) {
-            GameTestsBattery.itemStore(battery).insert(content, false);
+            GameTestsBattery.insert(GameTestsBattery.itemStore(battery), content, false);
         }
         return battery;
     }
@@ -209,7 +209,7 @@ public class GameTestsBatteryAbsorb {
     public void testAbsorbRefusesOtherComponent(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = itemBatteryBlock(helper, POS);
         ItemStack fluidBattery = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 1000,
-                store -> store.insert(new FluidStack(Fluids.WATER, 100), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 100), false));
         int fluidStoreId = fluidBattery.get(RegistryEntries.COMPONENT_STORE_ID);
         ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 100);
         item.set(RegistryEntries.COMPONENT_STORE_ID, fluidStoreId);

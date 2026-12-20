@@ -256,28 +256,28 @@ public class GameTestsPerformanceStore {
 
     protected static void storeInsertItem(GameTestHelper helper, int size) {
         runBenchmark(helper, "store_insert_item", size, OPERATIONS, h -> items(h, size),
-                f -> i -> f.store.insert(f.prototype(i), false).isEmpty() ? 1 : 0);
+                f -> i -> GameTestsBattery.insert(f.store, f.prototype(i), false).isEmpty() ? 1 : 0);
     }
 
     protected static void storeExtractItem(GameTestHelper helper, int size) {
         runBenchmark(helper, "store_extract_item", size, OPERATIONS, h -> items(h, size),
-                f -> i -> f.store.extract(f.prototype(i), f.exact, 1, false).getCount());
+                f -> i -> GameTestsBattery.extract(f.store, f.prototype(i), f.exact, 1, false).getCount());
     }
 
     // Ignoring data components, as when extracting by item from a network
     protected static void storeExtractPartialItem(GameTestHelper helper, int size) {
         runBenchmark(helper, "store_extract_partial_item", size, OPERATIONS, h -> items(h, size),
-                f -> i -> f.store.extract(f.prototype(i), ItemMatch.ITEM, 1, false).getCount());
+                f -> i -> GameTestsBattery.extract(f.store, f.prototype(i), ItemMatch.ITEM, 1, false).getCount());
     }
 
     protected static void storeInsertFluid(GameTestHelper helper, int size) {
         runBenchmark(helper, "store_insert_fluid", size, OPERATIONS, h -> fluids(h, size),
-                f -> i -> f.store.insert(f.prototype(i), false).isEmpty() ? 1 : 0);
+                f -> i -> GameTestsBattery.insert(f.store, f.prototype(i), false).isEmpty() ? 1 : 0);
     }
 
     protected static void storeExtractFluid(GameTestHelper helper, int size) {
         runBenchmark(helper, "store_extract_fluid", size, OPERATIONS, h -> fluids(h, size),
-                f -> i -> f.store.extract(f.prototype(i), f.exact, 1, false).getAmount());
+                f -> i -> GameTestsBattery.extract(f.store, f.prototype(i), f.exact, 1, false).getAmount());
     }
 
     // Through the capabilities, inserting and extracting a unit per operation

@@ -156,10 +156,10 @@ public class GameTestsStoreManager {
         StoreManager manager = newManager(helper);
         int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
         IIngredientStore<ItemStack, Integer> store = manager.get(id, IngredientComponent.ITEMSTACK);
-        store.insert(new ItemStack(Items.DIRT, 30), false);
-        store.insert(named("a", 20), false);
-        store.insert(new ItemStack(Items.STONE, 10), false);
-        store.extract(new ItemStack(Items.DIRT), ItemMatch.ITEM, 30, false);
+        GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 30), false);
+        GameTestsBattery.insert(store, named("a", 20), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.extract(store, new ItemStack(Items.DIRT), ItemMatch.ITEM, 30, false);
 
         helper.assertTrue(manager.unloadIfUnused(id), "unloaded");
         helper.assertTrue(!manager.isLoaded(id), "not loaded");
@@ -181,7 +181,7 @@ public class GameTestsStoreManager {
     public void testFluidStoreSaveAndReload(GameTestHelper helper) {
         StoreManager manager = newManager(helper);
         int id = manager.create(IngredientComponent.FLUIDSTACK, 64000);
-        manager.get(id, IngredientComponent.FLUIDSTACK).insert(new FluidStack(Fluids.LAVA, 12345), false);
+        GameTestsBattery.insert(manager.get(id, IngredientComponent.FLUIDSTACK), new FluidStack(Fluids.LAVA, 12345), false);
         manager.unloadIfUnused(id);
         IIngredientStore<FluidStack, Integer> reloaded = manager.get(id, IngredientComponent.FLUIDSTACK);
         helper.assertTrue(FluidStack.matches(reloaded.getSlotPrototype(0), new FluidStack(Fluids.LAVA, 1)), "lava");
@@ -198,10 +198,10 @@ public class GameTestsStoreManager {
         helper.assertTrue(data != null && !data.isDirty(), "new stores are saved right away");
 
         IIngredientStore<ItemStack, Integer> store = manager.get(id, IngredientComponent.ITEMSTACK);
-        store.insert(new ItemStack(Items.STONE, 10), true);
-        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 10, false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), true);
+        GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 10, false);
         helper.assertTrue(!data.isDirty(), "not dirty without changes");
-        store.insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
         helper.assertTrue(data.isDirty(), "dirty after insertion");
 
         manager.unloadIfUnused(id);
@@ -288,7 +288,7 @@ public class GameTestsStoreManager {
     public void testDeleteAfterUnloadRemovesFile(GameTestHelper helper) {
         StoreManager manager = newManager(helper);
         int id = manager.create(IngredientComponent.ITEMSTACK, 1000);
-        manager.get(id, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(manager.get(id, IngredientComponent.ITEMSTACK), new ItemStack(Items.STONE, 10), false);
 
         // The asynchronous write of the unload is still pending
         manager.unloadIfUnused(id);
@@ -352,9 +352,9 @@ public class GameTestsStoreManager {
     public void testMergedStoresSurviveCrash(GameTestHelper helper) {
         StoreManager manager = newManager(helper);
         int a = manager.create(IngredientComponent.ITEMSTACK, 1000);
-        manager.get(a, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(manager.get(a, IngredientComponent.ITEMSTACK), new ItemStack(Items.STONE, 10), false);
         int b = manager.create(IngredientComponent.ITEMSTACK, 1000);
-        manager.get(b, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.DIRT, 5), false);
+        GameTestsBattery.insert(manager.get(b, IngredientComponent.ITEMSTACK), new ItemStack(Items.DIRT, 5), false);
         // Stand-in for the full save before the merge
         manager.unloadIfUnused(a);
         manager.unloadIfUnused(b);

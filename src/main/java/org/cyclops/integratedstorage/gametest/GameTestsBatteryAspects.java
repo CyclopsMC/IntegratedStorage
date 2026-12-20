@@ -53,7 +53,7 @@ public class GameTestsBatteryAspects {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         IIngredientStore<ItemStack, Integer> store = store(battery);
         for (ItemStack itemStack : contents) {
-            helper.assertTrue(store.insert(itemStack, false).isEmpty(), "contents fit");
+            helper.assertTrue(GameTestsBattery.insert(store, itemStack, false).isEmpty(), "contents fit");
         }
         return store;
     }
@@ -62,7 +62,7 @@ public class GameTestsBatteryAspects {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
         IIngredientStore<FluidStack, Integer> store = store(battery);
         for (FluidStack fluidStack : contents) {
-            helper.assertTrue(store.insert(fluidStack, false).isEmpty(), "contents fit");
+            helper.assertTrue(GameTestsBattery.insert(store, fluidStack, false).isEmpty(), "contents fit");
         }
         return store;
     }
@@ -117,7 +117,7 @@ public class GameTestsBatteryAspects {
     public void testItemFillRatioFull(GameTestHelper helper) {
         IIngredientStore<ItemStack, Integer> store = itemBattery(helper);
         while (store.getUsed() < store.getCapacity()) {
-            store.insert(new ItemStack(Items.COBBLESTONE, (int) Math.min(64, store.getCapacity() - store.getUsed())), false);
+            GameTestsBattery.insert(store, new ItemStack(Items.COBBLESTONE, (int) Math.min(64, store.getCapacity() - store.getUsed())), false);
         }
         GameTestHelpersIntegratedDynamics.testReadAspect(CABLE, helper, PartTypes.INVENTORY_READER, BatteryAspects.Item.DOUBLE_FILLRATIO,
                 ValueTypeDouble.ValueDouble.of(1D));
@@ -167,7 +167,7 @@ public class GameTestsBatteryAspects {
                 DimPos.of(helper.getLevel(), helper.absolutePos(BATTERY)), Direction.EAST);
 
         // The battery is read when the list is accessed
-        store.insert(new ItemStack(Items.APPLE, 5), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.APPLE, 5), false);
         ValueTypeList.ValueList<?, ?> list = ValueTypeList.ValueList.ofFactory(proxy);
         helper.assertTrue(itemsEqual(list, List.of(new ItemStack(Items.COBBLESTONE, 130), new ItemStack(Items.DIAMOND, 10),
                 new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.APPLE, 5))), "current contents");

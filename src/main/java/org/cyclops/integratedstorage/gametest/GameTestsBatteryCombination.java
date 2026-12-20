@@ -79,7 +79,7 @@ public class GameTestsBatteryCombination {
     static ItemStack itemBattery(long capacity, ItemStack... contents) {
         return batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), IngredientComponent.ITEMSTACK, capacity, store -> {
             for (ItemStack content : contents) {
-                store.insert(content, false);
+                GameTestsBattery.insert(store, content, false);
             }
         });
     }
@@ -191,9 +191,9 @@ public class GameTestsBatteryCombination {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCombineInCraftingTable(GameTestHelper helper) {
         BlockEntityIngredientBattery batteryA = GameTestsBattery.place(helper, POS_A, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        GameTestsBattery.itemStore(batteryA).insert(new ItemStack(Items.STONE, 20), false);
+        GameTestsBattery.insert(GameTestsBattery.itemStore(batteryA), new ItemStack(Items.STONE, 20), false);
         BlockEntityIngredientBattery batteryB = GameTestsBattery.place(helper, POS_B, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        GameTestsBattery.itemStore(batteryB).insert(new ItemStack(Items.DIRT, 30), false);
+        GameTestsBattery.insert(GameTestsBattery.itemStore(batteryB), new ItemStack(Items.DIRT, 30), false);
         GameTestsBattery.breakBlock(helper, POS_A, GameType.SURVIVAL);
         GameTestsBattery.breakBlock(helper, POS_B, GameType.SURVIVAL);
         ItemStack inputA = GameTestsBattery.singleDrop(helper, POS_A);
@@ -230,10 +230,10 @@ public class GameTestsBatteryCombination {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCombineFluidBatteries(GameTestHelper helper) {
         ItemStack inputA = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 2000,
-                store -> store.insert(new FluidStack(Fluids.WATER, 1000), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 1000), false));
         ItemStack inputB = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 3000, store -> {
-            store.insert(new FluidStack(Fluids.WATER, 500), false);
-            store.insert(new FluidStack(Fluids.LAVA, 300), false);
+            GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 500), false);
+            GameTestsBattery.insert(store, new FluidStack(Fluids.LAVA, 300), false);
         });
         ItemStack output = craft(helper, inputA, inputB);
         helper.assertTrue(output.is(RegistryEntries.BLOCK_FLUID_BATTERY.get().asItem()), "fluid battery");
@@ -268,7 +268,7 @@ public class GameTestsBatteryCombination {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCombineRefusesStoreHeldByBlock(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, POS_A, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        GameTestsBattery.itemStore(battery).insert(new ItemStack(Items.STONE, 20), false);
+        GameTestsBattery.insert(GameTestsBattery.itemStore(battery), new ItemStack(Items.STONE, 20), false);
 
         // Like a battery that is copied with pick block in creative mode
         ItemStack copy = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get());
@@ -288,7 +288,7 @@ public class GameTestsBatteryCombination {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCombineRefusesOtherComponentStore(GameTestHelper helper) {
         ItemStack fluidBattery = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 1000,
-                store -> store.insert(new FluidStack(Fluids.WATER, 100), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 100), false));
         ItemStack item = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), 100);
         item.set(RegistryEntries.COMPONENT_STORE_ID, fluidBattery.get(RegistryEntries.COMPONENT_STORE_ID));
         helper.assertTrue(craft(helper, item, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get())).isEmpty(), "item battery with a fluid store");
@@ -313,7 +313,7 @@ public class GameTestsBatteryCombination {
             ItemStack inputA = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), IngredientComponent.ITEMSTACK, 10,
                     store -> ((IngredientStore<ItemStack, Integer>) store).restore(new ItemStack(Items.STONE), 30));
             ItemStack inputB = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get(), IngredientComponent.ITEMSTACK, 200,
-                    store -> store.insert(new ItemStack(Items.STONE, 10), false));
+                    store -> GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false));
             IntList storeIds = IntList.of(inputA.get(RegistryEntries.COMPONENT_STORE_ID), inputB.get(RegistryEntries.COMPONENT_STORE_ID));
             // The separate stores use 2 * 100 + 40, the merged store uses 100 + 40
             helper.assertTrue(manager().canMerge(storeIds, IngredientComponent.ITEMSTACK, 140), "merged contents fit");
@@ -384,10 +384,10 @@ public class GameTestsBatteryCombination {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testMergeSkipsUnmergeableStores(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = GameTestsBattery.place(helper, POS_A, batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        GameTestsBattery.itemStore(battery).insert(new ItemStack(Items.DIRT, 5), false);
+        GameTestsBattery.insert(GameTestsBattery.itemStore(battery), new ItemStack(Items.DIRT, 5), false);
         int blockStore = battery.getStoreId();
         int fluidStore = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 1000,
-                store -> store.insert(new FluidStack(Fluids.WATER, 100), false)).get(RegistryEntries.COMPONENT_STORE_ID);
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 100), false)).get(RegistryEntries.COMPONENT_STORE_ID);
         int missingStore = manager().create(IngredientComponent.ITEMSTACK, 10);
         manager().delete(missingStore);
         int itemStore = itemBattery(100, new ItemStack(Items.STONE, 7)).get(RegistryEntries.COMPONENT_STORE_ID);
@@ -410,7 +410,7 @@ public class GameTestsBatteryCombination {
     public void testMergeKeepsUnknownEntries(GameTestHelper helper) {
         int storeId = manager().create(IngredientComponent.ITEMSTACK, 100);
         manager().releaseToItem(storeId);
-        manager().get(storeId, IngredientComponent.ITEMSTACK).insert(new ItemStack(Items.STONE, 3), false);
+        GameTestsBattery.insert(manager().get(storeId, IngredientComponent.ITEMSTACK), new ItemStack(Items.STONE, 3), false);
         PersistedStore<ItemStack, Integer> withUnknown = addUnknownEntry(helper, storeId);
 
         int mergedId = manager().merge(IntList.of(storeId), IngredientComponent.ITEMSTACK, 100);

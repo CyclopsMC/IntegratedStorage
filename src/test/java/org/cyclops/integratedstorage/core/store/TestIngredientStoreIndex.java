@@ -50,7 +50,7 @@ public class TestIngredientStoreIndex {
         store = new CountingStore(Long.MAX_VALUE);
         for (int variant = 0; variant < VARIANTS; variant++) {
             for (int i = 0; i < TYPES; i++) {
-                store.insert(stack(type(i), "v" + variant, 10), false);
+                StoreOperations.insert(store, stack(type(i), "v" + variant, 10), false);
             }
         }
         assertThat(store.getTypeCount(), is(TYPES * VARIANTS));
@@ -59,7 +59,7 @@ public class TestIngredientStoreIndex {
 
     @Test
     public void testExactMatchUsesPrimaryMap() {
-        assertThat(store.extract(stack(type(7), "v150", 1), TYPE | DATA, 3, false), is(stack(type(7), "v150", 3)));
+        assertThat(StoreOperations.extract(store, stack(type(7), "v150", 1), TYPE | DATA, 3, false), is(stack(type(7), "v150", 3)));
         assertThat(store.getQuantity(stack(type(7), "v150", 1), EXACT), is(7L));
         assertThat(store.contains(stack(type(7), "v150", 7), EXACT), is(true));
         assertThat(store.visits, is(0));
@@ -68,7 +68,7 @@ public class TestIngredientStoreIndex {
     @Test
     public void testPartialMatchUsesIndex() {
         // The first variant of the type is the first match
-        assertThat(store.extract(stack(type(7), 1), TYPE, 3, false), is(stack(type(7), "v0", 3)));
+        assertThat(StoreOperations.extract(store, stack(type(7), 1), TYPE, 3, false), is(stack(type(7), "v0", 3)));
         assertThat(store.visits, is(1));
 
         // Only the variants of the type are visited, not all entries
@@ -77,7 +77,7 @@ public class TestIngredientStoreIndex {
         assertThat(store.visits, is(VARIANTS));
 
         store.visits = 0;
-        assertThat(store.extract(stack(type(7), 1), TYPE | QUANTITY, 10, false), is(stack(type(7), "v1", 10)));
+        assertThat(StoreOperations.extract(store, stack(type(7), 1), TYPE | QUANTITY, 10, false), is(stack(type(7), "v1", 10)));
         assertThat(store.visits, is(1));
     }
 
@@ -99,25 +99,25 @@ public class TestIngredientStoreIndex {
     @Test
     public void testPartialMatchIndexAfterRemovals() {
         for (int variant = 0; variant < VARIANTS - 1; variant++) {
-            store.extract(stack(type(7), "v" + variant, 1), TYPE | DATA, 10, false);
+            StoreOperations.extract(store, stack(type(7), "v" + variant, 1), TYPE | DATA, 10, false);
         }
         store.visits = 0;
         assertThat(store.getQuantity(stack(type(7), 1), TYPE), is(10L));
         assertThat(store.visits, is(1));
 
         store.visits = 0;
-        assertThat(store.extract(stack(type(7), 1), TYPE, 10, false), is(stack(type(7), "v" + (VARIANTS - 1), 10)));
+        assertThat(StoreOperations.extract(store, stack(type(7), 1), TYPE, 10, false), is(stack(type(7), "v" + (VARIANTS - 1), 10)));
         assertThat(store.visits, is(1));
 
         store.visits = 0;
-        assertThat(store.extract(stack(type(7), 1), TYPE, 10, false), is(COMPONENT.getMatcher().getEmptyInstance()));
+        assertThat(StoreOperations.extract(store, stack(type(7), 1), TYPE, 10, false), is(COMPONENT.getMatcher().getEmptyInstance()));
         assertThat(store.visits, is(0));
     }
 
     @Test
     public void testPartialMatchIndexAfterClear() {
         store.clear();
-        store.insert(stack(type(7), "v3", 10), false);
+        StoreOperations.insert(store, stack(type(7), "v3", 10), false);
         store.visits = 0;
         assertThat(store.getQuantity(stack(type(7), 1), TYPE), is(10L));
         assertThat(store.visits, is(1));
@@ -125,13 +125,13 @@ public class TestIngredientStoreIndex {
 
     @Test
     public void testAnyMatchTakesFirstEntry() {
-        assertThat(store.extract(stack(type(3), 1), ANY, 3, false), is(stack(type(0), "v0", 3)));
+        assertThat(StoreOperations.extract(store, stack(type(3), 1), ANY, 3, false), is(stack(type(0), "v0", 3)));
         assertThat(store.visits, is(1));
     }
 
     @Test
     public void testDataOnlyMatchScans() {
-        assertThat(store.extract(stack(type(3), "v199", 1), DATA, 3, false), is(stack(type(0), "v199", 3)));
+        assertThat(StoreOperations.extract(store, stack(type(3), "v199", 1), DATA, 3, false), is(stack(type(0), "v199", 3)));
         assertTrue(store.visits <= TYPES * VARIANTS);
         assertThat(store.getQuantity(stack(type(3), "v199", 1), DATA), is(TYPES * 10L - 3));
     }
@@ -151,10 +151,10 @@ public class TestIngredientStoreIndex {
             int operation = random.nextInt(100);
             String context = "Operation " + i + " " + operation + " on " + prototype + " with " + condition;
             if (operation < 45) {
-                assertThat(context, store.insert(prototype, simulate), is(model.insert(prototype, simulate)));
+                assertThat(context, StoreOperations.insert(store, prototype, simulate), is(model.insert(prototype, simulate)));
             } else if (operation < 85) {
                 long quantity = random.nextInt(50);
-                TestStack extracted = store.extract(prototype, condition, quantity, simulate);
+                TestStack extracted = StoreOperations.extract(store, prototype, condition, quantity, simulate);
                 assertThat(context, extracted, is(model.extract(prototype, condition, quantity, simulate, extracted)));
             } else if (operation < 95) {
                 assertThat(context, store.getQuantity(prototype, condition), is(model.getQuantity(prototype, condition)));
@@ -162,7 +162,7 @@ public class TestIngredientStoreIndex {
                 assertThat(context, matching(store, prototype, condition), is(model.matching(prototype, condition)));
             } else if (operation < 99) {
                 long quantity = random.nextInt(50);
-                assertThat(context, store.extract(quantity, simulate), is(model.extract(stack(STONE, 1), ANY, quantity, simulate, COMPONENT.getMatcher().getEmptyInstance())));
+                assertThat(context, StoreOperations.extract(store, quantity, simulate), is(model.extract(stack(STONE, 1), ANY, quantity, simulate, COMPONENT.getMatcher().getEmptyInstance())));
             } else {
                 store.clear();
                 model.entries.clear();

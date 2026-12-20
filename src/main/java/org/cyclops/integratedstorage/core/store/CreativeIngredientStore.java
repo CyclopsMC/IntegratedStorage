@@ -2,6 +2,7 @@ package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
@@ -82,28 +83,13 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
         return prototypes.getModificationCount();
     }
 
+    // Inserts and extracts never change the contents, so transactions have nothing to revert
     @Override
-    public T insert(T instance, boolean simulate) {
+    public T insert(T instance, TransactionContext transaction) {
         if (matcher.isEmpty(instance) || prototypes.contains(instance, exactPrototypeCondition)) {
             return matcher.getEmptyInstance();
         }
         return matcher.copy(instance);
-    }
-
-    // Inserts and extracts never change the contents, so transactions have nothing to revert
-    @Override
-    public T insert(T instance, TransactionContext transaction) {
-        return insert(instance, false);
-    }
-
-    @Override
-    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
-        return extract(prototype, matchCondition, maxQuantity, false);
-    }
-
-    @Override
-    public T extract(long maxQuantity, TransactionContext transaction) {
-        return extract(maxQuantity, false);
     }
 
     /**
@@ -116,8 +102,11 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
             return false;
         }
         T unit = matcher.withQuantity(prototype, 1);
-        if (!matcher.isEmpty(prototypes.insert(unit, false))) {
-            return false;
+        try (Transaction transaction = Transaction.openRoot()) {
+            if (!matcher.isEmpty(prototypes.insert(unit, transaction))) {
+                return false;
+            }
+            transaction.commit();
         }
         changeEmitter.emitAddition(unit, quantity);
         return true;
@@ -129,7 +118,11 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
      * @return If the prototype was offered.
      */
     public boolean remove(T prototype) {
-        T removed = prototypes.extract(prototype, exactPrototypeCondition, 1, false);
+        T removed;
+        try (Transaction transaction = Transaction.openRoot()) {
+            removed = prototypes.extract(prototype, exactPrototypeCondition, 1, transaction);
+            transaction.commit();
+        }
         if (matcher.isEmpty(removed)) {
             return false;
         }
@@ -138,7 +131,7 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
-    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
+    public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
         if (maxQuantity <= 0) {
             return matcher.getEmptyInstance();
         }
@@ -146,17 +139,21 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
         if (matcher.hasCondition(matchCondition, quantifierCondition) && extracted < maxQuantity) {
             return matcher.getEmptyInstance();
         }
-        T stored = prototypes.extract(prototype, matcher.withoutCondition(matchCondition, quantifierCondition), 1, true);
-        return matcher.isEmpty(stored) ? stored : matcher.withQuantity(stored, extracted);
+        Iterator<Map.Entry<T, Long>> stored = prototypes.iterate(prototype, matcher.withoutCondition(matchCondition, quantifierCondition));
+        return stored.hasNext() ? withQuantityCopy(stored.next().getKey(), extracted) : matcher.getEmptyInstance();
     }
 
     @Override
-    public T extract(long maxQuantity, boolean simulate) {
+    public T extract(long maxQuantity, TransactionContext transaction) {
         if (maxQuantity <= 0 || prototypes.getTypeCount() == 0) {
             return matcher.getEmptyInstance();
         }
-        T prototype = prototypes.getSlotPrototype(0);
-        T instance = matcher.withQuantity(prototype, Math.min(maxQuantity, quantity));
+        return withQuantityCopy(prototypes.getSlotPrototype(0), Math.min(maxQuantity, quantity));
+    }
+
+    // Stored prototypes may never be handed out
+    protected T withQuantityCopy(T prototype, long quantity) {
+        T instance = matcher.withQuantity(prototype, quantity);
         return instance == prototype ? matcher.copy(instance) : instance;
     }
 

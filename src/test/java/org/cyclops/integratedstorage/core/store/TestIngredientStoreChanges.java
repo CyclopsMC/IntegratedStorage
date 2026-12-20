@@ -46,53 +46,53 @@ public class TestIngredientStoreChanges {
 
     @Test
     public void testInsertEmitsAddition() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         assertThat(listener.events, is(List.of(addition(stack(STONE, 10)))));
     }
 
     @Test
     public void testInsertEmitsActuallyInsertedQuantity() {
-        store.insert(stack(STONE, 90), false);
+        StoreOperations.insert(store, stack(STONE, 90), false);
         listener.events.clear();
-        store.insert(stack(DIRT, 25), false);
+        StoreOperations.insert(store, stack(DIRT, 25), false);
         assertThat(listener.events, is(List.of(addition(stack(DIRT, 10)))));
     }
 
     @Test
     public void testExtractEmitsDeletion() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         listener.events.clear();
-        store.extract(stack(STONE, 1), TYPE, 4, false);
-        store.extract(20, false);
+        StoreOperations.extract(store, stack(STONE, 1), TYPE, 4, false);
+        StoreOperations.extract(store, 20, false);
         assertThat(listener.events, is(List.of(deletion(stack(STONE, 4)), deletion(stack(STONE, 6)))));
     }
 
     @Test
     public void testSimulatedOperationsEmitNothing() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         listener.events.clear();
-        store.insert(stack(STONE, 10), true);
-        store.extract(stack(STONE, 1), TYPE, 4, true);
-        store.extract(4, true);
+        StoreOperations.insert(store, stack(STONE, 10), true);
+        StoreOperations.extract(store, stack(STONE, 1), TYPE, 4, true);
+        StoreOperations.extract(store, 4, true);
         assertThat(listener.events, is(List.of()));
     }
 
     @Test
     public void testFailedOperationsEmitNothing() {
-        store.insert(stack(STONE, 100), false);
+        StoreOperations.insert(store, stack(STONE, 100), false);
         listener.events.clear();
-        store.insert(stack(DIRT, 10), false);
-        store.extract(stack(DIRT, 1), TYPE, 4, false);
-        store.extract(stack(STONE, 1), EXACT, 101, false);
-        store.extract(0, false);
-        store.insert(COMPONENT.getMatcher().getEmptyInstance(), false);
+        StoreOperations.insert(store, stack(DIRT, 10), false);
+        StoreOperations.extract(store, stack(DIRT, 1), TYPE, 4, false);
+        StoreOperations.extract(store, stack(STONE, 1), EXACT, 101, false);
+        StoreOperations.extract(store, 0, false);
+        StoreOperations.insert(store, COMPONENT.getMatcher().getEmptyInstance(), false);
         assertThat(listener.events, is(List.of()));
     }
 
     @Test
     public void testClearEmitsOneDeletion() {
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(DIRT, 5), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(DIRT, 5), false);
         listener.events.clear();
         store.clear();
         assertThat(listener.events, is(List.of(deletion(stack(STONE, 10), stack(DIRT, 5)))));
@@ -105,7 +105,7 @@ public class TestIngredientStoreChanges {
 
     @Test
     public void testClearSeesClearedStore() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         long[] usedDuringEvent = { -1 };
         store.addChangeListener((change, instances) -> usedDuringEvent[0] = store.getUsed());
         store.clear();
@@ -114,16 +114,16 @@ public class TestIngredientStoreChanges {
 
     @Test
     public void testBatchCoalesces() {
-        store.insert(stack(SAND, 10), false);
+        StoreOperations.insert(store, stack(SAND, 10), false);
         listener.events.clear();
 
         store.beginBatch();
-        store.insert(stack(STONE, 5), false);
-        store.extract(stack(STONE, 1), TYPE, 2, false);
-        store.insert(stack(STONE, 3), false);
-        store.insert(stack(DIRT, 4), false);
-        store.extract(stack(DIRT, 1), TYPE, 4, false);
-        store.extract(stack(SAND, 1), TYPE, 7, false);
+        StoreOperations.insert(store, stack(STONE, 5), false);
+        StoreOperations.extract(store, stack(STONE, 1), TYPE, 2, false);
+        StoreOperations.insert(store, stack(STONE, 3), false);
+        StoreOperations.insert(store, stack(DIRT, 4), false);
+        StoreOperations.extract(store, stack(DIRT, 1), TYPE, 4, false);
+        StoreOperations.extract(store, stack(SAND, 1), TYPE, 7, false);
         assertThat(listener.events, is(List.of()));
         store.endBatch();
 
@@ -133,9 +133,9 @@ public class TestIngredientStoreChanges {
     @Test
     public void testNestedBatches() {
         store.beginBatch();
-        store.insert(stack(STONE, 5), false);
+        StoreOperations.insert(store, stack(STONE, 5), false);
         store.beginBatch();
-        store.insert(stack(STONE, 3), false);
+        StoreOperations.insert(store, stack(STONE, 3), false);
         store.endBatch();
         assertThat(listener.events, is(List.of()));
         store.endBatch();
@@ -144,11 +144,11 @@ public class TestIngredientStoreChanges {
 
     @Test
     public void testClearInBatch() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         listener.events.clear();
         store.beginBatch();
         store.clear();
-        store.insert(stack(STONE, 4), false);
+        StoreOperations.insert(store, stack(STONE, 4), false);
         store.endBatch();
         assertThat(listener.events, is(List.of(deletion(stack(STONE, 6)))));
     }
@@ -156,26 +156,26 @@ public class TestIngredientStoreChanges {
     @Test
     public void testRemovedListenerReceivesNothing() {
         store.removeChangeListener(listener);
-        store.insert(stack(STONE, 10), false);
-        store.extract(4, false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.extract(store, 4, false);
         store.clear();
         assertThat(listener.events, is(List.of()));
     }
 
     @Test
     public void testAddedListenerDoesNotReceiveExistingContents() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         RecordingListener lateListener = new RecordingListener();
         store.addChangeListener(lateListener);
-        store.insert(stack(DIRT, 1), false);
+        StoreOperations.insert(store, stack(DIRT, 1), false);
         assertThat(lateListener.events, is(List.of(addition(stack(DIRT, 1)))));
     }
 
     @Test
     public void testQuantitiesBeyondInstanceMaximumAreSplit() {
         store = new IngredientStore<>(COMPONENT, Long.MAX_VALUE);
-        store.insert(stack(STONE, Integer.MAX_VALUE), false);
-        store.insert(stack(STONE, Integer.MAX_VALUE), false);
+        StoreOperations.insert(store, stack(STONE, Integer.MAX_VALUE), false);
+        StoreOperations.insert(store, stack(STONE, Integer.MAX_VALUE), false);
         store.addChangeListener(listener);
         store.clear();
         assertThat(listener.events, is(List.of(deletion(stack(STONE, Integer.MAX_VALUE), stack(STONE, Integer.MAX_VALUE)))));
@@ -200,9 +200,9 @@ public class TestIngredientStoreChanges {
                 store.beginBatch();
             }
             if (operation < 50) {
-                store.insert(instance, false);
+                StoreOperations.insert(store, instance, false);
             } else if (operation < 98) {
-                store.extract(instance, random.nextBoolean() ? TYPE : TYPE | DATA, random.nextInt(30), false);
+                StoreOperations.extract(store, instance, random.nextBoolean() ? TYPE : TYPE | DATA, random.nextInt(30), false);
             } else {
                 store.clear();
             }

@@ -7,6 +7,7 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
 import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
+import org.cyclops.integratedstorage.core.store.StoreOperations;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,14 +43,14 @@ public class TestIngredientComponentStorageBattery {
 
     @Test
     public void testIteratorInSlotOrder() {
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(DIRT, 5), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(DIRT, 5), false);
         assertThat(list(storage.iterator()), is(List.of(stack(STONE, 10), stack(DIRT, 5))));
     }
 
     @Test
     public void testIteratorEnd() {
-        store.insert(stack(STONE, 1), false);
+        StoreOperations.insert(store, stack(STONE, 1), false);
         Iterator<TestStack> it = storage.iterator();
         it.next();
         assertThat(it.hasNext(), is(false));
@@ -60,19 +61,19 @@ public class TestIngredientComponentStorageBattery {
     public void testIteratorSplitsCountsAboveMaximumQuantity() {
         store = new IngredientStore<>(COMPONENT, Long.MAX_VALUE);
         storage = new IngredientComponentStorageBattery<>(store, new BatteryType());
-        store.insert(stack(STONE, Integer.MAX_VALUE), false);
-        store.insert(stack(STONE, Integer.MAX_VALUE), false);
-        store.insert(stack(STONE, 5), false);
-        store.insert(stack(DIRT, 1), false);
+        StoreOperations.insert(store, stack(STONE, Integer.MAX_VALUE), false);
+        StoreOperations.insert(store, stack(STONE, Integer.MAX_VALUE), false);
+        StoreOperations.insert(store, stack(STONE, 5), false);
+        StoreOperations.insert(store, stack(DIRT, 1), false);
         assertThat(list(storage.iterator()), is(List.of(
                 stack(STONE, Integer.MAX_VALUE), stack(STONE, Integer.MAX_VALUE), stack(STONE, 5), stack(DIRT, 1))));
     }
 
     @Test
     public void testIteratorFiltered() {
-        store.insert(stack(STONE, "a", 3), false);
-        store.insert(stack(DIRT, 2), false);
-        store.insert(stack(STONE, "b", 4), false);
+        StoreOperations.insert(store, stack(STONE, "a", 3), false);
+        StoreOperations.insert(store, stack(DIRT, 2), false);
+        StoreOperations.insert(store, stack(STONE, "b", 4), false);
         assertThat(list(storage.iterator(stack(STONE, 1), TYPE)), is(List.of(stack(STONE, "a", 3), stack(STONE, "b", 4))));
         assertThat(list(storage.iterator(stack(STONE, "b", 1), TYPE | DATA)), is(List.of(stack(STONE, "b", 4))));
         assertThat(list(storage.iterator(stack(SAND, 1), ANY)).size(), is(3));
@@ -84,8 +85,8 @@ public class TestIngredientComponentStorageBattery {
     public void testIteratorFilteredSplitsByQuantity() {
         store = new IngredientStore<>(COMPONENT, Long.MAX_VALUE);
         storage = new IngredientComponentStorageBattery<>(store, new BatteryType());
-        store.insert(stack(STONE, Integer.MAX_VALUE), false);
-        store.insert(stack(STONE, 5), false);
+        StoreOperations.insert(store, stack(STONE, Integer.MAX_VALUE), false);
+        StoreOperations.insert(store, stack(STONE, 5), false);
         assertThat(list(storage.iterator(stack(STONE, 5), EXACT)), is(List.of(stack(STONE, 5))));
         assertThat(list(storage.iterator(stack(STONE, 1), TYPE)), is(List.of(stack(STONE, Integer.MAX_VALUE), stack(STONE, 5))));
     }
@@ -115,7 +116,7 @@ public class TestIngredientComponentStorageBattery {
 
     @Test
     public void testExtractUsesPrototypeQuantityAsMaximum() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         assertThat(storage.extract(stack(STONE, 4), TYPE, false), is(stack(STONE, 4)));
         assertThat(storage.extract(stack(STONE, 20), TYPE, false), is(stack(STONE, 6)));
         assertThat(store.getTypeCount(), is(0));
@@ -123,7 +124,7 @@ public class TestIngredientComponentStorageBattery {
 
     @Test
     public void testExtractExactQuantity() {
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         assertThat(storage.extract(stack(STONE, 20), TYPE | QUANTITY, false), is(NONE));
         assertThat(storage.extract(stack(STONE, 10), TYPE | QUANTITY, true), is(stack(STONE, 10)));
         assertThat(store.getUsed(), is(10L));
@@ -131,8 +132,8 @@ public class TestIngredientComponentStorageBattery {
 
     @Test
     public void testExtractAny() {
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(DIRT, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(DIRT, 10), false);
         assertThat(storage.extract(4, false), is(stack(STONE, 4)));
         assertThat(store.getUsed(), is(16L));
     }
@@ -141,10 +142,10 @@ public class TestIngredientComponentStorageBattery {
     public void testChangeListenersAreRegisteredOnTheStore() {
         RecordingListener listener = new RecordingListener();
         storage.addChangeListener(listener);
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         assertThat(listener.changes, is(1));
         storage.removeChangeListener(listener);
-        store.insert(stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
         assertThat(listener.changes, is(1));
     }
 

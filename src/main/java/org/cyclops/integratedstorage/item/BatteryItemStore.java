@@ -142,8 +142,10 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
      */
     protected T insertIntoNewStore(T instance, TransactionContext transaction) {
         // So that inserts of which nothing fits do not create a store
-        if (matcher.getQuantity(getEmptyStore().insert(instance, true)) == matcher.getQuantity(instance)) {
-            return instance;
+        try (Transaction probe = Transaction.open(transaction)) {
+            if (matcher.getQuantity(getEmptyStore().insert(instance, probe)) == matcher.getQuantity(instance)) {
+                return instance;
+            }
         }
         ItemResource resource = access.getResource();
         StoreManager manager = StoreManager.getInstance();
@@ -188,17 +190,6 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
-    public T insert(T instance, boolean simulate) {
-        try (Transaction transaction = Transaction.openRoot()) {
-            T remaining = insert(instance, transaction);
-            if (!simulate) {
-                transaction.commit();
-            }
-            return remaining;
-        }
-    }
-
-    @Override
     public T insert(T instance, TransactionContext transaction) {
         IIngredientStore<T, M> store = resolve();
         if (store == null) {
@@ -215,17 +206,6 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
-    public T extract(T prototype, M matchCondition, long maxQuantity, boolean simulate) {
-        try (Transaction transaction = Transaction.openRoot()) {
-            T extracted = extract(prototype, matchCondition, maxQuantity, transaction);
-            if (!simulate) {
-                transaction.commit();
-            }
-            return extracted;
-        }
-    }
-
-    @Override
     public T extract(T prototype, M matchCondition, long maxQuantity, TransactionContext transaction) {
         IIngredientStore<T, M> store = resolve();
         if (store == null || store == getEmptyStore()) {
@@ -236,17 +216,6 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
             onChanged();
         }
         return extracted;
-    }
-
-    @Override
-    public T extract(long maxQuantity, boolean simulate) {
-        try (Transaction transaction = Transaction.openRoot()) {
-            T extracted = extract(maxQuantity, transaction);
-            if (!simulate) {
-                transaction.commit();
-            }
-            return extracted;
-        }
     }
 
     @Override

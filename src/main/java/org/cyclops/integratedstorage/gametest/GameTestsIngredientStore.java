@@ -45,8 +45,8 @@ public class GameTestsIngredientStore {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemStoreMergesSameItem(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
-        store.insert(new ItemStack(Items.STONE, 10), false);
-        store.insert(new ItemStack(Items.STONE, 5), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 5), false);
 
         helper.assertValueEqual(store.getTypeCount(), 1, "type count");
         helper.assertValueEqual(store.getUsed(), 15L, "used");
@@ -57,19 +57,19 @@ public class GameTestsIngredientStore {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemStoreSeparatesDataComponents(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
-        store.insert(new ItemStack(Items.STONE, 10), false);
-        store.insert(named(Items.STONE, "a", 5), false);
-        store.insert(named(Items.STONE, "b", 3), false);
-        store.insert(named(Items.STONE, "a", 2), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store, named(Items.STONE, "a", 5), false);
+        GameTestsBattery.insert(store, named(Items.STONE, "b", 3), false);
+        GameTestsBattery.insert(store, named(Items.STONE, "a", 2), false);
 
         helper.assertValueEqual(store.getTypeCount(), 3, "type count");
         helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA), 10L, "plain quantity");
         helper.assertValueEqual(store.getQuantity(named(Items.STONE, "a", 1), ItemMatch.ITEM | ItemMatch.DATA), 7L, "named quantity");
         helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.ITEM), 20L, "item quantity");
 
-        assertStack(helper, store.extract(named(Items.STONE, "b", 1), ItemMatch.EXACT, 3, false), named(Items.STONE, "b", 3));
-        ItemStack first = store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false);
-        ItemStack second = store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false);
+        assertStack(helper, GameTestsBattery.extract(store, named(Items.STONE, "b", 1), ItemMatch.EXACT, 3, false), named(Items.STONE, "b", 3));
+        ItemStack first = GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false);
+        ItemStack second = GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 64, false);
         ItemStack plain = new ItemStack(Items.STONE, 10);
         ItemStack named = named(Items.STONE, "a", 7);
         helper.assertTrue(ItemStack.matches(first, plain) && ItemStack.matches(second, named)
@@ -81,19 +81,19 @@ public class GameTestsIngredientStore {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemStoreSlots(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
-        store.insert(new ItemStack(Items.STONE, 10), false);
-        store.insert(named(Items.STONE, "a", 100), false);
-        store.insert(new ItemStack(Items.DIRT, 3), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.insert(store, named(Items.STONE, "a", 100), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 3), false);
         assertStack(helper, store.getSlotPrototype(1), named(Items.STONE, "a", 1));
         helper.assertValueEqual(store.getSlotQuantity(1), 100L, "quantity above stack size");
 
         // Removing a type moves the last one into its slot
-        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA, 10, false);
+        GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA, 10, false);
         helper.assertValueEqual(store.getTypeCount(), 2, "type count");
         assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.DIRT));
         assertStack(helper, store.getSlotPrototype(1), named(Items.STONE, "a", 1));
 
-        store.insert(new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 1), false);
         assertStack(helper, store.getSlotPrototype(2), new ItemStack(Items.STONE));
         helper.succeed();
     }
@@ -102,13 +102,13 @@ public class GameTestsIngredientStore {
     public void testItemStoreCapacityAndLargeCounts(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
         for (int i = 0; i < 70; i++) {
-            store.insert(new ItemStack(Items.COBBLESTONE, 64), false);
+            GameTestsBattery.insert(store, new ItemStack(Items.COBBLESTONE, 64), false);
         }
         helper.assertValueEqual(store.getUsed(), 4096L, "used");
 
         // Counts are not limited to the max stack size
-        assertStack(helper, store.extract(new ItemStack(Items.COBBLESTONE), ItemMatch.ITEM, 1000, true), new ItemStack(Items.COBBLESTONE, 1000));
-        assertStack(helper, store.insert(new ItemStack(Items.DIRT, 1), false), new ItemStack(Items.DIRT, 1));
+        assertStack(helper, GameTestsBattery.extract(store, new ItemStack(Items.COBBLESTONE), ItemMatch.ITEM, 1000, true), new ItemStack(Items.COBBLESTONE, 1000));
+        assertStack(helper, GameTestsBattery.insert(store, new ItemStack(Items.DIRT, 1), false), new ItemStack(Items.DIRT, 1));
         helper.succeed();
     }
 
@@ -130,7 +130,7 @@ public class GameTestsIngredientStore {
         }
         for (int variant = 0; variant < 20; variant++) {
             for (Item item : items) {
-                store.insert(named(item, "v" + variant, 1), false);
+                GameTestsBattery.insert(store, named(item, "v" + variant, 1), false);
             }
         }
         helper.assertValueEqual(store.getTypeCount(), 1000, "type count");
@@ -140,7 +140,7 @@ public class GameTestsIngredientStore {
         helper.assertValueEqual(visits[0], 20, "visits for quantity");
 
         visits[0] = 0;
-        assertStack(helper, store.extract(new ItemStack(item), ItemMatch.ITEM, 1, false), named(item, "v0", 1));
+        assertStack(helper, GameTestsBattery.extract(store, new ItemStack(item), ItemMatch.ITEM, 1, false), named(item, "v0", 1));
         helper.assertValueEqual(visits[0], 1, "visits for extraction");
         helper.succeed();
     }
@@ -155,11 +155,11 @@ public class GameTestsIngredientStore {
             }
         });
 
-        store.insert(new ItemStack(Items.STONE, 10), false);
-        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 4, false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 10), false);
+        GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 4, false);
         store.beginBatch();
-        store.insert(new ItemStack(Items.STONE, 3), false);
-        store.insert(new ItemStack(Items.STONE, 3), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 3), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 3), false);
         store.endBatch();
 
         helper.assertValueEqual(events, List.of(
@@ -173,12 +173,12 @@ public class GameTestsIngredientStore {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidStore(GameTestHelper helper) {
         IngredientStore<FluidStack, Integer> store = new IngredientStore<>(IngredientComponent.FLUIDSTACK, 16000);
-        store.insert(new FluidStack(Fluids.WATER, 1000), false);
-        store.insert(new FluidStack(Fluids.WATER, 500), false);
+        GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 1000), false);
+        GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 500), false);
         FluidStack namedWater = new FluidStack(Fluids.WATER, 2000);
         namedWater.set(DataComponents.CUSTOM_NAME, Component.literal("a"));
-        store.insert(namedWater, false);
-        FluidStack remainder = store.insert(new FluidStack(Fluids.LAVA, 13000), false);
+        GameTestsBattery.insert(store, namedWater, false);
+        FluidStack remainder = GameTestsBattery.insert(store, new FluidStack(Fluids.LAVA, 13000), false);
 
         helper.assertValueEqual(store.getTypeCount(), 3, "type count");
         helper.assertValueEqual(store.getUsed(), 16000L, "used");
@@ -186,9 +186,9 @@ public class GameTestsIngredientStore {
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID), 3500L, "water quantity");
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID | FluidMatch.DATA), 1500L, "plain water quantity");
 
-        assertFluid(helper, store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID | FluidMatch.DATA, 700, false), new FluidStack(Fluids.WATER, 700));
-        assertFluid(helper, store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.EXACT, 1000, false), FluidStack.EMPTY);
-        assertFluid(helper, store.extract(new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID, 20000, false), new FluidStack(Fluids.LAVA, 12500));
+        assertFluid(helper, GameTestsBattery.extract(store, new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID | FluidMatch.DATA, 700, false), new FluidStack(Fluids.WATER, 700));
+        assertFluid(helper, GameTestsBattery.extract(store, new FluidStack(Fluids.WATER, 1), FluidMatch.EXACT, 1000, false), FluidStack.EMPTY);
+        assertFluid(helper, GameTestsBattery.extract(store, new FluidStack(Fluids.LAVA, 1), FluidMatch.FLUID, 20000, false), new FluidStack(Fluids.LAVA, 12500));
         helper.assertValueEqual(store.getUsed(), 2800L, "used after extraction");
         helper.succeed();
     }
@@ -197,7 +197,7 @@ public class GameTestsIngredientStore {
     public void testItemStoreDoesNotRetainInsertedStacks(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
         ItemStack inserted = new ItemStack(Items.STONE, 1);
-        store.insert(inserted, false);
+        GameTestsBattery.insert(store, inserted, false);
         inserted.set(DataComponents.CUSTOM_NAME, Component.literal("a"));
         inserted.shrink(1);
 
@@ -209,16 +209,16 @@ public class GameTestsIngredientStore {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemStoreExtractsCopies(GameTestHelper helper) {
         IngredientStore<ItemStack, Integer> store = new IngredientStore<>(IngredientComponent.ITEMSTACK, 4096);
-        store.insert(new ItemStack(Items.STONE, 3), false);
+        GameTestsBattery.insert(store, new ItemStack(Items.STONE, 3), false);
 
         // Hoppers take single items and modify them afterwards
-        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, true).shrink(1);
-        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
-        store.extract(1, false).grow(10);
+        GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 1, true).shrink(1);
+        GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
+        GameTestsBattery.extract(store, 1, false).grow(10);
 
         assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.STONE));
         helper.assertValueEqual(store.getQuantity(new ItemStack(Items.STONE), ItemMatch.EXACT), 1L, "quantity");
-        assertStack(helper, store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA, 64, false), new ItemStack(Items.STONE));
+        assertStack(helper, GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM | ItemMatch.DATA, 64, false), new ItemStack(Items.STONE));
         helper.assertValueEqual(store.getTypeCount(), 0, "type count");
         helper.succeed();
     }
@@ -227,10 +227,10 @@ public class GameTestsIngredientStore {
     public void testFluidStoreDoesNotShareStacks(GameTestHelper helper) {
         IngredientStore<FluidStack, Integer> store = new IngredientStore<>(IngredientComponent.FLUIDSTACK, 16000);
         FluidStack inserted = new FluidStack(Fluids.WATER, 1);
-        store.insert(inserted, false);
+        GameTestsBattery.insert(store, inserted, false);
         inserted.shrink(1);
-        store.insert(new FluidStack(Fluids.WATER, 1), false);
-        store.extract(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 1, false).shrink(1);
+        GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 1), false);
+        GameTestsBattery.extract(store, new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID, 1, false).shrink(1);
 
         assertFluid(helper, store.getSlotPrototype(0), new FluidStack(Fluids.WATER, 1));
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID), 1L, "quantity");
@@ -243,11 +243,11 @@ public class GameTestsIngredientStore {
         ItemStack added = new ItemStack(Items.STONE, 1);
         store.add(added);
         added.shrink(1);
-        store.extract(1, false).shrink(1);
-        store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
+        GameTestsBattery.extract(store, 1, false).shrink(1);
+        GameTestsBattery.extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false).shrink(1);
 
         assertStack(helper, store.getSlotPrototype(0), new ItemStack(Items.STONE));
-        assertStack(helper, store.extract(1, false), new ItemStack(Items.STONE));
+        assertStack(helper, GameTestsBattery.extract(store, 1, false), new ItemStack(Items.STONE));
         helper.succeed();
     }
 

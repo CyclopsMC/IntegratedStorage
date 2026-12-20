@@ -69,7 +69,7 @@ public class GameTestsBatteryItemCapabilities {
     static ItemStack fluidBattery(FluidStack... contents) {
         return batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, 16000, store -> {
             for (FluidStack content : contents) {
-                store.insert(content, false);
+                GameTestsBattery.insert(store, content, false);
             }
         });
     }
@@ -379,7 +379,7 @@ public class GameTestsBatteryItemCapabilities {
         ItemStack battery = itemBattery(4096, new ItemStack(Items.STONE, 5));
         FakePlayer player = holding(helper, battery);
         // Such as through a copy of the item
-        itemStoreOf(battery).insert(new ItemStack(Items.STONE, 7), false);
+        GameTestsBattery.insert(itemStoreOf(battery), new ItemStack(Items.STONE, 7), false);
         player.getInventory().tick();
         helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).used(), 12L, "summary");
         helper.succeed();
@@ -457,7 +457,7 @@ public class GameTestsBatteryItemCapabilities {
         helper.assertValueEqual(fluidHandler(battery).getAmountAsLong(0), 1300L, "changes of earlier lookups");
 
         // Such as through a copy of the item
-        fluidStoreOf(battery).insert(water(50), false);
+        GameTestsBattery.insert(fluidStoreOf(battery), water(50), false);
         helper.assertValueEqual(fluidHandler(battery).getAmountAsLong(0), 1350L, "store changes");
 
         // Copies refer to the same store
@@ -585,7 +585,7 @@ public class GameTestsBatteryItemCapabilities {
         assertNoCapabilities(helper, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()), "creative battery without types");
 
         ItemStack battery = batteryItem(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get(), IngredientComponent.ITEMSTACK, 4096,
-                store -> store.insert(new ItemStack(Items.STONE), false));
+                store -> GameTestsBattery.insert(store, new ItemStack(Items.STONE), false));
         ResourceHandler<ItemResource> handler = itemHandler(battery);
         helper.assertTrue(handler != null, "item handler");
         for (int i = 0; i < 3; i++) {
@@ -600,7 +600,7 @@ public class GameTestsBatteryItemCapabilities {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeFluidBattery(GameTestHelper helper) {
         ItemStack battery = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY_CREATIVE.get(), IngredientComponent.FLUIDSTACK, 16000,
-                store -> store.insert(water(1), false));
+                store -> GameTestsBattery.insert(store, water(1), false));
         ItemStack before = battery.copy();
         ResourceHandler<FluidResource> handler = fluidHandler(battery);
         for (int i = 0; i < 3; i++) {

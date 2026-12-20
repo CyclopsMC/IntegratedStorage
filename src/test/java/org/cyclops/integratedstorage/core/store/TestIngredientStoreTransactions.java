@@ -33,9 +33,9 @@ public class TestIngredientStoreTransactions {
     @BeforeEach
     public void beforeEach() {
         store = new IngredientStore<>(COMPONENT, 100, new StoreCapacityPolicyTypeOverhead<>(3));
-        store.insert(stack(STONE, 10), false);
-        store.insert(stack(DIRT, 5), false);
-        store.insert(stack(SAND, 7), false);
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        StoreOperations.insert(store, stack(DIRT, 5), false);
+        StoreOperations.insert(store, stack(SAND, 7), false);
         listener = new RecordingListener();
         store.addChangeListener(listener);
         modifications = 0;
@@ -122,23 +122,13 @@ public class TestIngredientStoreTransactions {
     }
 
     @Test
-    public void testSimulationDoesNotJoinTransaction() {
-        long modificationCount = store.getModificationCount();
-        try (Transaction tx = Transaction.openRoot()) {
-            assertThat(store.insert(stack(GRAVEL, 2), true), is(NONE));
-            tx.commit();
-        }
-        assertUnchanged(modificationCount);
-    }
-
-    @Test
     public void testCapacityIsCheckedWithinTransaction() {
         try (Transaction tx = Transaction.openRoot()) {
             // 100 - 31 used leaves room for 66 units after the type overhead
             assertThat(store.insert(stack(GRAVEL, 70), tx), is(stack(GRAVEL, 4)));
             assertThat(store.insert(stack(STONE, 1), tx), is(stack(STONE, 1)));
         }
-        assertThat(store.insert(stack(STONE, 1), false), is(NONE));
+        assertThat(StoreOperations.insert(store, stack(STONE, 1), false), is(NONE));
     }
 
     @Test

@@ -111,6 +111,36 @@ public class GameTestsBattery {
         }
     }
 
+    static <T> T insert(IIngredientStore<T, ?> store, T instance, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            T remaining = store.insert(instance, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return remaining;
+        }
+    }
+
+    static <T, M> T extract(IIngredientStore<T, M> store, T prototype, M matchCondition, long maxQuantity, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            T extracted = store.extract(prototype, matchCondition, maxQuantity, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return extracted;
+        }
+    }
+
+    static <T> T extract(IIngredientStore<T, ?> store, long maxQuantity, boolean simulate) {
+        try (Transaction transaction = Transaction.openRoot()) {
+            T extracted = store.extract(maxQuantity, transaction);
+            if (!simulate) {
+                transaction.commit();
+            }
+            return extracted;
+        }
+    }
+
     static FakePlayer player(GameTestHelper helper, GameType gameType) {
         FakePlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "integratedstorage_test"));
         player.setGameMode(gameType);
@@ -221,7 +251,7 @@ public class GameTestsBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testBreakAndPlaceRetainsContents(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        itemStore(battery).insert(new ItemStack(Items.STONE, 10), false);
+        insert(itemStore(battery), new ItemStack(Items.STONE, 10), false);
         int id = battery.getStoreId();
 
         breakBlock(helper, POS_A, GameType.SURVIVAL);
@@ -243,7 +273,7 @@ public class GameTestsBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testDestroyDropsBeforeRemoval(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        itemStore(battery).insert(new ItemStack(Items.STONE, 3), false);
+        insert(itemStore(battery), new ItemStack(Items.STONE, 3), false);
         int id = battery.getStoreId();
 
         // Like explosions, this creates drops before the block entity is removed
@@ -273,7 +303,7 @@ public class GameTestsBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testPlaceCopiedItemCopiesStore(GameTestHelper helper) {
         BlockEntityIngredientBattery batteryA = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        itemStore(batteryA).insert(new ItemStack(Items.STONE, 7), false);
+        insert(itemStore(batteryA), new ItemStack(Items.STONE, 7), false);
         int id = batteryA.getStoreId();
 
         // Like an item that was copied in creative mode
@@ -286,7 +316,7 @@ public class GameTestsBattery {
         helper.assertValueEqual(countStone(storeB), 7, "copied contents");
         helper.assertValueEqual(manager().getMeta(id).owner(), owner(helper, POS_A), "original owned by block A");
         helper.assertValueEqual(manager().getMeta(batteryB.getStoreId()).owner(), owner(helper, POS_B), "copy owned by block B");
-        storeB.insert(new ItemStack(Items.STONE, 1), false);
+        insert(storeB, new ItemStack(Items.STONE, 1), false);
         helper.assertValueEqual(countStone(itemStore(batteryA)), 7, "original is separate");
         helper.succeed();
     }
@@ -324,7 +354,7 @@ public class GameTestsBattery {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testCreativeBreakDropsNonEmpty(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        itemStore(battery).insert(new ItemStack(Items.STONE, 2), false);
+        insert(itemStore(battery), new ItemStack(Items.STONE, 2), false);
         int id = battery.getStoreId();
         BlockEntityIngredientBattery emptyBattery = place(helper, POS_B, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
         emptyBattery.getStore();
@@ -352,7 +382,7 @@ public class GameTestsBattery {
 
     void assertWrenchRetainsContents(GameTestHelper helper, GameType gameType) {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY.get()));
-        itemStore(battery).insert(new ItemStack(Items.STONE, 10), false);
+        insert(itemStore(battery), new ItemStack(Items.STONE, 10), false);
         int id = battery.getStoreId();
 
         wrench(helper, POS_A, gameType);
@@ -383,9 +413,9 @@ public class GameTestsBattery {
         BlockEntityIngredientBattery battery = place(helper, POS_A, new ItemStack(RegistryEntries.BLOCK_ITEM_BATTERY_CREATIVE.get()));
         CreativeIngredientStore<ItemStack, Integer> store = creativeStore(battery);
         helper.assertTrue(store.add(new ItemStack(Items.STONE)), "added");
-        helper.assertTrue(store.insert(new ItemStack(Items.STONE, 5), false).isEmpty(), "insert of a provided type voids");
-        helper.assertValueEqual(store.insert(new ItemStack(Items.DIRT, 5), false).getCount(), 5, "insert of another type is refused");
-        ItemStack extracted = store.extract(new ItemStack(Items.STONE), ItemMatch.ITEM, 1000, false);
+        helper.assertTrue(insert(store, new ItemStack(Items.STONE, 5), false).isEmpty(), "insert of a provided type voids");
+        helper.assertValueEqual(insert(store, new ItemStack(Items.DIRT, 5), false).getCount(), 5, "insert of another type is refused");
+        ItemStack extracted = extract(store, new ItemStack(Items.STONE), ItemMatch.ITEM, 1000, false);
         helper.assertValueEqual(extracted.getCount(), 1000, "infinite extraction");
         helper.assertValueEqual(countStone(store), Integer.MAX_VALUE, "infinite quantity");
         int id = battery.getStoreId();
@@ -407,7 +437,7 @@ public class GameTestsBattery {
         helper.assertValueEqual(battery.getStore().getCapacity(), (long) GeneralConfig.fluidBatteryCapacity, "capacity");
         @SuppressWarnings("unchecked")
         IIngredientStore<FluidStack, Integer> store = (IIngredientStore<FluidStack, Integer>) battery.getStore();
-        store.insert(new FluidStack(Fluids.WATER, 1500), false);
+        insert(store, new FluidStack(Fluids.WATER, 1500), false);
 
         breakBlock(helper, POS_A, GameType.SURVIVAL);
         ItemStack drop = singleDrop(helper, POS_A);

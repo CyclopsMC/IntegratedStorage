@@ -136,7 +136,7 @@ public class GameTestsBatteryItem {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipFluid(GameTestHelper helper) {
         ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
-                store -> store.insert(new FluidStack(Fluids.WATER, 12000), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 12000), false));
         helper.assertValueEqual(tooltip(itemStack), List.of(
                 "gui.integrateddynamics.battery.used(" + fluid(12000) + ", " + fluid(FLUID_CAPACITY) + ")",
                 "gui.integratedstorage.battery.types.integratedstorage.fluid(1)"
@@ -200,7 +200,7 @@ public class GameTestsBatteryItem {
     @GameTest(template = TEMPLATE_EMPTY)
     public void testTooltipImageCreative(GameTestHelper helper) {
         ItemStack itemStack = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY_CREATIVE.get(), IngredientComponent.FLUIDSTACK, FLUID_CAPACITY,
-                store -> store.insert(new FluidStack(Fluids.WATER, 1), false));
+                store -> GameTestsBattery.insert(store, new FluidStack(Fluids.WATER, 1), false));
         BatteryTooltip tooltip = (BatteryTooltip) itemStack.getTooltipImage().orElseThrow();
         helper.assertTrue(tooltip.batteryType() == BatteryTypes.FLUID, "battery type");
         helper.assertTrue(tooltip.infinite(), "infinite");
