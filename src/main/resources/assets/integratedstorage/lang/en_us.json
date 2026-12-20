@@ -1,7 +1,7 @@
 {
   "_comment": "General",
   "itemGroup.integratedstorage": "Integrated Storage",
-  "general.integratedstorage.description": "Utilities for storing ingredients within Integrated Dynamics networks.",
+  "general.integratedstorage.description": "Utilities for storing items and fluids within Integrated Dynamics networks.",
   "general.integratedstorage.fluid_amount": "%s mB",
   "general.integratedstorage.battery.provided": "Provides %s",
   "general.integratedstorage.battery.not_provided": "No longer provides %s",
