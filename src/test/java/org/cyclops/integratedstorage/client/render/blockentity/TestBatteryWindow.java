@@ -23,7 +23,7 @@ public class TestBatteryWindow {
 
     private static BufferedImage texture(String name) throws IOException {
         try (InputStream stream = TestBatteryWindow.class.getResourceAsStream("/assets/integratedstorage/textures/block/" + name + ".png")) {
-            assertNotNull(name, stream);
+            assertNotNull(stream, name);
             return ImageIO.read(stream);
         }
     }
@@ -54,9 +54,9 @@ public class TestBatteryWindow {
     private static void assertCreativeFrame(BatteryWindow window, BufferedImage normal, BufferedImage creative, int x, int y) {
         String pixel = x + "," + y;
         if (normal.getRGB(x, y) != creative.getRGB(x, y)) {
-            assertTrue(pixel, borders(window, x, y));
-            assertTrue(pixel, isPurple(creative.getRGB(x, y)));
-            assertTrue(pixel, !isPurple(normal.getRGB(x, y)));
+            assertTrue(borders(window, x, y), pixel);
+            assertTrue(isPurple(creative.getRGB(x, y)), pixel);
+            assertTrue(!isPurple(normal.getRGB(x, y)), pixel);
         }
     }
 
@@ -101,11 +101,11 @@ public class TestBatteryWindow {
                 if (!inWindow) {
                     // The glass only covers the window
                     assertCreativeFrame(window, normal, creative, x, y);
-                    assertTrue(pixel, !isGlass);
+                    assertTrue(!isGlass, pixel);
                 } else if (isGlass) {
-                    assertEquals(pixel, normal.getRGB(x, y), glass.getRGB(x, y));
+                    assertEquals(normal.getRGB(x, y), glass.getRGB(x, y), pixel);
                 } else {
-                    assertNotEquals(pixel, normal.getRGB(x, y), creative.getRGB(x, y));
+                    assertNotEquals(normal.getRGB(x, y), creative.getRGB(x, y), pixel);
                 }
             }
         }
@@ -122,11 +122,11 @@ public class TestBatteryWindow {
             for (int x = 0; x < BatteryWindow.TEXTURE_SIZE; x++) {
                 String pixel = x + "," + y;
                 if (contains(window, x, y)) {
-                    assertNotEquals(pixel, normal.getRGB(x, y), creative.getRGB(x, y));
-                    assertEquals(pixel, 0xFF, fill.getRGB(x, y) >>> 24);
+                    assertNotEquals(normal.getRGB(x, y), creative.getRGB(x, y), pixel);
+                    assertEquals(0xFF, fill.getRGB(x, y) >>> 24, pixel);
                 } else {
                     assertCreativeFrame(window, normal, creative, x, y);
-                    assertEquals(pixel, 0, shade.getRGB(x, y) >>> 24);
+                    assertEquals(0, shade.getRGB(x, y) >>> 24, pixel);
                 }
             }
         }

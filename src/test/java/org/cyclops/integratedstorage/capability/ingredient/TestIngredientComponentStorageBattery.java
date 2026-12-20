@@ -8,8 +8,8 @@ import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
 import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
 import java.util.List;
@@ -30,7 +30,7 @@ public class TestIngredientComponentStorageBattery {
     private IngredientStore<TestStack, Integer> store;
     private IngredientComponentStorageBattery<TestStack, Integer> storage;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         store = new IngredientStore<>(COMPONENT, 100);
         storage = new IngredientComponentStorageBattery<>(store, new BatteryType());

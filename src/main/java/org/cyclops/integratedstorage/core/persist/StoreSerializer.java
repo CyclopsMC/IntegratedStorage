@@ -194,15 +194,17 @@ public class StoreSerializer<T, M> {
     }
 
     /**
-     * Upgrade a prototype of format version 1 to the current format.
+     * Upgrade an item or fluid prototype of format version 1 to the current format of Common Capabilities.
      * Version 1 item prototypes are also updated from Minecraft 1.21.1 with the game's data fixers.
+     * Prototypes of other components are kept as they are, so their serializers must read their own older format.
      * @param prototypeTag A serialized prototype.
      * @param legacy If the prototype has format version 1.
      * @return The prototype in the current format.
      */
     @Nullable
     protected Tag upgrade(@Nullable Tag prototypeTag, boolean legacy) {
-        if (!legacy || !(prototypeTag instanceof CompoundTag instance)) {
+        if (!legacy || !(prototypeTag instanceof CompoundTag instance)
+                || (component != IngredientComponent.ITEMSTACK && component != IngredientComponent.FLUIDSTACK)) {
             return prototypeTag;
         }
         instance = instance.copy();

@@ -1,14 +1,17 @@
 package org.cyclops.integratedstorage.core.persist;
 
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
 import org.cyclops.integratedstorage.core.store.IStoreCapacityPolicy;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.StoreCapacityPolicyQuantity;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestType;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
@@ -34,11 +37,13 @@ public class TestStoreSerializer {
     }
 
     private static PersistedStore<TestStack, Integer> roundTrip(PersistedStore<TestStack, Integer> data, IStoreCapacityPolicy<TestStack> policy) {
-        return SERIALIZER.deserialize(null, SERIALIZER.serialize(null, data), policy);
+        return SERIALIZER.deserialize(RegistryAccess.EMPTY, SERIALIZER.serialize(RegistryAccess.EMPTY, data), policy);
     }
 
     private static Tag prototypeTag(TestStack prototype) {
-        return COMPONENT.getSerializer().serializeInstance(null, prototype);
+        TagValueOutput output = TagValueOutput.createWithoutContext(ProblemReporter.DISCARDING);
+        COMPONENT.getSerializer().serializeInstance(output, prototype);
+        return output.buildResult();
     }
 
     private static CompoundTag storeTag(long capacity, List<TestStack> prototypes, long[] counts) {
@@ -54,17 +59,27 @@ public class TestStoreSerializer {
     }
 
     @Test
+    public void testLegacyFormatOfOtherComponentsIsReadAsIs() {
+        CompoundTag tag = storeTag(100, List.of(stack(STONE, 1), stack(DIRT, "a", 1)), new long[]{4, 2});
+        tag.putInt(KEY_FORMAT_VERSION, LEGACY_FORMAT_VERSION);
+        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
+        assertThat(contents(loaded.store()), is(List.of(stack(STONE, 4), stack(DIRT, "a", 2))));
+        assertThat(loaded.unknownEntries(), is(List.of()));
+        assertThat(SERIALIZER.serialize(RegistryAccess.EMPTY, loaded).getIntOr(KEY_FORMAT_VERSION, -1), is(FORMAT_VERSION));
+    }
+
+    @Test
     public void testFormat() {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 100);
         store.insert(stack(STONE, 10), false);
         store.insert(stack(DIRT, "a", 5), false);
-        CompoundTag tag = SERIALIZER.serialize(null, persisted(store));
+        CompoundTag tag = SERIALIZER.serialize(RegistryAccess.EMPTY, persisted(store));
 
-        assertThat(tag.getInt(KEY_FORMAT_VERSION), is(1));
-        assertThat(tag.getString(KEY_COMPONENT), is("integratedstorage:test_stack"));
-        assertThat(tag.getLong(KEY_CAPACITY), is(100L));
-        assertThat(tag.getList(KEY_PALETTE, Tag.TAG_COMPOUND), is(listOf(prototypeTag(stack(STONE, 1)), prototypeTag(stack(DIRT, "a", 1)))));
-        assertThat(tag.getLongArray(KEY_COUNTS), is(new long[]{10, 5}));
+        assertThat(tag.getIntOr(KEY_FORMAT_VERSION, -1), is(FORMAT_VERSION));
+        assertThat(tag.getStringOr(KEY_COMPONENT, ""), is("integratedstorage:test_stack"));
+        assertThat(tag.getLongOr(KEY_CAPACITY, -1), is(100L));
+        assertThat(tag.getListOrEmpty(KEY_PALETTE), is(listOf(prototypeTag(stack(STONE, 1)), prototypeTag(stack(DIRT, "a", 1)))));
+        assertThat(tag.getLongArray(KEY_COUNTS).orElseThrow(), is(new long[]{10, 5}));
         assertThat(tag.contains(KEY_UNKNOWN), is(false));
     }
 
@@ -96,7 +111,7 @@ public class TestStoreSerializer {
     @Test
     public void testLoadIgnoresCapacityAndUsesPolicy() {
         CompoundTag tag = storeTag(10, List.of(stack(STONE, 1), stack(DIRT, 1)), new long[]{8, 8});
-        IngredientStore<TestStack, Integer> loaded = SERIALIZER.deserialize(null, tag, IStoreCapacityPolicy.ofTypeOverhead(3)).store();
+        IngredientStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, IStoreCapacityPolicy.ofTypeOverhead(3)).store();
         assertThat(contents(loaded), is(List.of(stack(STONE, 8), stack(DIRT, 8))));
         assertThat(loaded.getUsed(), is(22L));
         assertThat(loaded.insert(stack(STONE, 1), false), is(stack(STONE, 1)));
@@ -105,17 +120,17 @@ public class TestStoreSerializer {
     @Test
     public void testUnknownEntriesAreKeptVerbatim() {
         CompoundTag tag = storeTag(100, List.of(stack(STONE, 1), stack(MISSING, "x", 1), stack(DIRT, 1)), new long[]{1, 2, 3});
-        Tag missingTag = tag.getList(KEY_PALETTE, Tag.TAG_COMPOUND).get(1).copy();
+        Tag missingTag = tag.getListOrEmpty(KEY_PALETTE).get(1).copy();
 
-        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(null, tag, QUANTITY);
+        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
         assertThat(contents(loaded.store()), is(List.of(stack(STONE, 1), stack(DIRT, 3))));
         assertThat(loaded.unknownEntries().size(), is(1));
         assertThat(loaded.unknownEntries().get(0).get(KEY_PROTOTYPE), is(missingTag));
-        assertThat(loaded.unknownEntries().get(0).getLong(KEY_COUNT), is(2L));
+        assertThat(loaded.unknownEntries().get(0).getLongOr(KEY_COUNT, -1), is(2L));
 
-        CompoundTag saved = SERIALIZER.serialize(null, loaded);
-        assertThat(saved.getList(KEY_UNKNOWN, Tag.TAG_COMPOUND), is(listOf(loaded.unknownEntries().get(0))));
-        PersistedStore<TestStack, Integer> reloaded = SERIALIZER.deserialize(null, saved, QUANTITY);
+        CompoundTag saved = SERIALIZER.serialize(RegistryAccess.EMPTY, loaded);
+        assertThat(saved.getListOrEmpty(KEY_UNKNOWN), is(listOf(loaded.unknownEntries().get(0))));
+        PersistedStore<TestStack, Integer> reloaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, saved, QUANTITY);
         assertThat(reloaded.unknownEntries(), is(loaded.unknownEntries()));
         assertThat(contents(reloaded.store()), is(List.of(stack(STONE, 1), stack(DIRT, 3))));
     }
@@ -128,14 +143,14 @@ public class TestStoreSerializer {
         unknown.putLong(KEY_COUNT, 4);
         tag.put(KEY_UNKNOWN, listOf(unknown));
 
-        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(null, tag, QUANTITY);
+        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
         assertThat(contents(loaded.store()), is(List.of(stack(STONE, 1), stack(DIRT, "y", 4))));
         assertThat(loaded.unknownEntries(), is(List.of()));
     }
 
     @Test
     public void testEmptyPrototypesAreUnknown() {
-        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(null, storeTag(100, List.of(stack(EMPTY, 1)), new long[]{5}), QUANTITY);
+        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, storeTag(100, List.of(stack(EMPTY, 1)), new long[]{5}), QUANTITY);
         assertThat(contents(loaded.store()), is(List.of()));
         assertThat(loaded.unknownEntries().size(), is(1));
     }
@@ -143,7 +158,7 @@ public class TestStoreSerializer {
     @Test
     public void testInvalidCountsAreSkipped() {
         CompoundTag tag = storeTag(100, List.of(stack(STONE, 1), stack(DIRT, 1), stack(SAND, 1)), new long[]{0, -1, 2});
-        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(null, tag, QUANTITY);
+        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
         assertThat(contents(loaded.store()), is(List.of(stack(SAND, 2))));
         assertThat(loaded.unknownEntries(), is(List.of()));
     }
@@ -151,7 +166,7 @@ public class TestStoreSerializer {
     @Test
     public void testDuplicatePrototypesAreMerged() {
         CompoundTag tag = storeTag(100, List.of(stack(STONE, 1), stack(DIRT, 1), stack(STONE, 1)), new long[]{1, 2, 3});
-        assertThat(contents(SERIALIZER.deserialize(null, tag, QUANTITY).store()), is(List.of(stack(STONE, 4), stack(DIRT, 2))));
+        assertThat(contents(SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY).store()), is(List.of(stack(STONE, 4), stack(DIRT, 2))));
     }
 
     @Test
@@ -160,36 +175,36 @@ public class TestStoreSerializer {
         store.insert(stack(STONE, 1), false);
         store.insert(stack(TestType.of("unserializable"), 2), false);
         store.insert(stack(DIRT, 3), false);
-        CompoundTag tag = SERIALIZER.serialize(null, persisted(store));
-        assertThat(tag.getLongArray(KEY_COUNTS), is(new long[]{1, 3}));
-        assertThat(contents(SERIALIZER.deserialize(null, tag, QUANTITY).store()), is(List.of(stack(STONE, 1), stack(DIRT, 3))));
+        CompoundTag tag = SERIALIZER.serialize(RegistryAccess.EMPTY, persisted(store));
+        assertThat(tag.getLongArray(KEY_COUNTS).orElseThrow(), is(new long[]{1, 3}));
+        assertThat(contents(SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY).store()), is(List.of(stack(STONE, 1), stack(DIRT, 3))));
     }
 
     @Test
     public void testRejectsUnsupportedFormatVersions() {
         CompoundTag tag = storeTag(100, List.of(), new long[0]);
         tag.putInt(KEY_FORMAT_VERSION, FORMAT_VERSION + 1);
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, tag, QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
         tag.remove(KEY_FORMAT_VERSION);
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, tag, QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
     }
 
     @Test
     public void testRejectsOtherComponents() {
         CompoundTag tag = storeTag(100, List.of(), new long[0]);
         tag.putString(KEY_COMPONENT, "minecraft:itemstack");
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, tag, QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
         tag.putString(KEY_COMPONENT, "Not A Name");
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, tag, QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
     }
 
     @Test
     public void testRejectsInvalidStructure() {
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, storeTag(100, List.of(stack(STONE, 1)), new long[0]), QUANTITY));
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, storeTag(-1, List.of(), new long[0]), QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, storeTag(100, List.of(stack(STONE, 1)), new long[0]), QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, storeTag(-1, List.of(), new long[0]), QUANTITY));
         CompoundTag tag = storeTag(100, List.of(), new long[0]);
         tag.remove(KEY_PALETTE);
-        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(null, tag, QUANTITY));
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
     }
 
     @Test

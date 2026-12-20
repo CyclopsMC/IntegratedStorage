@@ -5,8 +5,8 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.integratedstorage.core.store.TestIngredientStoreChanges.Event;
 import org.cyclops.integratedstorage.core.store.TestIngredientStoreChanges.RecordingListener;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
@@ -27,7 +27,7 @@ public class TestCreativeIngredientStore {
     private CreativeIngredientStore<TestStack, Integer> store;
     private RecordingListener listener;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         prototypes = new IngredientStore<>(COMPONENT, Long.MAX_VALUE);
         store = new CreativeIngredientStore<>(prototypes);

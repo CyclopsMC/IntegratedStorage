@@ -4,8 +4,8 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Sets;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestType;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
 import java.util.List;
@@ -17,7 +17,7 @@ import static org.cyclops.integratedstorage.core.store.TestIngredientStore.conte
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for the lookup strategies of {@link IngredientStore}.
@@ -45,7 +45,7 @@ public class TestIngredientStoreIndex {
         return matching;
     }
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         store = new CountingStore(Long.MAX_VALUE);
         for (int variant = 0; variant < VARIANTS; variant++) {

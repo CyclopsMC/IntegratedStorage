@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.core.battery;
 
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.function.Supplier;
 
@@ -22,7 +22,7 @@ public class TestContentSummarySync {
     private ContentSummarySync sync;
     private int computed;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         sync = new ContentSummarySync();
         computed = 0;

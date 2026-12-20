@@ -4,8 +4,8 @@ import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import static org.cyclops.integratedstorage.core.store.TestIngredients.assertThrows;
 import static org.hamcrest.CoreMatchers.is;
@@ -20,7 +20,7 @@ public class TestBatteryTypeRegistry {
 
     private BatteryTypeRegistry registry;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         registry = new BatteryTypeRegistry();
     }

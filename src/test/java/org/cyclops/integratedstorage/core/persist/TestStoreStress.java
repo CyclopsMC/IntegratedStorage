@@ -1,5 +1,6 @@
 package org.cyclops.integratedstorage.core.persist;
 
+import net.minecraft.core.RegistryAccess;
 import com.google.common.collect.Maps;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -9,7 +10,7 @@ import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.StoreCapacityPolicyQuantity;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestType;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +26,7 @@ import static org.cyclops.integratedstorage.core.store.TestIngredientStore.conte
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Stress and failure tests for saving and loading stores, through compressed NBT as in save files.
@@ -51,7 +52,7 @@ public class TestStoreStress {
     private static byte[] save(PersistedStore<TestStack, Integer> data) {
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(SERIALIZER.serialize(null, data), out);
+            NbtIo.writeCompressed(SERIALIZER.serialize(RegistryAccess.EMPTY, data), out);
             return out.toByteArray();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -61,7 +62,7 @@ public class TestStoreStress {
     private static PersistedStore<TestStack, Integer> load(byte[] file) {
         try {
             CompoundTag tag = NbtIo.readCompressed(new ByteArrayInputStream(file), NbtAccounter.unlimitedHeap());
-            return SERIALIZER.deserialize(null, tag, QUANTITY);
+            return SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -95,7 +96,7 @@ public class TestStoreStress {
         Set<TestStack> slotPrototypes = new java.util.HashSet<>();
         for (int slot = 0; slot < store.getTypeCount(); slot++) {
             TestStack slotPrototype = prototype(store.getSlotPrototype(slot));
-            assertTrue("unique slot " + slot, slotPrototypes.add(slotPrototype));
+            assertTrue(slotPrototypes.add(slotPrototype), "unique slot " + slot);
             assertThat("slot " + slot, store.getSlotQuantity(slot), is(expected.get(slotPrototype)));
         }
 
@@ -167,9 +168,9 @@ public class TestStoreStress {
         assertConsistent(loaded.store(), expected);
         assertThat("slot order", contents(loaded.store()), is(contents(store)));
         assertThat(loaded.unknownEntries(), is(List.of()));
-        assertTrue("insert took " + insertMillis + " ms", insertMillis < MAX_MILLIS);
-        assertTrue("save took " + saveMillis + " ms", saveMillis < MAX_MILLIS);
-        assertTrue("load took " + loadMillis + " ms", loadMillis < MAX_MILLIS);
+        assertTrue(insertMillis < MAX_MILLIS, "insert took " + insertMillis + " ms");
+        assertTrue(saveMillis < MAX_MILLIS, "save took " + saveMillis + " ms");
+        assertTrue(loadMillis < MAX_MILLIS, "load took " + loadMillis + " ms");
     }
 
     @Test

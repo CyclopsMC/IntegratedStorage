@@ -7,8 +7,8 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.IChangeListener;
 import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,7 +29,7 @@ public class TestIngredientStoreChanges {
     private IngredientStore<TestStack, Integer> store;
     private RecordingListener listener;
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         store = new IngredientStore<>(COMPONENT, 100);
         listener = new RecordingListener();

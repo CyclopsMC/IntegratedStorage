@@ -6,9 +6,9 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
@@ -143,6 +143,11 @@ public class TestIngredients {
         }
 
         @Override
+        public Integer getQuantityMatchCondition() {
+            return QUANTITY;
+        }
+
+        @Override
         public Integer getExactMatchNoQuantityCondition() {
             return TYPE | DATA;
         }
@@ -173,6 +178,11 @@ public class TestIngredients {
         @Override
         public TestStack getEmptyInstance() {
             return EMPTY_STACK;
+        }
+
+        @Override
+        public TestStack getNonEmptyInstance() {
+            return new TestStack(TestType.of("a"), "", 1);
         }
 
         @Override
@@ -238,27 +248,22 @@ public class TestIngredients {
 
         // Types starting with "unserializable" fail to serialize, and types starting with "missing" fail to deserialize
         @Override
-        public Tag serializeInstance(HolderLookup.Provider lookupProvider, TestStack instance) {
+        public void serializeInstance(ValueOutput output, TestStack instance) {
             if (instance.type().getName().startsWith("unserializable")) {
                 throw new IllegalStateException("Can not serialize " + instance);
             }
-            CompoundTag tag = new CompoundTag();
-            tag.putString("Type", instance.type().getName());
-            tag.putString("Data", instance.data());
-            tag.putLong("Count", instance.count());
-            return tag;
+            output.putString("Type", instance.type().getName());
+            output.putString("Data", instance.data());
+            output.putLong("Count", instance.count());
         }
 
         @Override
-        public TestStack deserializeInstance(HolderLookup.Provider lookupProvider, Tag tag) throws IllegalArgumentException {
-            if (!(tag instanceof CompoundTag compound)) {
-                throw new IllegalArgumentException("Expected a compound tag, got " + tag);
-            }
-            String type = compound.getString("Type");
+        public TestStack deserializeInstance(ValueInput input) throws IllegalArgumentException {
+            String type = input.getString("Type").orElseThrow(() -> new IllegalArgumentException("Missing type"));
             if (type.startsWith("missing")) {
                 throw new IllegalArgumentException("Unknown type " + type);
             }
-            return new TestStack(TestType.of(type), compound.getString("Data"), compound.getLong("Count"));
+            return new TestStack(TestType.of(type), input.getStringOr("Data", ""), input.getLongOr("Count", 0));
         }
 
         @Override

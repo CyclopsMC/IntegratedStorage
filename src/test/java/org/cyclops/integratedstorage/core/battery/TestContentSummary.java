@@ -11,8 +11,8 @@ import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.BeforeClass;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
@@ -21,7 +21,7 @@ import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.junit.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * @author rubensworks
@@ -30,7 +30,7 @@ public class TestContentSummary {
 
     static final TestBatteryType TYPE = new TestBatteryType(Identifier.parse("integratedstorage:test_summary"), COMPONENT, 100);
 
-    @BeforeClass
+    @BeforeAll
     public static void beforeAll() {
         // The codecs look up battery types in the global registry
         if (BatteryTypeRegistry.getInstance().getBatteryType(TYPE.getId()) == null) {

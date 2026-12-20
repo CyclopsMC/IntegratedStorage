@@ -2,8 +2,8 @@ package org.cyclops.integratedstorage.core.store;
 
 import com.google.common.collect.Lists;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
 import java.util.List;
@@ -33,7 +33,7 @@ public class TestIngredientStore {
         return contents;
     }
 
-    @Before
+    @BeforeEach
     public void beforeEach() {
         store = new IngredientStore<>(COMPONENT, 100);
     }

@@ -3,9 +3,9 @@ package org.cyclops.integratedstorage.api.battery;
 import net.minecraft.resources.Identifier;
 import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.TestIngredients;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author rubensworks

@@ -1,7 +1,7 @@
 package org.cyclops.integratedstorage.core.store;
 
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
