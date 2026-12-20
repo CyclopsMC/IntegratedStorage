@@ -36,7 +36,6 @@ import org.cyclops.integratedstorage.capability.item.SlotlessItemHandlerBattery;
 import org.cyclops.integratedstorage.capability.resource.ResourceHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
-import org.cyclops.integratedstorage.core.battery.StagedChanges;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -181,7 +180,6 @@ public class ItemBlockIngredientBattery extends BlockItem {
         // Crafters that do not post-process their results leave the stores pending until placement
         if (!context.getLevel().isClientSide()) {
             mergePendingStores(context.getItemInHand());
-            applyStagedChanges(context.getItemInHand());
         }
         return super.place(context);
     }
@@ -189,7 +187,6 @@ public class ItemBlockIngredientBattery extends BlockItem {
     @Override
     public void inventoryTick(ItemStack itemStack, ServerLevel level, Entity entity, @Nullable EquipmentSlot slot) {
         super.inventoryTick(itemStack, level, entity, slot);
-        applyStagedChanges(itemStack);
         updateContents(itemStack, true);
     }
 
@@ -229,43 +226,6 @@ public class ItemBlockIngredientBattery extends BlockItem {
                 return !isCreative() && access.getResource().has(RegistryEntries.COMPONENT_VOID_OVERFLOW);
             }
         };
-    }
-
-    /**
-     * Apply the staged changes of an item to its store, and give it a store if it has none.
-     * Items no longer get staged changes, but items from older versions can still have them.
-     * This must only be done for an item that is in use, such as in a player's inventory or when it is placed,
-     * and not for copies, since each copy would apply the same changes.
-     * @param itemStack An item of this battery.
-     */
-    public void applyStagedChanges(ItemStack itemStack) {
-        StagedChanges<?> changes = itemStack.get(RegistryEntries.COMPONENT_STAGED_CHANGES);
-        if (changes != null && StoreManager.getInstanceOrNull() != null) {
-            applyStagedChanges(itemStack, getBatteryType(), changes);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    protected <T, M> void applyStagedChanges(ItemStack itemStack, IBatteryType<T, M> batteryType, StagedChanges<?> changes) {
-        itemStack.remove(RegistryEntries.COMPONENT_STAGED_CHANGES);
-        if (changes.getType() != batteryType) {
-            return;
-        }
-        BatteryItemStore<T, M> itemStore = new BatteryItemStore<>(ItemAccess.forStack(itemStack), this, batteryType);
-        IIngredientStore<T, M> store = itemStore.resolve();
-        if (store == null) {
-            itemStack.set(RegistryEntries.COMPONENT_STAGED_CHANGES, changes);
-            return;
-        }
-        if (store == itemStore.getEmptyStore()) {
-            StoreManager manager = StoreManager.getInstance();
-            int id = manager.create(batteryType.getIngredientComponent(), getCapacity(itemStack));
-            manager.releaseToItem(id);
-            itemStack.set(RegistryEntries.COMPONENT_STORE_ID, id);
-            store = manager.get(id, batteryType.getIngredientComponent());
-        }
-        ((StagedChanges<T>) changes).applyTo(store);
-        updateContents(itemStack, false);
     }
 
     /**

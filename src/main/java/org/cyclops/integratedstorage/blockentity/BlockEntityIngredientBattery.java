@@ -286,7 +286,6 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
             return BatteryAbsorbResult.MAX_CAPACITY;
         }
         long newCapacity = capacity + count * itemCapacity;
-        item.applyStagedChanges(itemStack);
         IntList storeIds = ItemBlockIngredientBattery.getStoreIds(itemStack);
         IngredientComponent<?, ?> component = getBatteryType().getIngredientComponent();
         switch (manager.checkMerge(storeId, storeIds, component, newCapacity)) {

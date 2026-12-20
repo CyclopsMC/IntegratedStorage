@@ -59,16 +59,6 @@ public class TestStoreSerializer {
     }
 
     @Test
-    public void testLegacyFormatOfOtherComponentsIsReadAsIs() {
-        CompoundTag tag = storeTag(100, List.of(stack(STONE, 1), stack(DIRT, "a", 1)), new long[]{4, 2});
-        tag.putInt(KEY_FORMAT_VERSION, LEGACY_FORMAT_VERSION);
-        PersistedStore<TestStack, Integer> loaded = SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY);
-        assertThat(contents(loaded.store()), is(List.of(stack(STONE, 4), stack(DIRT, "a", 2))));
-        assertThat(loaded.unknownEntries(), is(List.of()));
-        assertThat(SERIALIZER.serialize(RegistryAccess.EMPTY, loaded).getIntOr(KEY_FORMAT_VERSION, -1), is(FORMAT_VERSION));
-    }
-
-    @Test
     public void testFormat() {
         IngredientStore<TestStack, Integer> store = new IngredientStore<>(COMPONENT, 100);
         store.insert(stack(STONE, 10), false);
@@ -184,6 +174,8 @@ public class TestStoreSerializer {
     public void testRejectsUnsupportedFormatVersions() {
         CompoundTag tag = storeTag(100, List.of(), new long[0]);
         tag.putInt(KEY_FORMAT_VERSION, FORMAT_VERSION + 1);
+        assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
+        tag.putInt(KEY_FORMAT_VERSION, 1);
         assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));
         tag.remove(KEY_FORMAT_VERSION);
         assertThrows(IllegalArgumentException.class, () -> SERIALIZER.deserialize(RegistryAccess.EMPTY, tag, QUANTITY));

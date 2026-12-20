@@ -3,7 +3,6 @@ package org.cyclops.integratedstorage.blockentity;
 import com.google.common.collect.Lists;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -165,18 +164,12 @@ public class BatteryFilter {
     }
 
     public void read(ValueInput input) {
-        inventory.clearContent();
-        input.childrenList(NBT_INVENTORY).ifPresent(slots -> {
-            for (ValueInput slot : slots) {
-                int index = slot.getByteOr("Slot", (byte) 0);
-                if (index >= 0 && index < inventory.getContainerSize()) {
-                    // MC 1.21 stored the item in the slot itself
-                    inventory.setItem(index, slot.read("Item", ItemStack.OPTIONAL_CODEC)
-                            .or(() -> slot.read(ItemStack.MAP_CODEC))
-                            .orElse(ItemStack.EMPTY));
-                }
-            }
-        });
+        // Empty inventories are not written
+        if (input.childrenList(NBT_INVENTORY).isPresent()) {
+            inventory.readFromNBT(input, NBT_INVENTORY);
+        } else {
+            inventory.clearContent();
+        }
         markDirty();
     }
 

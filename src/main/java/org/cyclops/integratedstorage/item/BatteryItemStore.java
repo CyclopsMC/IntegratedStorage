@@ -83,8 +83,7 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     public IIngredientStore<T, M> resolveIgnoringCount() {
         StoreManager manager = StoreManager.getInstanceOrNull();
         ItemResource resource = access.getResource();
-        if (manager == null || !resource.is(item) || resource.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)
-                || resource.has(RegistryEntries.COMPONENT_STAGED_CHANGES)) {
+        if (manager == null || !resource.is(item) || resource.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)) {
             return null;
         }
         Integer id = resource.get(RegistryEntries.COMPONENT_STORE_ID);

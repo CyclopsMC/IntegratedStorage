@@ -16,7 +16,6 @@ import org.cyclops.integratedstorage.advancement.criterion.BatteryUpgradedTrigge
 import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
-import org.cyclops.integratedstorage.core.battery.StagedChanges;
 import org.cyclops.integratedstorage.inventory.container.ContainerIngredientBattery;
 import org.cyclops.integratedstorage.recipe.RecipeBatteryCombination;
 
@@ -44,7 +43,6 @@ public class RegistryEntries {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<Integer>>> COMPONENT_PENDING_STORE_IDS = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, Identifier.parse("integratedstorage:pending_store_ids"));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<LockedTypes<?>>> COMPONENT_LOCKED_TYPES = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, Identifier.parse("integratedstorage:locked_types"));
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Unit>> COMPONENT_VOID_OVERFLOW = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, Identifier.parse("integratedstorage:void_overflow"));
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<StagedChanges<?>>> COMPONENT_STAGED_CHANGES = DeferredHolder.create(Registries.DATA_COMPONENT_TYPE, Identifier.parse("integratedstorage:staged_changes"));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ContainerIngredientBattery>> CONTAINER_BATTERY = DeferredHolder.create(Registries.MENU, Identifier.parse("integratedstorage:battery"));
 

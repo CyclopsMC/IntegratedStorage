@@ -123,7 +123,7 @@ public class GameTestsBatteryCombination {
         missingItem.putString("id", "missingmod:thing");
         missingItem.putInt("count", 1);
         CompoundTag missingEntry = new CompoundTag();
-        missingEntry.put(StoreSerializer.KEY_INSTANCE, missingItem);
+        missingEntry.put(GameTestsStoreSerializer.KEY_ITEM_INSTANCE, missingItem);
         tag.getList(StoreSerializer.KEY_PALETTE).orElseThrow().add(missingEntry);
         long[] counts = tag.getLongArray(StoreSerializer.KEY_COUNTS).orElseThrow();
         counts = Arrays.copyOf(counts, counts.length + 1);

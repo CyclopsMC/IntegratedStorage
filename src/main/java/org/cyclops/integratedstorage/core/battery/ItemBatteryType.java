@@ -93,8 +93,7 @@ public class ItemBatteryType implements IBatteryType<ItemStack, Integer> {
      */
     @Override
     public boolean canStore(ItemStack instance) {
-        return !instance.has(RegistryEntries.COMPONENT_STORE_ID) && !instance.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS)
-                && !instance.has(RegistryEntries.COMPONENT_STAGED_CHANGES);
+        return !instance.has(RegistryEntries.COMPONENT_STORE_ID) && !instance.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS);
     }
 
     /**

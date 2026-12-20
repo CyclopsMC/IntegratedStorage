@@ -31,7 +31,6 @@ import org.cyclops.integratedstorage.component.DataComponentCapacityConfig;
 import org.cyclops.integratedstorage.component.DataComponentChannelConfig;
 import org.cyclops.integratedstorage.component.DataComponentContentSummaryConfig;
 import org.cyclops.integratedstorage.component.DataComponentLockedTypesConfig;
-import org.cyclops.integratedstorage.component.DataComponentStagedChangesConfig;
 import org.cyclops.integratedstorage.component.DataComponentPendingStoreIdsConfig;
 import org.cyclops.integratedstorage.component.DataComponentPriorityConfig;
 import org.cyclops.integratedstorage.component.DataComponentStoreIdConfig;
@@ -107,7 +106,6 @@ public class IntegratedStorage extends ModBaseNeoForge<IntegratedStorage> {
         configHandler.addConfigurable(new DataComponentPendingStoreIdsConfig());
         configHandler.addConfigurable(new DataComponentLockedTypesConfig());
         configHandler.addConfigurable(new DataComponentVoidOverflowConfig());
-        configHandler.addConfigurable(new DataComponentStagedChangesConfig());
 
         configHandler.addConfigurable(new LootFunctionCopyBatteryDataConfig());
 

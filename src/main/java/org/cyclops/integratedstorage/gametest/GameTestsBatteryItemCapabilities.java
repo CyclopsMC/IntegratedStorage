@@ -24,14 +24,11 @@ import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorage;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageHandler;
-import org.cyclops.integrateddynamics.core.blockentity.BatteryAbsorbResult;
 import org.cyclops.integratedstorage.GeneralConfig;
 import org.cyclops.integratedstorage.RegistryEntries;
-import org.cyclops.integratedstorage.blockentity.BlockEntityIngredientBattery;
 import org.cyclops.integratedstorage.core.battery.BatteryTypes;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
-import org.cyclops.integratedstorage.core.battery.StagedChanges;
 import org.cyclops.integratedstorage.core.persist.StoreOwner;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
@@ -152,15 +149,6 @@ public class GameTestsBatteryItemCapabilities {
         helper.assertTrue(slotlessItemHandler(battery) == null, message + ": slotless item handler");
         helper.assertTrue(fluidHandler(battery) == null, message + ": fluid handler");
         helper.assertTrue(battery.getCapability(Capabilities.IngredientComponentStorageHandler.ITEM) == null, message + ": ingredient storage");
-    }
-
-    static <T> ItemStack withStagedChanges(ItemStack battery, StagedChanges<T> changes) {
-        battery.set(RegistryEntries.COMPONENT_STAGED_CHANGES, changes);
-        return battery;
-    }
-
-    static ItemStack withStagedWater(ItemStack battery, long amount) {
-        return withStagedChanges(battery, StagedChanges.create(BatteryTypes.FLUID).with(water(1), amount));
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
@@ -452,7 +440,6 @@ public class GameTestsBatteryItemCapabilities {
         helper.assertValueEqual(GameTestsBattery.insert(handler, WATER, 1000, false), 1000, "filled");
         helper.assertValueEqual(GameTestsBattery.extract(handler, WATER, 300, false), 300, "drained");
         helper.assertTrue(battery.has(RegistryEntries.COMPONENT_STORE_ID), "changes are made in the store of the item");
-        helper.assertTrue(!battery.has(RegistryEntries.COMPONENT_STAGED_CHANGES), "nothing is staged");
         helper.assertValueEqual(handler.getAmountAsLong(0), 700L, "contents");
         helper.assertValueEqual(handler.getCapacityAsLong(1, WATER), (long) GeneralConfig.fluidBatteryCapacity - 700, "capacity of the empty index");
         helper.assertValueEqual(water(fluidStoreOf(battery)), 700L, "stored");
@@ -591,63 +578,6 @@ public class GameTestsBatteryItemCapabilities {
             helper.assertValueEqual(batteries(player).size(), 1, "still no copies");
             helper.succeed();
         });
-    }
-
-    @GameTest(template = TEMPLATE_EMPTY)
-    public void testLegacyStagedChangesAreUnusable(GameTestHelper helper) {
-        ItemStack battery = withStagedWater(fluidBattery(water(1000)), 500);
-        assertNoCapabilities(helper, battery, "staged changes");
-        helper.assertValueEqual(water(fluidStoreOf(battery)), 1000L, "store unchanged");
-
-        // In a player's inventory, the item itself is used, so its changes are applied
-        FakePlayer player = holding(helper, battery);
-        player.getInventory().tick();
-        helper.assertTrue(!battery.has(RegistryEntries.COMPONENT_STAGED_CHANGES), "no staged changes");
-        helper.assertValueEqual(water(fluidStoreOf(battery)), 1500L, "stored");
-        helper.assertValueEqual(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).used(), 1500L, "summary");
-        helper.assertTrue(fluidHandler(battery) != null, "usable after applying");
-        helper.succeed();
-    }
-
-    @GameTest(template = TEMPLATE_EMPTY)
-    public void testLegacyStagedChangesWithoutStore(GameTestHelper helper) {
-        ItemStack battery = withStagedWater(emptyFluidBattery(), 700);
-        assertNoCapabilities(helper, battery, "staged changes");
-        FakePlayer player = holding(helper, battery);
-        player.getInventory().tick();
-        helper.assertTrue(!battery.has(RegistryEntries.COMPONENT_STAGED_CHANGES), "no staged changes");
-        helper.assertValueEqual(manager().getMeta(battery.get(RegistryEntries.COMPONENT_STORE_ID)).owner(), StoreOwner.ITEM, "new store held by the item");
-        helper.assertValueEqual(water(fluidStoreOf(battery)), 700L, "stored");
-        helper.succeed();
-    }
-
-    @GameTest(template = TEMPLATE_EMPTY)
-    public void testPlacingAppliesStagedChanges(GameTestHelper helper) {
-        ItemStack battery = withStagedWater(emptyFluidBattery(), 1000);
-        BlockEntityIngredientBattery placed = GameTestsBattery.place(helper, POS, battery);
-        @SuppressWarnings("unchecked")
-        IIngredientStore<FluidStack, Integer> store = (IIngredientStore<FluidStack, Integer>) placed.getStore();
-        helper.assertValueEqual(water(store), 1000L, "placed contents");
-        helper.succeed();
-    }
-
-    @GameTest(template = TEMPLATE_EMPTY)
-    public void testAbsorbAppliesStagedChanges(GameTestHelper helper) {
-        BlockEntityIngredientBattery placed = GameTestsBattery.place(helper, POS, emptyFluidBattery());
-        ItemStack battery = withStagedWater(emptyFluidBattery(), 1000);
-        helper.assertValueEqual(placed.absorb(battery), BatteryAbsorbResult.ABSORBED, "absorbed");
-        @SuppressWarnings("unchecked")
-        IIngredientStore<FluidStack, Integer> store = (IIngredientStore<FluidStack, Integer>) placed.getStore();
-        helper.assertValueEqual(water(store), 1000L, "absorbed contents");
-        helper.succeed();
-    }
-
-    @GameTest(template = TEMPLATE_EMPTY)
-    public void testStagedChangesAreNotCombined(GameTestHelper helper) {
-        ItemStack battery = withStagedWater(emptyFluidBattery(), 1000);
-        helper.assertTrue(craft(helper, battery, emptyFluidBattery()).isEmpty(), "no combination with staged changes");
-        helper.assertTrue(!BatteryTypes.ITEM.canStore(battery), "can not be stored in item batteries");
-        helper.succeed();
     }
 
     @GameTest(template = TEMPLATE_EMPTY)

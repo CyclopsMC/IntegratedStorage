@@ -1,18 +1,12 @@
 package org.cyclops.integratedstorage.core.persist;
 
-import com.mojang.datafixers.DataFixer;
 import com.mojang.logging.LogUtils;
-import com.mojang.serialization.Dynamic;
-import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ProblemReporter;
-import net.minecraft.util.datafix.DataFixers;
-import net.minecraft.util.datafix.fixes.References;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import org.cyclops.commoncapabilities.api.ingredient.IIngredientMatcher;
@@ -35,9 +29,7 @@ import java.util.List;
  * Entries that can not be read, such as entries of removed mods, are kept in a separate list,
  * and are read again on every load, so that they come back once they can be read.
  *
- * Format version 1 was written in Minecraft 1.21.1, where prototypes were the serialized instances themselves.
- * Since then, they are written by the component's serializer into a compound,
- * so version 1 prototypes are upgraded when they are read.
+ * Format version 1 was written in Minecraft 1.21.1, and is not supported anymore.
  *
  * @param <T> The instance type.
  * @param <M> The matching condition parameter.
@@ -46,10 +38,6 @@ import java.util.List;
 public class StoreSerializer<T, M> {
 
     public static final int FORMAT_VERSION = 2;
-    public static final int LEGACY_FORMAT_VERSION = 1;
-    public static final int LEGACY_DATA_VERSION = 3955;
-    public static final String KEY_INSTANCE = "i";
-    public static final String KEY_EXTENDED_COUNT = "ExtendedCount";
     public static final String KEY_FORMAT_VERSION = "FormatVersion";
     public static final String KEY_COMPONENT = "Component";
     public static final String KEY_CAPACITY = "Capacity";
@@ -136,7 +124,7 @@ public class StoreSerializer<T, M> {
     public PersistedStore<T, M> deserialize(HolderLookup.Provider lookupProvider, CompoundTag tag,
                                             IStoreCapacityPolicy<T> capacityPolicy) throws IllegalArgumentException {
         int formatVersion = tag.getIntOr(KEY_FORMAT_VERSION, 0);
-        if (formatVersion < 1 || formatVersion > FORMAT_VERSION) {
+        if (formatVersion != FORMAT_VERSION) {
             throw new IllegalArgumentException("Unsupported store format version " + formatVersion);
         }
         Identifier componentName = readComponentName(tag);
@@ -157,13 +145,12 @@ public class StoreSerializer<T, M> {
 
         IngredientStore<T, M> store = new IngredientStore<>(component, capacity, capacityPolicy);
         List<CompoundTag> unknownEntries = new ArrayList<>();
-        boolean legacy = formatVersion == LEGACY_FORMAT_VERSION;
         for (int i = 0; i < palette.size(); i++) {
-            restoreOrKeep(lookupProvider, store, upgrade(palette.get(i), legacy), counts[i], unknownEntries);
+            restoreOrKeep(lookupProvider, store, palette.get(i), counts[i], unknownEntries);
         }
         for (Tag unknown : tag.getListOrEmpty(KEY_UNKNOWN)) {
             if (unknown instanceof CompoundTag entry) {
-                restoreOrKeep(lookupProvider, store, upgrade(entry.get(KEY_PROTOTYPE), legacy), entry.getLongOr(KEY_COUNT, 0), unknownEntries);
+                restoreOrKeep(lookupProvider, store, entry.get(KEY_PROTOTYPE), entry.getLongOr(KEY_COUNT, 0), unknownEntries);
             }
         }
         return new PersistedStore<>(store, unknownEntries);
@@ -196,42 +183,6 @@ public class StoreSerializer<T, M> {
         } else {
             store.restore(prototype, count);
         }
-    }
-
-    /**
-     * Upgrade an item or fluid prototype of format version 1 to the current format of Common Capabilities.
-     * Version 1 item prototypes are also updated from Minecraft 1.21.1 with the game's data fixers.
-     * Prototypes of other components are kept as they are, so their serializers must read their own older format.
-     * @param prototypeTag A serialized prototype.
-     * @param legacy If the prototype has format version 1.
-     * @return The prototype in the current format.
-     */
-    @Nullable
-    protected Tag upgrade(@Nullable Tag prototypeTag, boolean legacy) {
-        if (!legacy || !(prototypeTag instanceof CompoundTag instance)
-                || (component != IngredientComponent.ITEMSTACK && component != IngredientComponent.FLUIDSTACK)) {
-            return prototypeTag;
-        }
-        instance = instance.copy();
-        Tag extendedCount = instance.remove(KEY_EXTENDED_COUNT);
-        if (component == IngredientComponent.ITEMSTACK) {
-            try {
-                instance = (CompoundTag) getDataFixer().update(References.ITEM_STACK, new Dynamic<>(NbtOps.INSTANCE, instance),
-                        LEGACY_DATA_VERSION, SharedConstants.getCurrentVersion().dataVersion().version()).getValue();
-            } catch (RuntimeException e) {
-                LOGGER.warn("Could not update the store entry {} from Minecraft 1.21.1", instance, e);
-            }
-        }
-        CompoundTag upgraded = new CompoundTag();
-        upgraded.put(KEY_INSTANCE, instance);
-        if (extendedCount != null) {
-            upgraded.put(KEY_EXTENDED_COUNT, extendedCount);
-        }
-        return upgraded;
-    }
-
-    protected DataFixer getDataFixer() {
-        return DataFixers.getDataFixer();
     }
 
 }

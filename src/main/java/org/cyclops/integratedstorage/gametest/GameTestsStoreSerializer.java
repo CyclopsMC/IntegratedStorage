@@ -28,6 +28,8 @@ import static org.cyclops.integratedstorage.core.persist.StoreSerializer.*;
 public class GameTestsStoreSerializer {
 
     public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
+    // The key of the instance in Common Capabilities' item serializer
+    public static final String KEY_ITEM_INSTANCE = "i";
 
     private static <T, M> PersistedStore<T, M> roundTrip(GameTestHelper helper, PersistedStore<T, M> data) {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -100,9 +102,9 @@ public class GameTestsStoreSerializer {
         components.putInt("missingmod:data", 5);
         missingComponent.put("components", components);
         CompoundTag missingItemEntry = new CompoundTag();
-        missingItemEntry.put(StoreSerializer.KEY_INSTANCE, missingItem);
+        missingItemEntry.put(KEY_ITEM_INSTANCE, missingItem);
         CompoundTag missingComponentEntry = new CompoundTag();
-        missingComponentEntry.put(StoreSerializer.KEY_INSTANCE, missingComponent);
+        missingComponentEntry.put(KEY_ITEM_INSTANCE, missingComponent);
         ListTag palette = tag.getList(KEY_PALETTE).orElseThrow();
         palette.add(1, missingItemEntry);
         palette.add(2, missingComponentEntry);
