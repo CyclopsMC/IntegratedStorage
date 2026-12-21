@@ -20,6 +20,10 @@ import java.util.Map;
  * The view follows the store lazily, by checking the store's modification count on each access.
  * Entries are recognized by their stored prototype instance, which a store keeps for as long as the entry exists.
  *
+ * TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), remove this class, its test and
+ *  {@link org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery#getSlotLayout()},
+ *  as ResourceHandlerBattery checks the resource on each extraction and needs no stable slots.
+ *
  * @param <T> The instance type.
  * @author rubensworks
  */

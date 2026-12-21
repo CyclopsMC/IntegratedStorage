@@ -18,7 +18,7 @@ import javax.annotation.Nullable;
  * so that callers that extract from one slot repeatedly never get another type, see {@link StableSlotLayout}.
  * Items inserted into any slot go into the store.
  *
- * TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), drop the insert slot and the slot layout,
+ * TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), drop the insert slot and {@link StableSlotLayout},
  *  and remove {@link org.cyclops.integratedstorage.part.aspect.BatteryAspects.Item#LIST_ITEMS}.
  *
  * @author rubensworks

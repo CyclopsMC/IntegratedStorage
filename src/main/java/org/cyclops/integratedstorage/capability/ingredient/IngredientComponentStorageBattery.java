@@ -50,6 +50,7 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
     }
 
     /**
+     * TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see {@link StableSlotLayout}.
      * @return The slot layout of the store, shared by all slot-based handlers of this storage.
      */
     public StableSlotLayout<T> getSlotLayout() {
