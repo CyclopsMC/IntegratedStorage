@@ -2,8 +2,8 @@ package org.cyclops.integratedstorage.client.gui.tooltip;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.cyclops.cyclopscore.helper.IModHelpers;
 import org.cyclops.integratedstorage.IntegratedStorage;
@@ -50,7 +50,7 @@ public class ClientBatteryTooltip implements ClientTooltipComponent {
         for (int cell = 0; cell < columns * tooltip.getRows(); cell++) {
             int slotX = x + (cell % columns) * SLOT_SIZE;
             int slotY = y + (cell / columns) * SLOT_SIZE;
-            guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
+            guiGraphics.blitSprite(GuiPipeline.TEXTURED, SLOT_SPRITE, slotX, slotY, SLOT_SIZE, SLOT_SIZE);
             if (cell < shown) {
                 if (client != null) {
                     renderEntry(guiGraphics, client, entries.get(cell), slotX + 1, slotY + 1);

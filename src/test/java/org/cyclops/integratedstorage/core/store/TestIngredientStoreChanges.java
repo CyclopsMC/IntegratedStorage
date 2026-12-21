@@ -5,11 +5,11 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Multiset;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.IChangeListener;
-import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
 import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -227,7 +227,7 @@ public class TestIngredientStoreChanges {
         public final List<Event> events = Lists.newArrayList();
 
         @Override
-        public void onChange(Change change, IIngredientCollection<TestStack, Integer> instances) {
+        public void onChange(Change change, Collection<TestStack> instances) {
             events.add(new Event(change, ImmutableMultiset.copyOf(instances)));
         }
     }

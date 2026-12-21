@@ -2,7 +2,7 @@ package org.cyclops.integratedstorage.blockentity;
 
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.component.DataComponentGetter;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
@@ -761,7 +761,7 @@ public class BlockEntityIngredientBattery extends BlockEntityCableConnectable im
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider provider) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider provider) {
         CompoundTag tag = super.getUpdateTag(provider);
         // Clients do not need them, and there can be many
         tag.remove(NBT_LOCKED_TYPES);

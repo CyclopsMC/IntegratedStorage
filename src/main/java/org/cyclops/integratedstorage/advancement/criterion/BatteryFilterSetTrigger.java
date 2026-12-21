@@ -2,10 +2,10 @@ package org.cyclops.integratedstorage.advancement.criterion;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.advancements.criterion.ContextAwarePredicate;
-import net.minecraft.advancements.criterion.EntityPredicate;
-import net.minecraft.advancements.criterion.SimpleCriterionTrigger;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 import java.util.Optional;
 
@@ -16,7 +16,7 @@ import java.util.Optional;
 public class BatteryFilterSetTrigger extends SimpleCriterionTrigger<BatteryFilterSetTrigger.Instance> {
 
     public static final Codec<Instance> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-                    EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(Instance::player)
+                    LootItemCondition.CODEC.optionalFieldOf("player").forGetter(Instance::player)
             )
             .apply(builder, Instance::new));
 
@@ -30,7 +30,7 @@ public class BatteryFilterSetTrigger extends SimpleCriterionTrigger<BatteryFilte
     }
 
     public static record Instance(
-            Optional<ContextAwarePredicate> player
+            Optional<Holder<LootItemCondition>> player
     ) implements SimpleCriterionTrigger.SimpleInstance {
     }
 

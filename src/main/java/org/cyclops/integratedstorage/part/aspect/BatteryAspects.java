@@ -103,7 +103,7 @@ public class BatteryAspects {
         public static final IAspectRead<ValueTypeDouble.ValueDouble, ValueTypeDouble> DOUBLE_FILLRATIO =
                 AspectReadBuilders.BUILDER_DOUBLE.byMod(Reference.MOD_ID).handle(PROP_GET_STORE, "inventory")
                         .handle(BatteryAspects::getFillRatio).handle(AspectReadBuilders.PROP_GET_DOUBLE, "batteryfillratio").buildRead();
-        // TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see ItemHandlerBattery.
+        // Unlike the generic inventory items aspect, this skips the empty index that the item handler needs to accept new types.
         public static final IAspectRead<ValueTypeList.ValueList, ValueTypeList> LIST_ITEMS =
                 AspectReadBuilders.BUILDER_LIST.byMod(Reference.MOD_ID).appendKind("inventory")
                         .handle(input -> ValueTypeList.ValueList.ofFactory(new ValueTypeListProxyPositionedBatteryItems(

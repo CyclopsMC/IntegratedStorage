@@ -168,7 +168,7 @@ public class StoreSerializer<T, M> {
                 // Value inputs return partial values on errors, which would drop unknown data such as data components of removed mods
                 ProblemReporter.Collector problems = new ProblemReporter.Collector();
                 prototype = serializer.deserializeInstance(TagValueInput.create(problems, lookupProvider, compound));
-                if (!problems.isEmpty()) {
+                if (problems.hasAnyProblems()) {
                     prototype = null;
                 }
             } catch (RuntimeException e) {

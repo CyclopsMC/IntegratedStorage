@@ -2,12 +2,12 @@ package org.cyclops.integratedstorage.advancement.criterion;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.advancements.criterion.ContextAwarePredicate;
-import net.minecraft.advancements.criterion.EntityPredicate;
-import net.minecraft.advancements.criterion.SimpleCriterionTrigger;
+import net.minecraft.advancements.triggers.SimpleCriterionTrigger;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.Container;
+import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -24,7 +24,7 @@ import java.util.Optional;
 public class BatteryUpgradedTrigger extends SimpleCriterionTrigger<BatteryUpgradedTrigger.Instance> {
 
     public static final Codec<Instance> CODEC = RecordCodecBuilder.create(builder -> builder.group(
-                    EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(Instance::player),
+                    LootItemCondition.CODEC.optionalFieldOf("player").forGetter(Instance::player),
                     Method.CODEC.optionalFieldOf("method").forGetter(Instance::method)
             )
             .apply(builder, Instance::new));
@@ -69,7 +69,7 @@ public class BatteryUpgradedTrigger extends SimpleCriterionTrigger<BatteryUpgrad
     }
 
     public static record Instance(
-            Optional<ContextAwarePredicate> player,
+            Optional<Holder<LootItemCondition>> player,
             Optional<Method> method
     ) implements SimpleCriterionTrigger.SimpleInstance, ICriterionInstanceTestable<Method> {
         @Override

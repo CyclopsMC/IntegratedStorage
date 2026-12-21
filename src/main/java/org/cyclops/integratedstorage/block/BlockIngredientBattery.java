@@ -1,6 +1,5 @@
 package org.cyclops.integratedstorage.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -12,7 +11,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -35,7 +33,6 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
     private final IBatteryType<?, ?> batteryType;
     private final boolean creative;
     private final Supplier<BlockEntityType<BlockEntityIngredientBattery>> blockEntityType;
-    private final MapCodec<BlockIngredientBattery> codec;
 
     public BlockIngredientBattery(Properties properties, IBatteryType<?, ?> batteryType, boolean creative,
                                   Supplier<BlockEntityType<BlockEntityIngredientBattery>> blockEntityType) {
@@ -43,12 +40,6 @@ public class BlockIngredientBattery extends BlockContainerCabled implements IBlo
         this.batteryType = batteryType;
         this.creative = creative;
         this.blockEntityType = blockEntityType;
-        this.codec = simpleCodec(props -> new BlockIngredientBattery(props, batteryType, creative, blockEntityType));
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return codec;
     }
 
     @Override
