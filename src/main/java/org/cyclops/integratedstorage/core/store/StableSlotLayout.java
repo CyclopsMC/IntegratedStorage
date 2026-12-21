@@ -23,6 +23,7 @@ import java.util.Map;
  * TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), remove this class, its test and
  *  {@link org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery#getSlotLayout()},
  *  as ResourceHandlerBattery checks the resource on each extraction and needs no stable slots.
+ *  Port GameTestsBatteryCapabilities#testItemHandlerExtractLoopOnOneSlot to ResourceHandlerBattery instead of removing it.
  *
  * @param <T> The instance type.
  * @author rubensworks

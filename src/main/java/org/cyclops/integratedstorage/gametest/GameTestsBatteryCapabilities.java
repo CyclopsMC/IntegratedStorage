@@ -250,6 +250,7 @@ public class GameTestsBatteryCapabilities {
         helper.succeed();
     }
 
+    // TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), port this test to ResourceHandlerBattery instead of removing it.
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerExtractLoopOnOneSlot(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
