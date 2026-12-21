@@ -4,6 +4,7 @@ import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -191,17 +192,19 @@ public class GameTestsBatteryCapabilities {
 
     @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerSlots(GameTestHelper helper) {
-        battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         IItemHandler handler = itemHandler(helper, POS);
         helper.assertValueEqual(handler.getSlots(), 1, "slots when empty");
         helper.assertTrue(handler.insertItem(0, new ItemStack(Items.STONE, 100), false).isEmpty(), "inserted stone");
         helper.assertTrue(handler.insertItem(0, new ItemStack(Items.DIRT, 10), false).isEmpty(), "inserted dirt");
         helper.assertValueEqual(handler.getSlots(), 3, "slots");
         helper.assertTrue(handler.getStackInSlot(0).isEmpty(), "insert slot is empty");
-        assertStack(helper, handler.getStackInSlot(1), Items.STONE, 64, "stone slot is capped");
+        assertStack(helper, handler.getStackInSlot(1), Items.STONE, 100, "stone slot has the real count");
         assertStack(helper, handler.getStackInSlot(2), Items.DIRT, 10, "dirt slot");
-        helper.assertValueEqual(handler.getSlotLimit(1), 64, "stone slot limit");
-        helper.assertValueEqual(handler.getSlotLimit(0), Item.ABSOLUTE_MAX_STACK_SIZE, "insert slot limit");
+        IIngredientStore<ItemStack, Integer> store = store(battery);
+        int free = (int) (store.getCapacity() - store.getUsed());
+        helper.assertValueEqual(handler.getSlotLimit(1), 100 + free, "stone slot limit");
+        helper.assertValueEqual(handler.getSlotLimit(0), free, "insert slot limit");
         helper.assertTrue(handler.insertItem(2, new ItemStack(Items.SAND, 5), false).isEmpty(), "inserted sand into the dirt slot");
         assertStack(helper, handler.getStackInSlot(3), Items.SAND, 5, "sand slot");
         helper.assertTrue(handler.getStackInSlot(4).isEmpty() && handler.getStackInSlot(-1).isEmpty(), "out of range slots are empty");
@@ -221,9 +224,58 @@ public class GameTestsBatteryCapabilities {
         assertStack(helper, handler.getStackInSlot(2), Items.DIRT, 10, "dirt keeps its slot");
         assertStack(helper, handler.getStackInSlot(3), Items.SAND, 10, "sand keeps its slot");
         assertStack(helper, handler.extractItem(1, 64, false), Items.STONE, 6, "full extraction");
-        helper.assertValueEqual(handler.getSlots(), 3, "slots");
-        assertStack(helper, handler.getStackInSlot(1), Items.SAND, 10, "last type moved into the freed slot");
+        helper.assertTrue(handler.extractItem(1, 64, false).isEmpty(), "nothing more from the emptied slot");
+        helper.assertValueEqual(handler.getSlots(), 4, "slots");
+        helper.assertTrue(handler.getStackInSlot(1).isEmpty(), "emptied slot stays empty");
         assertStack(helper, handler.getStackInSlot(2), Items.DIRT, 10, "dirt keeps its slot");
+        assertStack(helper, handler.getStackInSlot(3), Items.SAND, 10, "sand keeps its slot");
+        handler.insertItem(0, new ItemStack(Items.GRAVEL, 5), false);
+        assertStack(helper, handler.getStackInSlot(1), Items.GRAVEL, 5, "new type takes the emptied slot");
+        assertStack(helper, handler.extractItem(3, 64, false), Items.SAND, 10, "extraction from the last slot");
+        helper.assertValueEqual(handler.getSlots(), 3, "trailing emptied slot is dropped");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemHandlerRealCounts(GameTestHelper helper) {
+        battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        IItemHandler handler = itemHandler(helper, POS);
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 1000), false);
+        handler.insertItem(0, new ItemStack(Items.ENDER_PEARL, 300), false);
+        assertStack(helper, handler.getStackInSlot(1), Items.COBBLESTONE, 1000, "cobblestone count");
+        assertStack(helper, handler.getStackInSlot(2), Items.ENDER_PEARL, 300, "ender pearl count");
+        assertStack(helper, handler.extractItem(1, 500, true), Items.COBBLESTONE, 64, "one stack per extraction");
+        assertStack(helper, handler.extractItem(2, 500, false), Items.ENDER_PEARL, 16, "one stack of ender pearls per extraction");
+        assertStack(helper, handler.getStackInSlot(2), Items.ENDER_PEARL, 284, "remaining ender pearls");
+        helper.succeed();
+    }
+
+    // TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), port this test to ResourceHandlerBattery instead of removing it.
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemHandlerExtractLoopOnOneSlot(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        IItemHandler handler = itemHandler(helper, POS);
+        handler.insertItem(0, new ItemStack(Items.COBBLESTONE, 10), false);
+        handler.insertItem(0, new ItemStack(Items.DIRT, 100), false);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.set(DataComponents.CUSTOM_NAME, Component.literal("Battery Blade"));
+        handler.insertItem(0, sword, false);
+        // Like Refined Storage: find the slot once, then extract from it until the requested amount is reached
+        int slot = 1;
+        helper.assertTrue(handler.getStackInSlot(slot).is(Items.COBBLESTONE), "cobblestone slot");
+        int extracted = 0;
+        while (extracted < 64) {
+            ItemStack stack = handler.extractItem(slot, 64 - extracted, false);
+            if (stack.isEmpty()) {
+                break;
+            }
+            helper.assertTrue(stack.is(Items.COBBLESTONE), "only cobblestone is extracted, got " + stack);
+            extracted += stack.getCount();
+        }
+        helper.assertValueEqual(extracted, 10, "extracted cobblestone");
+        IIngredientStore<ItemStack, Integer> store = store(battery);
+        helper.assertValueEqual(store.getQuantity(new ItemStack(Items.DIRT), ItemMatch.ITEM), 100L, "dirt is untouched");
+        helper.assertValueEqual(store.getQuantity(sword, ItemMatch.ITEM | ItemMatch.DATA), 1L, "sword is untouched");
         helper.succeed();
     }
 
@@ -323,7 +375,9 @@ public class GameTestsBatteryCapabilities {
         for (int i = 0; i < 3; i++) {
             assertStack(helper, handler.extractItem(1, 64, false), Items.STONE, 64, "extracted from creative");
         }
-        assertStack(helper, handler.getStackInSlot(1), Items.STONE, 64, "creative slot stays full");
+        int count = (int) Math.min(IngredientComponent.ITEMSTACK.getMatcher().getMaximumQuantity(), Integer.MAX_VALUE);
+        assertStack(helper, handler.getStackInSlot(1), Items.STONE, count, "creative slot stays full");
+        helper.assertValueEqual(handler.getSlotLimit(1), Integer.MAX_VALUE, "creative slot limit");
         helper.succeed();
     }
 

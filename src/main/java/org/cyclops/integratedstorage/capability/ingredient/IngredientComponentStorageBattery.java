@@ -8,6 +8,7 @@ import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponen
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.core.store.StableSlotLayout;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -31,6 +32,8 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
     private final IIngredientStore<T, M> store;
     private final IBatteryType<T, M> batteryType;
     private final IInsertSettings settings;
+    @Nullable
+    private StableSlotLayout<T> slotLayout;
 
     public IngredientComponentStorageBattery(IIngredientStore<T, M> store, IBatteryType<T, M> batteryType, IInsertSettings settings) {
         this.store = store;
@@ -44,6 +47,17 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
 
     public IIngredientStore<T, M> getStore() {
         return store;
+    }
+
+    /**
+     * TODO: Remove when updating to NeoForge's transaction-based transfer API (MC 1.21.9+), see {@link StableSlotLayout}.
+     * @return The slot layout of the store, shared by all slot-based handlers of this storage.
+     */
+    public StableSlotLayout<T> getSlotLayout() {
+        if (slotLayout == null) {
+            slotLayout = new StableSlotLayout<>(store);
+        }
+        return slotLayout;
     }
 
     public IBatteryType<T, M> getBatteryType() {
