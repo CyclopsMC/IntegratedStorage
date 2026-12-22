@@ -245,6 +245,34 @@ public class GameTestsBatteryCapabilities {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testItemHandlerExtractLoopOnOneSlot(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
+        ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.COBBLESTONE), 10, false);
+        GameTestsBattery.insert(handler, 0, ItemResource.of(Items.DIRT), 100, false);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        sword.set(DataComponents.CUSTOM_NAME, Component.literal("Battery Blade"));
+        GameTestsBattery.insert(handler, 0, ItemResource.of(sword), 1, false);
+        // Like Refined Storage: find the index once, then extract from it until the requested amount is reached
+        int index = 1;
+        ItemResource resource = handler.getResource(index);
+        helper.assertTrue(resource.is(Items.COBBLESTONE), "cobblestone index");
+        int extracted = 0;
+        while (extracted < 64) {
+            int amount = GameTestsBattery.extract(handler, index, resource, 64 - extracted, false);
+            if (amount == 0) {
+                break;
+            }
+            extracted += amount;
+        }
+        helper.assertValueEqual(extracted, 10, "extracted cobblestone");
+        IIngredientStore<ItemStack, Integer> store = store(battery);
+        helper.assertValueEqual(store.getQuantity(new ItemStack(Items.DIRT), ItemMatch.ITEM), 100L, "dirt is untouched");
+        helper.assertValueEqual(store.getQuantity(sword, ItemMatch.ITEM | ItemMatch.DATA), 1L, "sword is untouched");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testItemHandlerHopperStyleExtractLoop(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, POS, RegistryEntries.BLOCK_ITEM_BATTERY.get());
         ResourceHandler<ItemResource> handler = itemHandler(helper, POS);
