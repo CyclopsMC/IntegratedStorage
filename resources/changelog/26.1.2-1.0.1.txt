@@ -1,0 +1,6 @@
+As always, don't forget to backup your world before updating!
+Requires CyclopsCore version 1.31.9 or higher.
+
+Fixes:
+* Expose real counts and stable slots in the item handler (#52)
+  This fixes issues when used with RS2 and AE2.

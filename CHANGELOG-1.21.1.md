@@ -1,2 +1,16 @@
 # Changelog for Minecraft 1.21.1
 All notable changes to this project will be documented in this file.
+
+<a name="1.21.1-1.0.1"></a>
+## [1.21.1-1.0.1](https://github.com/CyclopsMC/IntegratedStorage/compare/1.21.1-1.0.0...1.21.1-1.0.1) - 2026-12-22 08:19:26
+
+
+### Fixed
+* Expose real counts and stable slots in the item handler (#52)
+  This fixes issues when used with RS2 and AE2.
+
+<a name="1.21.1-1.0.0"></a>
+## [1.21.1-1.0.0] - 2026-12-21 13:05:43 +0100
+
+
+Initial 1.21.1 release
