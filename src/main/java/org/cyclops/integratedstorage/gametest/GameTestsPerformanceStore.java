@@ -16,7 +16,6 @@ import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ISlotlessItemHandler;
 import org.cyclops.commoncapabilities.api.capability.itemhandler.ItemMatch;
 import org.cyclops.integratedstorage.IntegratedStorage;
-import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.api.battery.IBatteryType;
 import org.cyclops.integratedstorage.capability.fluid.FluidHandlerBattery;
 import org.cyclops.integratedstorage.capability.ingredient.IngredientComponentStorageBattery;
@@ -46,10 +45,10 @@ import java.util.function.IntUnaryOperator;
  *
  * @author rubensworks
  */
-@GameTestHolder(Reference.MOD_ID)
+@GameTestHolder(GameTestsPerformance.NAMESPACE)
 public class GameTestsPerformanceStore {
 
-    public static final String TEMPLATE = Reference.MOD_ID + ":" + GameTestsPerformance.TEMPLATE_EMPTY;
+    public static final String TEMPLATE = GameTestsPerformance.NAMESPACE + ":" + GameTestsPerformance.TEMPLATE_EMPTY;
     public static final int[] SIZES = {10, 1_000, 100_000};
     /**
      * The number of measured operations per benchmark.
@@ -219,7 +218,8 @@ public class GameTestsPerformanceStore {
         double operationTime = operationTimes[ROUNDS / 2];
         IntegratedStorage.clog(Level.INFO, String.format("Benchmark %s size %d: %.6f ms/op (min: %.6f, max: %.6f)",
                 name, size, operationTime, operationTimes[0], operationTimes[ROUNDS - 1]));
-        GameTestsPerformance.writeResults(List.of(String.format("preset=%s size=%d avgOperationTime=%.6f", name, size, operationTime)), true);
+        GameTestsPerformance.writeResults(List.of(String.format("preset=%s size=%d avgOperationTime=%.6f minOperationTime=%.6f maxOperationTime=%.6f",
+                name, size, operationTime, operationTimes[0], operationTimes[ROUNDS - 1])), true);
         helper.succeed();
     }
 
