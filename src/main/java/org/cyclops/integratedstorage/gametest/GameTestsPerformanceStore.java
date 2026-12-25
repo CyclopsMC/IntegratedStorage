@@ -421,7 +421,8 @@ public class GameTestsPerformanceStore {
         double operationTime = operationTimes[ROUNDS / 2];
         IntegratedStorage.clog(Level.INFO, String.format("Benchmark %s size %d: %.6f ms/op (min: %.6f, max: %.6f)",
                 name, size, operationTime, operationTimes[0], operationTimes[ROUNDS - 1]));
-        GameTestsPerformance.writeResults(List.of(String.format("preset=%s size=%d avgOperationTime=%.6f", name, size, operationTime)), true);
+        GameTestsPerformance.writeResults(List.of(String.format("preset=%s size=%d avgOperationTime=%.6f minOperationTime=%.6f maxOperationTime=%.6f",
+                name, size, operationTime, operationTimes[0], operationTimes[ROUNDS - 1])), true);
         helper.succeed();
     }
 

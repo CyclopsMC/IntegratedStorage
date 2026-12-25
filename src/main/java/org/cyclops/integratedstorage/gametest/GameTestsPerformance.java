@@ -1,16 +1,14 @@
 package org.cyclops.integratedstorage.gametest;
 
-import com.google.common.math.Stats;
+import com.google.common.collect.Lists;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import org.cyclops.cyclopscore.gametest.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.TimeUtil;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -22,11 +20,11 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.apache.logging.log4j.Level;
 import org.cyclops.commoncapabilities.api.ingredient.IngredientComponent;
-import org.cyclops.cyclopscore.datastructure.Wrapper;
+import org.cyclops.cyclopscore.gametest.GameTest;
+import org.cyclops.cyclopscore.gametest.TickBenchmark;
 import org.cyclops.integrateddynamics.GeneralConfig;
 import org.cyclops.integrateddynamics.api.network.IPositionedAddonsNetworkIngredients;
 import org.cyclops.integrateddynamics.core.helper.NetworkHelpers;
-import org.cyclops.integrateddynamics.core.network.diagnostics.NetworkDiagnostics;
 import org.cyclops.integratedstorage.IntegratedStorage;
 import org.cyclops.integratedstorage.Reference;
 import org.cyclops.integratedstorage.RegistryEntries;
@@ -42,12 +40,11 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Game tests for performance benchmarking of batteries in the world and in networks.
- * Tick times are measured in the same way as Integrated Dynamics and Integrated Tunnels do.
- * Results are written to runs/gameTestServer/logs/benchmark_results.txt for CI processing.
+ * Tick times are measured by {@link TickBenchmark}, in the same way as Integrated Dynamics and Integrated Tunnels do.
+ * Results are written to run/logs/benchmark_results.txt for CI processing.
  *
  * These tests only do actual work when the PERFORMANCE_BENCHMARK_ENABLED environment variable is set,
  * so that regular game test runs are not slowed down by them.
@@ -56,9 +53,20 @@ import java.util.UUID;
  */
 public class GameTestsPerformance {
 
-    public static final int EXECUTION_SECONDS = 10;
+
+    /**
+     * The number of unmeasured ticks after setting up a benchmark, to let it settle and to warm up the JIT.
+     */
     public static final int WARMUP_TICKS = 200;
-    public static final int TIMEOUT_TICKS = (EXECUTION_SECONDS + 20) * 20;
+    /**
+     * The number of measured rounds, of which the median is reported.
+     */
+    public static final int ROUNDS = 5;
+    /**
+     * The number of ticks of each measured round, so that all rounds together last as long as the original 10 seconds.
+     */
+    public static final int ROUND_TICKS = 40;
+    public static final int TIMEOUT_TICKS = WARMUP_TICKS + ROUNDS * ROUND_TICKS + 200;
     public static final String TEMPLATE_EMPTY = "integratedstorage:empty10";
     /**
      * The width of the template, so the maximum number of blocks along a horizontal axis.
@@ -94,7 +102,7 @@ public class GameTestsPerformance {
      *
      * @return true if PERFORMANCE_BENCHMARK_ENABLED environment variable is set to "true"
      */
-    static boolean isBenchmarkingEnabled() {
+    public static boolean isBenchmarkingEnabled() {
         String envVar = System.getenv("PERFORMANCE_BENCHMARK_ENABLED");
         if (envVar != null && "true".equalsIgnoreCase(envVar)) {
             return true;
@@ -294,7 +302,7 @@ public class GameTestsPerformance {
                     .ifPresent(IPositionedAddonsNetworkIngredients::scheduleObservation);
         });
 
-        measure(helper, push ? "network_push" : "network_poll", size, true, () -> {
+        measure(helper, push ? "network_push" : "network_poll", size, () -> {
             GeneralConfig.ingredientNetworkObserverEnablePush = pushBefore;
             GeneralConfig.ingredientNetworkObserverEnableMultithreading = multithreadingBefore;
             clear(helper, positions);
@@ -332,56 +340,33 @@ public class GameTestsPerformance {
             }
         }
 
-        measure(helper, batteries ? "hoppers_batteries" : "hoppers_chests", GRID * GRID, false, () -> clear(helper, positions));
+        measure(helper, batteries ? "hoppers_batteries" : "hoppers_chests", GRID * GRID, () -> clear(helper, positions));
     }
 
     /**
-     * Measure tick times after warming up, and append them to the benchmark results.
+     * Measure tick times in several rounds after warming up, and append them to the benchmark results.
      * @param helper The game test helper.
      * @param preset The benchmark name.
      * @param size The benchmark size.
-     * @param network If the tick time of networks must be measured as well.
      * @param cleanup Removes the measured setup.
      */
-    protected static void measure(GameTestHelper helper, String preset, int size, boolean network, Runnable cleanup) {
-        ensureResultsDirectory();
-
-        String measurementId = preset + "_" + size + "_" + System.currentTimeMillis();
-        Wrapper<UUID> measurementUUID = new Wrapper<>();
-        Wrapper<Boolean> done = new Wrapper<>(false);
-        helper.runAfterDelay(WARMUP_TICKS, () -> {
-            if (network) {
-                measurementUUID.set(NetworkDiagnostics.getInstance().startMeasurementWithoutPlayer(measurementId, EXECUTION_SECONDS));
-            }
-        });
-        helper.runAfterDelay(WARMUP_TICKS + EXECUTION_SECONDS * 20, () -> done.set(true));
+    protected static void measure(GameTestHelper helper, String preset, int size, Runnable cleanup) {
+        List<TickBenchmark.Phase> phases = Lists.newArrayList(TickBenchmark.Phase.unmeasured(WARMUP_TICKS));
+        for (int round = 0; round < ROUNDS; round++) {
+            phases.add(TickBenchmark.Phase.measured(ROUND_TICKS));
+        }
+        TickBenchmark benchmark = TickBenchmark.start(phases);
 
         helper.succeedWhen(() -> {
-            String result;
-            if (network) {
-                if (measurementUUID.get() == null || !NetworkDiagnostics.getInstance().isMeasurementComplete(measurementUUID.get())) {
-                    throw new GameTestAssertException(Component.literal("Measurement did not complete in time: " + measurementId), (int) helper.getTick());
-                }
-                double avgTickTime = NetworkDiagnostics.getInstance().getMeasurementAverageTickTime(measurementUUID.get());
-                NetworkDiagnostics.getInstance().clearMeasurement(measurementUUID.get());
-                result = String.format("preset=%s size=%d avgNetworkTickTime=%.4f avgServerTickTime=%.2f", preset, size, avgTickTime, getServerTickTime(helper));
-            } else {
-                if (!done.get()) {
-                    throw new GameTestAssertException(Component.literal("Measurement did not complete in time: " + measurementId), (int) helper.getTick());
-                }
-                result = String.format("preset=%s size=%d avgServerTickTime=%.2f", preset, size, getServerTickTime(helper));
+            if (!benchmark.isDone()) {
+                throw new GameTestAssertException(Component.literal("Benchmark did not complete in time: " + preset + " size " + size), (int) helper.getTick());
             }
+            ensureResultsDirectory();
+            String result = benchmark.formatResults(preset, size);
             IntegratedStorage.clog(Level.INFO, "Benchmark " + result);
             writeResults(List.of(result), true);
             cleanup.run();
         });
-    }
-
-    /**
-     * @return The average server tick time in milliseconds over the last 100 ticks.
-     */
-    protected static double getServerTickTime(GameTestHelper helper) {
-        return Stats.meanOf(helper.getLevel().getServer().getTickTimesNanos()) / TimeUtil.NANOSECONDS_PER_MILLISECOND;
     }
 
     /**
