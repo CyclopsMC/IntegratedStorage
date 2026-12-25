@@ -44,6 +44,9 @@ THRESHOLDS = {
     'SERVER LOAD': (1.2, 0.5),
     'SERVER ALLOCATION': (1.15, 50000),
     'OPERATION': (1.25, 0.00001),
+    # These settle into a state that is up to 4x faster or slower in each server run
+    'OPERATION: store_insert_fluid_size_100000': (2.5, 0.00001),
+    'OPERATION: store_extract_fluid_size_100000': (2.5, 0.00001),
     # File sizes do not vary between runs
     'FILE SIZE': (1.0, 1),
 }

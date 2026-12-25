@@ -129,9 +129,10 @@ The thresholds and the number of runs were calibrated on 8 local runs and 2 manu
   Their rounds agree within a run, the order of the benchmarks is the same in every run, and running the same benchmark repeatedly in one server makes it faster each time, so this most likely comes from the JVM, such as its compilation of the code, rather than from these mods.
   The vanilla `hoppers_chests` benchmark varies in the same way.
 - Comparing the local runs with each other, the medians of 2 runs of these benchmarks differed often enough that 30% of the comparisons would list a change.
-  With 3 runs and the current thresholds, 1 of 280 comparisons does.
+  With 3 runs and the current thresholds, none of the 280 comparisons of the local runs and the 20 comparisons of 2 manual runs of the workflow with 3 runs each do.
 - The absolute differences of `NETWORK LOAD` and `SERVER LOAD` are 0.1 ms and 0.5 ms, above the differences of the small network and hopper benchmarks between runs.
   The absolute difference of `OPERATION` is 0.00001 ms, as most operations take less than 0.0005 ms.
+- `store_insert_fluid` and `store_extract_fluid` at 100,000 types have a factor of 2.5, as they vary the most between runs, even though their prototypes spread equally well over hash buckets in each run.
 
 `FILE SIZE` lists every difference, as file sizes do not vary between runs.
 The `base` input can also be set to another commit, branch or tag, to compare against it without a pull request.
