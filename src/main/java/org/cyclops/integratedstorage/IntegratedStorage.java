@@ -160,6 +160,13 @@ public class IntegratedStorage extends ModBaseNeoForge<IntegratedStorage> {
 
     @Override
     public Class<?>[] getGameTestClasses() {
+        // Benchmarks run without the other tests, as the structures of finished tests stay in the world and keep ticking
+        if (GameTestsPerformance.isBenchmarkingEnabled()) {
+            return new Class<?>[]{
+                    GameTestsPerformance.class,
+                    GameTestsPerformanceStore.class,
+            };
+        }
         return new Class<?>[] {
                 GameTestsAdvancements.class,
                 GameTestsBattery.class,
