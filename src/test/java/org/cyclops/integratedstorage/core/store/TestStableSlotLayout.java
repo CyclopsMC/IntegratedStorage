@@ -150,6 +150,27 @@ public class TestStableSlotLayout {
     }
 
     @Test
+    public void testQuantityChangesDoNotRescanTheStore() {
+        int[] reads = new int[1];
+        store = new IngredientStore<>(COMPONENT, 1000) {
+            @Override
+            public TestStack getSlotPrototype(int slot) {
+                reads[0]++;
+                return super.getSlotPrototype(slot);
+            }
+        };
+        layout = new StableSlotLayout<>(store);
+        insert(STONE, 10);
+        insert(DIRT, 20);
+        assertThat(slots(), is(List.of("stone=10", "dirt=20")));
+        reads[0] = 0;
+        insert(STONE, 5);
+        extract(DIRT, 15);
+        assertThat(slots(), is(List.of("stone=15", "dirt=5")));
+        assertThat(reads[0], is(0));
+    }
+
+    @Test
     public void testRepeatedExtractionFromOneSlotOnlyGivesItsType() {
         insert(STONE, 10);
         insert(DIRT, 100);

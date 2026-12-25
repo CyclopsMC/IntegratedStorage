@@ -12,6 +12,7 @@ import java.util.Set;
 
 import static org.cyclops.integratedstorage.core.store.TestIngredients.*;
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 
 /**
@@ -64,6 +65,32 @@ public class TestIngredientStore {
         assertThat(store.getModificationCount(), is(2L));
         store.extract(5, false);
         assertThat(store.getModificationCount(), is(3L));
+    }
+
+    @Test
+    public void testSlotsVersion() {
+        long version = store.getSlotsVersion();
+        store.insert(stack(STONE, 10), true);
+        assertThat(store.getSlotsVersion(), is(version));
+        store.insert(stack(STONE, 10), false);
+        long afterAddition = store.getSlotsVersion();
+        assertThat(afterAddition, not(version));
+        store.insert(stack(STONE, 10), false);
+        store.extract(stack(STONE, 1), ANY, 5, false);
+        assertThat(store.getSlotsVersion(), is(afterAddition));
+        store.extract(stack(STONE, 1), ANY, 15, false);
+        long afterRemoval = store.getSlotsVersion();
+        assertThat(afterRemoval, not(afterAddition));
+        store.insert(stack(STONE, 10), false);
+        long beforeClear = store.getSlotsVersion();
+        store.clear();
+        assertThat(store.getSlotsVersion(), not(beforeClear));
+    }
+
+    @Test
+    public void testSlotsVersionDiffersBetweenStores() {
+        IngredientStore<TestStack, Integer> other = new IngredientStore<>(COMPONENT, 100);
+        assertThat(other.getSlotsVersion(), not(store.getSlotsVersion()));
     }
 
     @Test
