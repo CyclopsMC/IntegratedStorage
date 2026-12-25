@@ -98,8 +98,8 @@ On every pull request, the `Benchmark Comparison` job of `.github/workflows/perf
 checks out both the merge commit of the pull request and its first parent, the base branch commit it was merged onto,
 and runs the benchmarks of both on the same runner.
 Results of different runners can not be compared, as their speed differs too much.
-The benchmarks of base and head run alternately, twice each (`BENCHMARK_RUNS`),
-and the comparison uses the median of both runs.
+The benchmarks of base and head run alternately, three times each (`BENCHMARK_RUNS`),
+and the comparison uses the median of their runs.
 Their results are never stored.
 
 The `Performance Comparison` job then renders a comparison with `.github/benchmark_results.py compare`,
@@ -123,8 +123,16 @@ The thresholds must exceed the differences between two runs of the same commit o
 These can be measured by running the `Performance` workflow manually (`workflow_dispatch`) without a `base` input,
 which compares a commit against itself.
 Run this several times (manual runs do not cancel each other), and set each threshold above the largest differences of its metric.
-The initial thresholds are those of Integrated Dynamics, with those of its `INDEX LOAD` for `OPERATION`,
-and have not been calibrated for these benchmarks yet.
+The thresholds and the number of runs were calibrated on 8 local runs and 2 manual runs of the workflow:
+
+- Some benchmarks settle into a faster or a slower state in each server run, which differ up to 4x, such as `network_push` at 100 types, and `store_insert_fluid` at 100,000 types.
+  Their rounds agree within a run, the order of the benchmarks is the same in every run, and running the same benchmark repeatedly in one server makes it faster each time, so this most likely comes from the JVM, such as its compilation of the code, rather than from these mods.
+  The vanilla `hoppers_chests` benchmark varies in the same way.
+- Comparing the local runs with each other, the medians of 2 runs of these benchmarks differed often enough that 30% of the comparisons would list a change.
+  With 3 runs and the current thresholds, 1 of 280 comparisons does.
+- The absolute differences of `NETWORK LOAD` and `SERVER LOAD` are 0.1 ms and 0.5 ms, above the differences of the small network and hopper benchmarks between runs.
+  The absolute difference of `OPERATION` is 0.00001 ms, as most operations take less than 0.0005 ms.
+
 `FILE SIZE` lists every difference, as file sizes do not vary between runs.
 The `base` input can also be set to another commit, branch or tag, to compare against it without a pull request.
 

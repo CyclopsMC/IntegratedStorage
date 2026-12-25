@@ -39,10 +39,11 @@ SINGLE_METRICS = [
 # These must exceed the differences between two runs of the same commit on the same runner,
 # which can be measured by running the Performance workflow manually, see PERFORMANCE_BENCHMARKING.md.
 THRESHOLDS = {
-    'NETWORK LOAD': (1.2, 0.005),
-    'SERVER LOAD': (1.2, 0.05),
+    # Above the differences between runs of the same commit of the small network and hopper benchmarks, which their factor does not cover
+    'NETWORK LOAD': (1.2, 0.1),
+    'SERVER LOAD': (1.2, 0.5),
     'SERVER ALLOCATION': (1.15, 50000),
-    'OPERATION': (1.25, 0.0001),
+    'OPERATION': (1.25, 0.00001),
     # File sizes do not vary between runs
     'FILE SIZE': (1.0, 1),
 }
