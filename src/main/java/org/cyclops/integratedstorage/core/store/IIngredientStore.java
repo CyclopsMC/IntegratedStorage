@@ -52,6 +52,12 @@ public interface IIngredientStore<T, M> extends IIngredientComponentStorageChang
     public long getModificationCount();
 
     /**
+     * @return A value that changes whenever the prototype in any slot changes, and that differs between stores,
+     *         so that callers can poll for slot changes without being affected by quantity changes.
+     */
+    public long getSlotsVersion();
+
+    /**
      * Insert the given instance.
      * @param instance An instance. The store keeps its own copy, so the caller may still modify the instance afterwards.
      * @param simulate If the insertion should be simulated.

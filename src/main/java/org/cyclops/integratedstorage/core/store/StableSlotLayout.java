@@ -17,7 +17,7 @@ import java.util.Map;
  * A new entry takes the first slot that was already empty before the update in which the entry was found,
  * or else a new slot at the end. Empty slots at the end are dropped.
  *
- * The view follows the store lazily, by checking the store's modification count on each access.
+ * The view follows the store lazily, by checking the store's slots version on each access.
  * Entries are recognized by their stored prototype instance, which a store keeps for as long as the entry exists.
  *
  * TODO: When updating to NeoForge's transaction-based transfer API (MC 1.21.9+), remove this class, its test and
@@ -36,7 +36,7 @@ public class StableSlotLayout<T> {
     private final List<T> prototypes = Lists.newArrayList();
     private final Map<T, Integer> layoutSlots = new IdentityHashMap<>();
     private Object[] storeOrder = new Object[0];
-    private long modificationCount = -1;
+    private long slotsVersion = -1;
 
     public StableSlotLayout(IIngredientStore<T, ?> store) {
         this.store = store;
@@ -74,11 +74,11 @@ public class StableSlotLayout<T> {
     }
 
     protected void update() {
-        long currentModificationCount = store.getModificationCount();
-        if (currentModificationCount == modificationCount) {
+        long currentSlotsVersion = store.getSlotsVersion();
+        if (currentSlotsVersion == slotsVersion) {
             return;
         }
-        modificationCount = currentModificationCount;
+        slotsVersion = currentSlotsVersion;
         int typeCount = store.getTypeCount();
         if (typeCount == storeOrder.length && isSameStoreOrder(typeCount)) {
             return;
