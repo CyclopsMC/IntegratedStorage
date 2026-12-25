@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The default {@link IIngredientStore}.
@@ -36,6 +37,9 @@ import java.util.Set;
  */
 public class IngredientStore<T, M> implements IIngredientStore<T, M> {
 
+    // Shared by all stores, so that the versions of different stores never collide
+    private static final AtomicLong SLOTS_VERSIONS = new AtomicLong();
+
     private final IngredientComponent<T, M> component;
     private final IIngredientMatcher<T, M> matcher;
     private long capacity;
@@ -51,6 +55,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     @Nullable
     private Runnable modificationListener;
     private long modificationCount;
+    private long slotsVersion = SLOTS_VERSIONS.incrementAndGet();
     private long used;
 
     /**
@@ -270,6 +275,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         Iterable<Entry<T, M>> removed = changeEmitter.hasChangeListeners() ? List.copyOf(slots) : null;
         entries.clear();
         slots.clear();
+        onSlotsModified();
         keyIndex.clear();
         used = 0;
         onModified();
@@ -398,6 +404,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
         Entry<T, M> entry = new Entry<>(key, getKey(stored), slots.size());
         entries.put(key, entry);
         slots.add(entry);
+        onSlotsModified();
         if (keyCategory != null) {
             keyIndex.computeIfAbsent(entry.categoryKey, k -> new LinkedHashSet<>()).add(entry);
         }
@@ -408,6 +415,15 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
     @Override
     public long getModificationCount() {
         return modificationCount;
+    }
+
+    @Override
+    public long getSlotsVersion() {
+        return slotsVersion;
+    }
+
+    protected void onSlotsModified() {
+        slotsVersion = SLOTS_VERSIONS.incrementAndGet();
     }
 
     protected void onModified() {
@@ -423,6 +439,7 @@ public class IngredientStore<T, M> implements IIngredientStore<T, M> {
             last.slot = entry.slot;
             slots.set(entry.slot, last);
         }
+        onSlotsModified();
     }
 
     protected static class Entry<T, M> {

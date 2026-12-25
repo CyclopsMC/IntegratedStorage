@@ -220,6 +220,11 @@ public class BatteryItemStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
+    public long getSlotsVersion() {
+        return view().getSlotsVersion();
+    }
+
+    @Override
     public T insert(T instance, boolean simulate) {
         IIngredientStore<T, M> store = resolve();
         if (store == null) {

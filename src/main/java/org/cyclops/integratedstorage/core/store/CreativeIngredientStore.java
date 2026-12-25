@@ -82,6 +82,11 @@ public class CreativeIngredientStore<T, M> implements IIngredientStore<T, M> {
     }
 
     @Override
+    public long getSlotsVersion() {
+        return prototypes.getSlotsVersion();
+    }
+
+    @Override
     public T insert(T instance, boolean simulate) {
         if (matcher.isEmpty(instance) || prototypes.contains(instance, exactPrototypeCondition)) {
             return matcher.getEmptyInstance();
