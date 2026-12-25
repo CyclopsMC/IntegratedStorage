@@ -62,8 +62,8 @@ The benchmarks are designed so that two runs of the same commit report nearly th
   so that the rounds together last as long as the single measurement of 200 ticks that they replaced.
   Store benchmarks measure 200,000 operations per round, or fewer for saving and loading, which take time proportional to the number of types.
 - **Isolation**: The structures of finished game tests stay in the world, and their networks and hoppers keep ticking.
-  Therefore, all performance tests use the `integratedstorage_performance` template namespace,
-  and benchmark runs only enable that namespace (see `build.gradle`).
+  Therefore, benchmark runs only register the performance tests (`IntegratedStorage#getGameTestClasses`),
+  and not the tests of Cyclops Core (see `build.gradle`).
   Each benchmark removes everything it created.
 - **No coverage**: The JaCoCo agent is not attached to benchmark runs, as its instrumentation slows down the measured code.
 
@@ -76,7 +76,7 @@ Results of different machines differ even more, so only compare results that wer
 PERFORMANCE_BENCHMARK_ENABLED=true ./gradlew runGameTestServer
 ```
 
-This writes the results to `runs/gameTestServer/logs/benchmark_results.txt`.
+This writes the results to `run/logs/benchmark_results.txt`.
 When `PERFORMANCE_BENCHMARK_ENABLED` is not set, all performance tests succeed immediately,
 so that regular `./gradlew runGameTestServer` runs are not slowed down.
 
@@ -149,8 +149,9 @@ and generates historical performance charts.
 
 ## Adding New Benchmarks
 
-- For a ticking benchmark, add a `@GameTest` method to `GameTestsPerformance` with a unique `batch` name,
+- For a ticking benchmark, add a `@GameTest` method to `GameTestsPerformance` with its own test environment
+  (a `performance_*` file in `src/main/resources/data/integratedstorage/test_environment/`),
   so that it runs in isolation from the other benchmarks, and call `measure` once its setup is in place.
-- For a store benchmark, add a `benchmark` to `GameTestsPerformanceStore#generateBenchmarks`.
+- For a store benchmark, add a `@GameTest` method with its own test environment to `GameTestsPerformanceStore`.
 
 The workflow will automatically execute and track the new benchmark.

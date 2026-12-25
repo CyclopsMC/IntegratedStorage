@@ -102,7 +102,7 @@ public class GameTestsPerformance {
      *
      * @return true if PERFORMANCE_BENCHMARK_ENABLED environment variable is set to "true"
      */
-    static boolean isBenchmarkingEnabled() {
+    public static boolean isBenchmarkingEnabled() {
         String envVar = System.getenv("PERFORMANCE_BENCHMARK_ENABLED");
         if (envVar != null && "true".equalsIgnoreCase(envVar)) {
             return true;
