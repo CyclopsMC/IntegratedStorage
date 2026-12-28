@@ -114,6 +114,22 @@ public class IngredientComponentStorageBattery<T, M> implements IIngredientCompo
     }
 
     /**
+     * @return If what does not fit is destroyed, for types that are held or locked.
+     */
+    public boolean isVoidOverflow() {
+        return settings.isVoidOverflow();
+    }
+
+    /**
+     * @param instance An instance.
+     * @return If any amount of the instance is accepted, because what does not fit is destroyed.
+     */
+    public boolean isOverflowVoided(T instance) {
+        return settings.isVoidOverflow() && batteryType.canStore(instance)
+                && isKnown(instance, getLockedTypes()) && settings.isAllowed(getComponent(), instance);
+    }
+
+    /**
      * @param instance An instance.
      * @param lockedTypes The locked types, or null if the battery is not locked.
      * @return If the battery holds the type of the instance, or if it is one of its locked types.
