@@ -244,6 +244,62 @@ public class GameTestsBatteryLockVoid {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testVoidOverflowCapacityLocked(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.DIRT, 1), false);
+        battery.setLocked(true);
+        battery.setVoidOverflow(true);
+        GameTestsBattery.extract(store(battery), new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false);
+        fill(battery, Items.DIRT);
+        ResourceHandler<ItemResource> itemHandler = battery.getItemHandler();
+        helper.assertFalse(ResourceHandlerUtil.isFull(itemHandler), "not full when voiding");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(0, ItemResource.of(Items.STONE)), Long.MAX_VALUE, "capacity of a locked type that was taken out");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(0, ItemResource.of(named(Items.STONE, "A"))), 0L, "capacity of a locked type with other data");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(0, ItemResource.of(Items.GLASS)), 0L, "capacity of a type that is not locked");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = 100)
+    public void testVoidOverflowHopperIntoFullLockedBattery(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.STONE, 1), false);
+        GameTestsBattery.insert(store(battery), new ItemStack(Items.DIRT, 1), false);
+        battery.setLocked(true);
+        battery.setVoidOverflow(true);
+        GameTestsBattery.extract(store(battery), new ItemStack(Items.STONE), ItemMatch.ITEM, 1, false);
+        fill(battery, Items.DIRT);
+        helper.setBlock(BATTERY.above(), Blocks.HOPPER);
+        HopperBlockEntity hopper = helper.getBlockEntity(BATTERY.above(), HopperBlockEntity.class);
+        hopper.setItem(0, new ItemStack(Items.GLASS, 1));
+        hopper.setItem(1, new ItemStack(Items.STONE, 2));
+        hopper.setItem(2, new ItemStack(Items.DIRT, 2));
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(hopper.countItem(Items.STONE), 0, "locked stone is voided");
+            helper.assertValueEqual(hopper.countItem(Items.DIRT), 0, "held dirt is voided");
+            helper.assertValueEqual(hopper.countItem(Items.GLASS), 1, "glass stays in the hopper");
+            helper.assertValueEqual(count(battery, Items.STONE), 0L, "stone in the battery");
+            helper.assertValueEqual(count(battery, Items.DIRT), (long) GeneralConfig.itemBatteryCapacity, "dirt in the battery");
+            helper.assertValueEqual(count(battery, Items.GLASS), 0L, "glass in the battery");
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = 100)
+    public void testVoidOverflowHopperIntoLockedEmptyBattery(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
+        battery.setLocked(true);
+        battery.setVoidOverflow(true);
+        helper.setBlock(BATTERY.above(), Blocks.HOPPER);
+        HopperBlockEntity hopper = helper.getBlockEntity(BATTERY.above(), HopperBlockEntity.class);
+        hopper.setItem(0, new ItemStack(Items.STONE, 2));
+        helper.runAfterDelay(40, () -> {
+            helper.assertValueEqual(hopper.countItem(Items.STONE), 2, "stone stays in the hopper");
+            helper.assertValueEqual(battery.getStore().getTypeCount(), 0, "battery is empty");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidBatteryLockAndVoid(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
         IIngredientStore<FluidStack, Integer> store = store(battery);
