@@ -31,7 +31,9 @@ import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.battery.StagedChanges;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.core.store.IngredientStore;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -190,13 +192,14 @@ public class ItemBlockIngredientBattery extends BlockItem {
     /**
      * @param itemStack An item of this battery.
      * @param staged If changes are staged in the item, see {@link StagedChanges}.
-     * @return The ingredient storage of the item, or null on the client or if the item can not use its store, see {@link BatteryItemStore#resolveIgnoringCount()}.
+     * @return The ingredient storage of the item, or null if the item can not use its store, see {@link BatteryItemStore#resolveIgnoringCount()}.
+     *         On the client, this is a prediction, see {@link #createPredictedIngredientStorage(ItemStack, IBatteryType)}.
      */
     @Nullable
     public IngredientComponentStorageBattery<?, ?> createIngredientStorage(ItemStack itemStack, boolean staged) {
         // Stores only exist on the server, and the client and integrated server share the store manager
         if (EffectiveSide.get().isClient()) {
-            return null;
+            return createPredictedIngredientStorage(itemStack, getBatteryType());
         }
         return createIngredientStorage(itemStack, getBatteryType(), staged);
     }
@@ -206,6 +209,39 @@ public class ItemBlockIngredientBattery extends BlockItem {
         // Creative stores do not change through inserts and extracts, so there is nothing to stage
         BatteryItemStore<T, M> store = new BatteryItemStore<>(itemStack, this, batteryType, staged && !isCreative());
         return store.resolveIgnoringCount() == null ? null : new IngredientComponentStorageBattery<>(store, batteryType, getInsertSettings(itemStack));
+    }
+
+    /**
+     * Clients predict interactions with items, such as filling a held item from a tank, so they need the capabilities of the server.
+     * These work on a copy of the content summary of which changes are discarded, where types that are not in the summary only take up capacity.
+     * @param itemStack An item of this battery.
+     * @param batteryType The battery type of the item.
+     * @return A prediction of {@link #createIngredientStorage(ItemStack, IBatteryType, boolean)} from what the client knows about the item.
+     */
+    @SuppressWarnings("unchecked")
+    @Nullable
+    public <T, M> IngredientComponentStorageBattery<T, M> createPredictedIngredientStorage(ItemStack itemStack, IBatteryType<T, M> batteryType) {
+        if (itemStack.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS) || (isCreative() && !itemStack.has(RegistryEntries.COMPONENT_STORE_ID))) {
+            return null;
+        }
+        IngredientStore<T, M> store = new IngredientStore<>(batteryType.getIngredientComponent(), 0, batteryType.getCapacityPolicy());
+        // Stacks of several items hold nothing and accept nothing, see BatteryItemStore#resolveIgnoringCount
+        if (itemStack.getCount() != 1) {
+            return new IngredientComponentStorageBattery<>(store, batteryType, getInsertSettings(itemStack));
+        }
+        ContentSummary summary = itemStack.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
+        if (summary != null && summary.top().type() == batteryType) {
+            for (ContentSummary.Entry<T> entry : ((ContentSummary.Top<T>) summary.top()).entries()) {
+                // Creative batteries only need their prototypes
+                store.restore(entry.prototype(), isCreative() ? 1 : entry.quantity());
+            }
+        }
+        if (isCreative()) {
+            return new IngredientComponentStorageBattery<>(new CreativeIngredientStore<>(store), batteryType, getInsertSettings(itemStack));
+        }
+        long missing = summary == null ? 0 : Math.max(0, summary.used() - store.getUsed());
+        store.setCapacity(Math.max(0, getCapacity(itemStack) - missing));
+        return new IngredientComponentStorageBattery<>(store, batteryType, getInsertSettings(itemStack));
     }
 
     /**
@@ -327,7 +363,7 @@ public class ItemBlockIngredientBattery extends BlockItem {
     }
 
     /**
-     * Registers the capabilities of battery items, which only exist on the server, see {@link BatteryItemStore}.
+     * Registers the capabilities of battery items, see {@link BatteryItemStore}, which are predicted on the client.
      * Mods that add battery types with other capabilities can extend this.
      */
     public static class CapabilityRegistrar {

@@ -2,18 +2,21 @@ package org.cyclops.integratedstorage.gametest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.fml.util.thread.EffectiveSide;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidActionResult;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandlerItem;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -37,6 +40,9 @@ import org.cyclops.integratedstorage.core.store.IIngredientStore;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Supplier;
 
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.manager;
 import static org.cyclops.integratedstorage.gametest.GameTestsBattery.player;
@@ -125,6 +131,29 @@ public class GameTestsBatteryItemCapabilities {
         helper.assertTrue(battery.getCapability(Capabilities.SlotlessItemHandler.ITEM) == null, message + ": slotless item handler");
         helper.assertTrue(battery.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM) == null, message + ": fluid handler");
         helper.assertTrue(battery.getCapability(Capabilities.IngredientComponentStorageHandler.ITEM) == null, message + ": ingredient storage");
+    }
+
+    /**
+     * Threads outside of the server's thread group are on the client side, see {@link EffectiveSide}.
+     */
+    static <T> T onClient(Supplier<T> supplier) {
+        try {
+            return CompletableFuture.supplyAsync(() -> {
+                if (!EffectiveSide.get().isClient()) {
+                    throw new GameTestAssertException("Not on the client side");
+                }
+                return supplier.get();
+            }, runnable -> new Thread(new ThreadGroup("client"), runnable).start()).join();
+        } catch (CompletionException e) {
+            throw e.getCause() instanceof RuntimeException cause ? cause : e;
+        }
+    }
+
+    static void assertNoCapabilitiesOnClient(GameTestHelper helper, ItemStack battery, String message) {
+        onClient(() -> {
+            assertNoCapabilities(helper, battery, message);
+            return null;
+        });
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
@@ -500,6 +529,116 @@ public class GameTestsBatteryItemCapabilities {
             helper.assertValueEqual(handler.drain(water(100000), IFluidHandler.FluidAction.EXECUTE).getAmount(), 100000, "infinite draining");
         }
         helper.assertTrue(!battery.has(RegistryEntries.COMPONENT_STAGED_CHANGES), "nothing is staged");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsEmptyFluidBattery(GameTestHelper helper) {
+        ItemStack battery = emptyFluidBattery();
+        onClient(() -> {
+            IFluidHandlerItem handler = battery.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+            helper.assertTrue(handler != null, "fluid handler on the client");
+            helper.assertTrue(handler.getContainer() == battery, "container");
+            helper.assertTrue(handler.drain(1000, IFluidHandler.FluidAction.SIMULATE).isEmpty(), "nothing to drain");
+            helper.assertValueEqual(handler.fill(water(1000), IFluidHandler.FluidAction.EXECUTE), 1000, "filled");
+            return null;
+        });
+        helper.assertTrue(ItemStack.isSameItemSameComponents(battery, emptyFluidBattery()), "the item is unchanged");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsFluidBatteryContents(GameTestHelper helper) {
+        ItemStack battery = fluidBattery(water(5000));
+        ItemStack before = battery.copy();
+        onClient(() -> {
+            IFluidHandlerItem handler = battery.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+            helper.assertValueEqual(handler.drain(water(16000), IFluidHandler.FluidAction.SIMULATE).getAmount(), 5000, "drainable");
+            helper.assertValueEqual(handler.fill(water(16000), IFluidHandler.FluidAction.SIMULATE), 11000, "fillable");
+            helper.assertValueEqual(handler.drain(water(16000), IFluidHandler.FluidAction.EXECUTE).getAmount(), 5000, "drained");
+            return null;
+        });
+        helper.assertTrue(ItemStack.isSameItemSameComponents(battery, before), "the item is unchanged");
+        helper.assertValueEqual(water(fluidStoreOf(battery)), 5000L, "the store is unchanged");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsFluidUtilLikeServer(GameTestHelper helper) {
+        // Like a drying basin that is filled with water, which fills held items on both sides
+        FluidTank clientTank = new FluidTank(1000);
+        clientTank.fill(water(1000), IFluidHandler.FluidAction.EXECUTE);
+        ItemStack battery = emptyFluidBattery();
+        FluidActionResult clientResult = onClient(() -> FluidUtil.tryFillContainer(battery, clientTank, Integer.MAX_VALUE, null, true));
+        helper.assertTrue(clientResult.isSuccess(), "filled on the client");
+        helper.assertValueEqual(clientTank.getFluidAmount(), 0, "client tank emptied");
+        helper.assertTrue(ItemStack.isSameItemSameComponents(battery, emptyFluidBattery()), "the item is unchanged on the client");
+
+        FluidTank serverTank = new FluidTank(1000);
+        serverTank.fill(water(1000), IFluidHandler.FluidAction.EXECUTE);
+        helper.assertTrue(FluidUtil.tryFillContainer(battery, serverTank, Integer.MAX_VALUE, null, true).isSuccess(), "filled on the server");
+        helper.assertValueEqual(serverTank.getFluidAmount(), 0, "server tank emptied");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsStacks(GameTestHelper helper) {
+        ItemStack fluids = new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY.get(), 2);
+        onClient(() -> {
+            IFluidHandlerItem handler = fluids.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+            helper.assertTrue(handler != null, "fluid handler on the client");
+            helper.assertValueEqual(handler.fill(water(1000), IFluidHandler.FluidAction.SIMULATE), 0, "stacks accept nothing");
+            return null;
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsLockedTypes(GameTestHelper helper) {
+        ItemStack battery = emptyFluidBattery();
+        battery.set(RegistryEntries.COMPONENT_LOCKED_TYPES, new LockedTypes<>(BatteryTypes.FLUID, List.of(new FluidStack(Fluids.LAVA, 1))));
+        onClient(() -> {
+            IFluidHandlerItem handler = battery.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+            helper.assertValueEqual(handler.fill(water(1000), IFluidHandler.FluidAction.SIMULATE), 0, "other types are refused");
+            helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.SIMULATE), 1000, "locked types are accepted");
+            return null;
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsTypesOutsideSummary(GameTestHelper helper) {
+        ItemStack battery = itemBattery(150, new ItemStack(Items.STONE, 10), new ItemStack(Items.DIRT, 10), new ItemStack(Items.COBBLESTONE, 10),
+                new ItemStack(Items.SAND, 10), new ItemStack(Items.GRAVEL, 10), new ItemStack(Items.OAK_LOG, 10), new ItemStack(Items.OAK_PLANKS, 10),
+                new ItemStack(Items.GLASS, 10), new ItemStack(Items.BRICKS, 10), new ItemStack(Items.CLAY_BALL, 10), new ItemStack(Items.STICK, 10),
+                new ItemStack(Items.APPLE, 10));
+        helper.assertTrue(battery.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY).typeCount() > ContentSummary.MAX_TOP_ENTRIES, "types outside the summary");
+        int server = battery.getCapability(Capabilities.SlotlessItemHandler.ITEM).insertItem(new ItemStack(Items.DIAMOND, 64), true).getCount();
+        int client = onClient(() -> battery.getCapability(Capabilities.SlotlessItemHandler.ITEM).insertItem(new ItemStack(Items.DIAMOND, 64), true).getCount());
+        helper.assertTrue(server > 0, "the battery is almost full");
+        helper.assertValueEqual(client, server, "remaining after inserting");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsCreativeFluidBattery(GameTestHelper helper) {
+        assertNoCapabilitiesOnClient(helper, new ItemStack(RegistryEntries.BLOCK_FLUID_BATTERY_CREATIVE.get()), "creative battery without types");
+        ItemStack battery = batteryItem(RegistryEntries.BLOCK_FLUID_BATTERY_CREATIVE.get(), IngredientComponent.FLUIDSTACK, 16000,
+                store -> store.insert(water(1), false));
+        onClient(() -> {
+            IFluidHandlerItem handler = battery.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.ITEM);
+            helper.assertValueEqual(handler.drain(water(100000), IFluidHandler.FluidAction.SIMULATE).getAmount(), 100000, "infinite draining");
+            helper.assertValueEqual(handler.fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.SIMULATE), 0, "other types are refused");
+            return null;
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
+    public void testClientPredictsNothingForPendingStores(GameTestHelper helper) {
+        ItemStack output = craft(helper, itemBattery(100, new ItemStack(Items.STONE, 5)), itemBattery(100, new ItemStack(Items.DIRT, 5)));
+        helper.assertTrue(output.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS), "pending stores");
+        assertNoCapabilitiesOnClient(helper, output, "pending stores");
         helper.succeed();
     }
 
