@@ -5,6 +5,7 @@ import net.minecraft.resources.Identifier;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.Change;
 import org.cyclops.commoncapabilities.api.ingredient.storage.IIngredientComponentStorageChangeEmitter.IChangeListener;
 import org.cyclops.cyclopscore.ingredient.collection.IIngredientCollection;
+import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.battery.TestBatteryType;
 import org.cyclops.integratedstorage.core.store.IngredientStore;
 import org.cyclops.integratedstorage.core.store.StoreOperations;
@@ -12,6 +13,7 @@ import org.cyclops.integratedstorage.core.store.TestIngredients.TestStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.annotation.Nullable;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -39,6 +41,21 @@ public class TestIngredientComponentStorageBattery {
 
     private static List<TestStack> list(Iterator<TestStack> iterator) {
         return Lists.newArrayList(iterator);
+    }
+
+    private static IngredientComponentStorageBattery.IInsertSettings voidOverflow(@Nullable LockedTypes<?> lockedTypes) {
+        return new IngredientComponentStorageBattery.IInsertSettings() {
+            @Nullable
+            @Override
+            public LockedTypes<?> getLockedTypes() {
+                return lockedTypes;
+            }
+
+            @Override
+            public boolean isVoidOverflow() {
+                return true;
+            }
+        };
     }
 
     @Test
@@ -112,6 +129,25 @@ public class TestIngredientComponentStorageBattery {
         assertThat(storage.insert(refused, false), is(refused));
         assertThat(store.getTypeCount(), is(0));
         assertThat(listener.changes, is(0));
+    }
+
+    @Test
+    public void testOverflowVoided() {
+        StoreOperations.insert(store, stack(STONE, 10), false);
+        assertThat(storage.isVoidOverflow(), is(false));
+        assertThat(storage.isOverflowVoided(stack(STONE, 1)), is(false));
+
+        BatteryType type = new BatteryType();
+        storage = new IngredientComponentStorageBattery<>(store, type, voidOverflow(null));
+        assertThat(storage.isVoidOverflow(), is(true));
+        assertThat(storage.isOverflowVoided(stack(STONE, 1)), is(true));
+        assertThat(storage.isOverflowVoided(stack(DIRT, 1)), is(false));
+        assertThat(storage.isOverflowVoided(stack(STONE, REFUSED, 1)), is(false));
+
+        storage = new IngredientComponentStorageBattery<>(store, type, voidOverflow(new LockedTypes<>(type, List.of(stack(DIRT, 1)))));
+        assertThat(storage.isOverflowVoided(stack(STONE, 1)), is(true));
+        assertThat(storage.isOverflowVoided(stack(DIRT, 1)), is(true));
+        assertThat(storage.isOverflowVoided(stack(SAND, 1)), is(false));
     }
 
     @Test

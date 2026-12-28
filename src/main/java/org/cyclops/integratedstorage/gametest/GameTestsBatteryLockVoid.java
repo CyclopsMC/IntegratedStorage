@@ -16,7 +16,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.util.Unit;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -24,6 +26,7 @@ import net.minecraft.world.inventory.ContainerListener;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import org.cyclops.commoncapabilities.api.capability.fluidhandler.FluidMatch;
@@ -207,6 +210,40 @@ public class GameTestsBatteryLockVoid {
     }
 
     @GameTest(template = TEMPLATE_EMPTY)
+    public void testVoidOverflowCapacity(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
+        fill(battery, Items.STONE);
+        ResourceHandler<ItemResource> itemHandler = battery.getItemHandler();
+        long capacity = GeneralConfig.itemBatteryCapacity;
+        helper.assertTrue(ResourceHandlerUtil.isFull(itemHandler), "full without voiding");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(1, ItemResource.of(Items.STONE)), capacity, "stone capacity without voiding");
+
+        battery.setVoidOverflow(true);
+        helper.assertFalse(ResourceHandlerUtil.isFull(itemHandler), "not full when voiding");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(0, ItemResource.of(Items.STONE)), Long.MAX_VALUE, "stone capacity of the empty index");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(1, ItemResource.of(Items.STONE)), Long.MAX_VALUE, "stone capacity of the stone index");
+        helper.assertValueEqual(itemHandler.getCapacityAsLong(0, ItemResource.of(Items.DIRT)), 0L, "dirt capacity of the empty index");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY, timeoutTicks = 100)
+    public void testVoidOverflowHopperIntoFullBattery(GameTestHelper helper) {
+        BlockEntityIngredientBattery battery = itemBattery(helper, BATTERY);
+        fill(battery, Items.STONE);
+        battery.setVoidOverflow(true);
+        helper.setBlock(BATTERY.above(), Blocks.HOPPER);
+        HopperBlockEntity hopper = helper.getBlockEntity(BATTERY.above(), HopperBlockEntity.class);
+        hopper.setItem(0, new ItemStack(Items.STONE, 3));
+        hopper.setItem(1, new ItemStack(Items.DIRT, 1));
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(hopper.countItem(Items.STONE), 0, "stone is voided");
+            helper.assertValueEqual(hopper.countItem(Items.DIRT), 1, "dirt stays in the hopper");
+            helper.assertValueEqual(count(battery, Items.STONE), (long) GeneralConfig.itemBatteryCapacity, "stone in the battery");
+            helper.assertValueEqual(count(battery, Items.DIRT), 0L, "dirt in the battery");
+        });
+    }
+
+    @GameTest(template = TEMPLATE_EMPTY)
     public void testFluidBatteryLockAndVoid(GameTestHelper helper) {
         BlockEntityIngredientBattery battery = battery(helper, BATTERY, RegistryEntries.BLOCK_FLUID_BATTERY.get());
         IIngredientStore<FluidStack, Integer> store = store(battery);
@@ -218,6 +255,7 @@ public class GameTestsBatteryLockVoid {
         helper.assertValueEqual(GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.LAVA), 1000, false), 0, "lava is refused");
         helper.assertValueEqual(GameTestsBattery.insert(fluidHandler, FluidResource.of(Fluids.WATER), GeneralConfig.fluidBatteryCapacity, false),
                 GeneralConfig.fluidBatteryCapacity, "all water is accepted");
+        helper.assertFalse(ResourceHandlerUtil.isFull(fluidHandler), "not full when voiding");
         helper.assertValueEqual(store.getQuantity(new FluidStack(Fluids.WATER, 1), FluidMatch.FLUID), (long) GeneralConfig.fluidBatteryCapacity, "water in the battery");
         helper.succeed();
     }
