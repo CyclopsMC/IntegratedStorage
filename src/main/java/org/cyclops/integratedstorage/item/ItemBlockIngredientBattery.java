@@ -37,7 +37,9 @@ import org.cyclops.integratedstorage.capability.resource.ResourceHandlerBattery;
 import org.cyclops.integratedstorage.core.battery.ContentSummary;
 import org.cyclops.integratedstorage.core.battery.LockedTypes;
 import org.cyclops.integratedstorage.core.persist.StoreManager;
+import org.cyclops.integratedstorage.core.store.CreativeIngredientStore;
 import org.cyclops.integratedstorage.core.store.IIngredientStore;
+import org.cyclops.integratedstorage.core.store.IngredientStore;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -192,13 +194,14 @@ public class ItemBlockIngredientBattery extends BlockItem {
 
     /**
      * @param access The access to an item of this battery.
-     * @return The ingredient storage of the item, or null on the client or if the item can not use its store, see {@link BatteryItemStore#resolveIgnoringCount()}.
+     * @return The ingredient storage of the item, or null if the item can not use its store, see {@link BatteryItemStore#resolveIgnoringCount()}.
+     *         On the client, this is a prediction, see {@link #createPredictedIngredientStorage(ItemAccess, IBatteryType)}.
      */
     @Nullable
     public IngredientComponentStorageBattery<?, ?> createIngredientStorage(ItemAccess access) {
         // Stores only exist on the server, and the client and integrated server share the store manager
         if (EffectiveSide.get().isClient()) {
-            return null;
+            return createPredictedIngredientStorage(access, getBatteryType());
         }
         return createIngredientStorage(access, getBatteryType());
     }
@@ -207,6 +210,39 @@ public class ItemBlockIngredientBattery extends BlockItem {
     protected <T, M> IngredientComponentStorageBattery<T, M> createIngredientStorage(ItemAccess access, IBatteryType<T, M> batteryType) {
         BatteryItemStore<T, M> store = new BatteryItemStore<>(access, this, batteryType);
         return store.resolveIgnoringCount() == null ? null : new IngredientComponentStorageBattery<>(store, batteryType, getInsertSettings(access));
+    }
+
+    /**
+     * A best-effort capability prediction for clients that don't have access to the full storage.
+     * @param access The access to an item of this battery.
+     * @param batteryType The battery type of the item.
+     * @return A prediction of {@link #createIngredientStorage(ItemAccess, IBatteryType)} from what the client knows about the item.
+     */
+    @SuppressWarnings("unchecked")
+    @Nullable
+    public <T, M> IngredientComponentStorageBattery<T, M> createPredictedIngredientStorage(ItemAccess access, IBatteryType<T, M> batteryType) {
+        ItemResource resource = access.getResource();
+        if (resource.has(RegistryEntries.COMPONENT_PENDING_STORE_IDS) || (isCreative() && !resource.has(RegistryEntries.COMPONENT_STORE_ID))) {
+            return null;
+        }
+        IngredientStore<T, M> store = new IngredientStore<>(batteryType.getIngredientComponent(), 0, batteryType.getCapacityPolicy());
+        // Stacks of several items hold nothing and accept nothing, see BatteryItemStore#resolveIgnoringCount
+        if (access.getAmount() != 1) {
+            return new IngredientComponentStorageBattery<>(store, batteryType, getInsertSettings(access));
+        }
+        ContentSummary summary = resource.get(RegistryEntries.COMPONENT_CONTENT_SUMMARY);
+        if (summary != null && summary.top().type() == batteryType) {
+            for (ContentSummary.Entry<T> entry : ((ContentSummary.Top<T>) summary.top()).entries()) {
+                // Creative batteries only need their prototypes
+                store.restore(entry.prototype(), isCreative() ? 1 : entry.quantity());
+            }
+        }
+        if (isCreative()) {
+            return new IngredientComponentStorageBattery<>(new CreativeIngredientStore<>(store), batteryType, getInsertSettings(access));
+        }
+        long missing = summary == null ? 0 : Math.max(0, summary.used() - store.getUsed());
+        store.setCapacity(Math.max(0, getCapacity(resource) - missing));
+        return new IngredientComponentStorageBattery<>(store, batteryType, getInsertSettings(access));
     }
 
     /**
@@ -313,7 +349,7 @@ public class ItemBlockIngredientBattery extends BlockItem {
     }
 
     /**
-     * Registers the capabilities of battery items, which only exist on the server, see {@link BatteryItemStore}.
+     * Registers the capabilities of battery items, see {@link BatteryItemStore}, which are predicted on the client.
      * Mods that add battery types with other capabilities can extend this.
      */
     public static class CapabilityRegistrar {
