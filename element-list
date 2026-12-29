@@ -4,9 +4,9 @@ org.cyclops.integratedstorage.api.battery
 org.cyclops.integratedstorage.api.battery.client
 org.cyclops.integratedstorage.block
 org.cyclops.integratedstorage.blockentity
+org.cyclops.integratedstorage.capability.fluid
 org.cyclops.integratedstorage.capability.ingredient
 org.cyclops.integratedstorage.capability.item
-org.cyclops.integratedstorage.capability.resource
 org.cyclops.integratedstorage.client.battery
 org.cyclops.integratedstorage.client.gui.container
 org.cyclops.integratedstorage.client.gui.tooltip
