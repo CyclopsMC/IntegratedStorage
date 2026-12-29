@@ -77,6 +77,14 @@ public class ResourceHandlerBattery<R extends Resource, T> implements ResourceHa
 
     @Override
     public long getCapacityAsLong(int index, R resource) {
+        // Types whose overflow is voided accept any amount, so that callers such as hoppers don't consider a full battery full
+        if (storage.isVoidOverflow() && !resource.isEmpty()) {
+            T instance = converter.fromResource(resource, 1);
+            int slot = getSlot(index);
+            if ((slot < 0 || matcher.matches(getStore().getSlotPrototype(slot), instance, exactMatchCondition)) && storage.isOverflowVoided(instance)) {
+                return Long.MAX_VALUE;
+            }
+        }
         long amount = getAmountAsLong(index);
         long free = getFreeCapacity();
         return free > Long.MAX_VALUE - amount ? Long.MAX_VALUE : amount + free;
