@@ -212,8 +212,7 @@ public class ItemBlockIngredientBattery extends BlockItem {
     }
 
     /**
-     * Clients predict interactions with items, such as filling a held item from a tank, so they need the capabilities of the server.
-     * These work on a copy of the content summary of which changes are discarded, where types that are not in the summary only take up capacity.
+     * A best-effort capability prediction for clients that don't have access to the full storage.
      * @param itemStack An item of this battery.
      * @param batteryType The battery type of the item.
      * @return A prediction of {@link #createIngredientStorage(ItemStack, IBatteryType, boolean)} from what the client knows about the item.
