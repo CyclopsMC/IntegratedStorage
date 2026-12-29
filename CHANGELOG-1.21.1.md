@@ -1,8 +1,15 @@
 # Changelog for Minecraft 1.21.1
 All notable changes to this project will be documented in this file.
 
+<a name="1.21.1-1.0.3"></a>
+## [1.21.1-1.0.3](https://github.com/CyclopsMC/IntegratedStorage/compare/1.21.1-1.0.2...1.21.1-1.0.3) - 2026-12-29 07:38:24
+
+
+### Fixed
+* Fix client desyncs when interacting with batteries in item form (#62), Closes #61
+
 <a name="1.21.1-1.0.2"></a>
-## [1.21.1-1.0.2](https://github.com/CyclopsMC/IntegratedStorage/compare/1.21.1-1.0.1...1.21.1-1.0.2) - 2026-12-26 07:43:09
+## [1.21.1-1.0.2](https://github.com/CyclopsMC/IntegratedStorage/compare/1.21.1-1.0.1...1.21.1-1.0.2) - 2026-12-26 07:43:09 +0100
 
 
 ### Changed
